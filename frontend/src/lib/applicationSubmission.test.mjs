@@ -6,7 +6,7 @@ import ts from 'typescript';
 
 const read = (path) => readFile(new URL(path, import.meta.url), 'utf8');
 
-for (const path of ['../components/jobs/JobApplyModal.tsx', '../pages/jobs/JobDetailsPage.tsx']) {
+for (const path of ['../components/jobs/JobApplyModal.tsx']) {
   test(`${path}: disclosure precedes submit and no optional AI consent remains`, async () => {
     const source = await read(path);
     assert.doesNotMatch(source, /aiRankingConsent|aiConsent|type="checkbox"/);

@@ -305,12 +305,12 @@ export interface ApplicationItem {
     gender?: string;
     age?: number;
   };
+  onlineCvId?: string | null;
   cvId: {
     _id: string;
     title: string;
     url: string;
     fileType?: string;
-    onlineCvId?: string;
     skills?: string[];
     education?: string[];
     experience?: string[];

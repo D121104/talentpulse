@@ -35,6 +35,8 @@ describe('UserCVsService.createAiSnapshot', () => {
   function setup(cv = readyCv, validConsent = true) {
     const cvRepo = {
       findOne: jest.fn().mockResolvedValue(cv),
+      save: jest.fn(),
+      update: jest.fn(),
     } as any;
     const consentService = {
       hasValidConsent: jest.fn().mockResolvedValue(validConsent),
@@ -82,24 +84,30 @@ describe('UserCVsService.createAiSnapshot', () => {
     expect(consentService.hasValidConsent).not.toHaveBeenCalled();
   });
 
-  it('resolves an owned online CV without looking up its raw ID as an upload', async () => {
+  it('resolves an owned online CV directly without looking up or writing to user_cvs', async () => {
     const { service, cvRepo } = setup();
     const onlineRepo = {
-      findOne: jest
-        .fn()
-        .mockResolvedValue({ _id: cvId, userId, skills: ['Updated'] }),
+      findOne: jest.fn().mockResolvedValue({
+        _id: cvId,
+        userId,
+        title: 'Online Backend CV',
+        position: 'Backend Engineer',
+        skills: ['Updated', 'TypeScript'],
+        contentVersion: 3,
+      }),
     };
-    const canonicalize = jest
-      .spyOn(service, 'findOrCreateForOnlineCv')
-      .mockResolvedValue({ ...readyCv, skills: ['Updated'] } as any);
     (service as any).onlineCVRepo = onlineRepo;
     const snapshot = await service.createCandidateAssistantSnapshot(
       userId,
       cvId,
       'online',
     );
-    expect(snapshot.skills).toEqual(['Updated']);
+    expect(snapshot.cvId).toBe(cvId);
+    expect(snapshot.contentVersion).toBe('v3');
+    expect(snapshot.skills).toEqual(['Updated', 'TypeScript']);
+    expect(snapshot.sanitizedText).toContain('Updated');
     expect(cvRepo.findOne).not.toHaveBeenCalled();
+    expect(cvRepo.save).not.toHaveBeenCalled();
     expect(onlineRepo.findOne).toHaveBeenCalledWith({
       where: {
         _id: cvId,
@@ -108,55 +116,24 @@ describe('UserCVsService.createAiSnapshot', () => {
         deletedAt: expect.anything(),
       },
     });
-    expect(canonicalize).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects missing, foreign or deleted online CVs before canonicalization', async () => {
+  it('rejects missing, foreign or deleted online CVs', async () => {
     const { service, cvRepo } = setup();
     (service as any).onlineCVRepo = {
       findOne: jest.fn().mockResolvedValue(null),
     };
-    const canonicalize = jest.spyOn(service, 'findOrCreateForOnlineCv');
     await expect(
       service.createCandidateAssistantSnapshot(userId, cvId, 'online'),
     ).rejects.toThrow(NotFoundException);
     expect(cvRepo.findOne).not.toHaveBeenCalled();
-    expect(canonicalize).not.toHaveBeenCalled();
   });
 
-  it('refreshes a legacy linked UserCV from its current owned online content', async () => {
-    const { service } = setup({ ...readyCv, onlineCvId: cvId } as any);
-    (service as any).onlineCVRepo = {
-      findOne: jest.fn().mockResolvedValue({ _id: cvId, userId }),
-    };
-    jest.spyOn(service, 'findOrCreateForOnlineCv').mockResolvedValue({
-      ...readyCv,
-      contentHash: 'new',
-      skills: ['Current'],
-    } as any);
-    expect(
-      await service.createCandidateAssistantSnapshot(userId, cvId),
-    ).toMatchObject({ contentHash: 'new', skills: ['Current'] });
-  });
-
-  it('rejects a linked UserCV if its online source was deleted or is no longer owned', async () => {
-    const { service } = setup({ ...readyCv, onlineCvId: cvId } as any);
-    (service as any).onlineCVRepo = {
-      findOne: jest.fn().mockResolvedValue(null),
-    };
-    await expect(
-      service.createCandidateAssistantSnapshot(userId, cvId),
-    ).rejects.toThrow(NotFoundException);
-  });
-
-  it('does not treat an unreadable selected online CV as usable', async () => {
+  it('does not treat an unreadable empty online CV as usable', async () => {
     const { service } = setup();
     (service as any).onlineCVRepo = {
-      findOne: jest.fn().mockResolvedValue({ _id: cvId, userId }),
+      findOne: jest.fn().mockResolvedValue({ _id: cvId, userId, skills: [] }),
     };
-    jest
-      .spyOn(service, 'findOrCreateForOnlineCv')
-      .mockResolvedValue({ ...readyCv, parsedText: '' } as any);
     await expect(
       service.createCandidateAssistantSnapshot(userId, cvId, 'online'),
     ).rejects.toMatchObject({ response: { code: 'CV_NOT_READY' } });
@@ -405,16 +382,16 @@ describe('UserCVsService.update uploaded source', () => {
     );
   });
 
-  it('does not reset or enqueue an online CV update', async () => {
-    const updatedCv = { ...originalCv, onlineCvId: 'online-cv-1' };
+  it('does not reset parse state or re-enqueue when url is unchanged', async () => {
+    const updatedCv = { ...originalCv };
     const { service, cvRepo, cvParseQueue } = setup(updatedCv);
 
     await service.update(
       originalCv._id,
       {
-        onlineCvId: 'online-cv-1',
-        url: 'https://cdn.example.test/online',
-      } as any,
+        title: 'Updated title only',
+        url: originalCv.url,
+      },
       user,
     );
 

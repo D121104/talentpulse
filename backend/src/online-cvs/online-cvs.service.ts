@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -29,6 +30,7 @@ import { createHash, randomUUID } from 'crypto';
 
 import { RedisService } from 'src/redis/redis.service';
 import { AiCvConsentsService } from 'src/ai-consents/ai-cv-consents.service';
+import { CVProcessingService } from 'src/ai-matching/cv-processing.service';
 import {
   AiCvConsentScope,
   ActiveAiCvConsentPolicy,
@@ -146,6 +148,8 @@ export class OnlineCVsService {
     private readonly draftLifecycle: OnlineCvDraftLifecycleService,
     private readonly generationState: OnlineCvGenerationStateService,
     private readonly generationWorker: OnlineCvGenerationWorkerService,
+    @Optional()
+    private readonly cvProcessingService?: CVProcessingService,
   ) {}
 
   private async invalidateUserCvSkillsCache(userId: string) {
@@ -2882,6 +2886,15 @@ export class OnlineCVsService {
     }
 
     await this.invalidateUserCvSkillsCache(user._id);
+
+    try {
+      await this.cvProcessingService?.reprocessOnlineCVForAllJobs?.(id);
+    } catch (err) {
+      Logger.warn(
+        `Queueing AI matching reprocess for OnlineCV ${id} failed:`,
+        err,
+      );
+    }
 
     // Auto update PDF & upload to Cloudinary
     if (cv.generationMode !== OnlineCvGenerationMode.EDITOR_ONLY) {

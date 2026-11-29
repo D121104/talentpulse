@@ -19,17 +19,15 @@ function setup(uploads = [], online = []) {
   return { api: context.exports.assistantApi, calls };
 }
 const ready = { _id: '00000000-0000-4000-8000-000000000001', title: 'CV', parseStatus: 'READY', contentHash: 'hash', parsedText: 'Content' };
-test('complete list preserves pending, failed and unreadable uploads and deduplicates linked online snapshots', async () => {
+test('complete list preserves pending, failed and unreadable uploads alongside online CVs', async () => {
   const { api, calls } = setup([
     ready,
     ...['PENDING', 'PROCESSING', 'FAILED', undefined].map((parseStatus, i) => ({ ...ready, _id: `state-${i}`, parseStatus })),
     { ...ready, _id: 'empty', parsedText: ' ' },
     { ...ready, _id: 'hashless', contentHash: '' },
-    { ...ready, _id: 'snapshot', onlineCvId: 'online' },
   ], [{ _id: 'online', fullName: 'Name' }, { _id: 'empty-online' }]);
   const options = await api.listCvOptions('token');
   assert.equal(options.length, 9);
-  assert.equal(options.some(cv => cv.id === 'snapshot'), false);
   assert.equal(options.filter(cv => cv.disabled).length, 6);
   assert.ok(options.filter(cv => cv.disabled).every(cv => cv.status));
   assert.ok(options.filter(cv => cv.source === 'online').every(cv => !cv.disabled));

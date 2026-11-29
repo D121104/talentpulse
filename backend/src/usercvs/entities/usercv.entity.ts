@@ -25,9 +25,6 @@ export class UserCV {
   @Column({ type: 'text', nullable: true })
   description: string;
 
-  @Column({ type: 'uuid', nullable: true })
-  onlineCvId: string;
-
   @Column({ default: 'pdf' })
   fileType: string;
 

@@ -38,6 +38,7 @@ export interface ICandidateMatchResult {
   candidateEmail: string;
   candidateAvatar?: string;
   cvId: string;
+  onlineCvId?: string | null;
   cvTitle: string;
   cvUrl: string;
   matchScore: number;

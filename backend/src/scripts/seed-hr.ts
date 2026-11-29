@@ -10,6 +10,7 @@ import {
   ApplicationStatus,
 } from '../applications/entities/application.entity';
 import { UserCV } from '../usercvs/entities/usercv.entity';
+import { OnlineCV } from '../online-cvs/entities/online-cv.entity';
 import { Skill } from '../skills/entities/skill.entity';
 import { PremiumPackage } from '../payments/entities/premium-package.entity';
 import { Role } from '../decorator/customize';
@@ -23,7 +24,16 @@ const AppDataSource = new DataSource({
   username: process.env.DB_USERNAME || 'postgres',
   password: process.env.DB_PASSWORD || 'postgres123',
   database: process.env.DB_DATABASE || 'recruitment_db',
-  entities: [User, Company, Job, Application, UserCV, Skill, PremiumPackage],
+  entities: [
+    User,
+    Company,
+    Job,
+    Application,
+    UserCV,
+    OnlineCV,
+    Skill,
+    PremiumPackage,
+  ],
   synchronize: false,
 });
 

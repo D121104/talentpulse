@@ -11,6 +11,7 @@ import { Application } from 'src/applications/entities/application.entity';
 import { Job } from 'src/jobs/entities/job.entity';
 import { Company } from 'src/companies/entities/company.entity';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
+import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
 
 describe('advanced candidate search', () => {
   describe('canonical company eligibility', () => {
@@ -340,10 +341,26 @@ describe('advanced candidate search', () => {
     'uses only explicit exact online CV application linkage: %s',
     async (state) => {
       const h = jobHarness();
-      Object.assign(h.app.cv, {
-        onlineCvId: state === 'other-online-cv' ? 'other' : 'online',
+      const onlineCv = {
+        _id: state === 'other-online-cv' ? 'other' : 'online',
+        userId: state === 'other-owner' ? 'other' : 'candidate',
+        skills: [],
+        fullName: 'Candidate',
+        updatedAt: new Date(0),
+      } as any;
+      h.app.cvId = null;
+      h.app.cv = null;
+      h.app.onlineCvId = onlineCv._id;
+      h.app.onlineCv = onlineCv;
+      h.result.cvId = null;
+      (h.result as any).onlineCvId = 'online';
+      h.result.contentHash = onlineCvContentHash({
+        _id: 'online',
+        userId: 'candidate',
+        skills: [],
+        fullName: 'Candidate',
+        updatedAt: new Date(0),
       });
-      if (state === 'other-owner') h.app.cv.userId = 'other';
       if (state === 'ambiguous')
         h.applications.find.mockResolvedValue([
           h.app,
@@ -376,7 +393,7 @@ describe('advanced candidate search', () => {
       );
       expect(h.applications.find.mock.calls[0][0].where).toContainEqual(
         expect.objectContaining({
-          cv: { onlineCvId: 'online', userId: 'candidate' },
+          onlineCvId: 'online',
           jobId: 'job',
           companyId: 'company',
           userId: 'candidate',

@@ -36,6 +36,7 @@ import { useToast } from "../../context/ToastContext";
 import { formatDate } from "../../lib/dateUtils";
 import { ApiError } from "../../lib/api";
 import { onlineCvApi } from "../../lib/cvApi";
+import { buildStaticPrintHtml } from "../../lib/cvPrintHtml";
 import { optionalCandidateNumber } from "../../lib/candidateSearch";
 import {
   CV_FONTS,
@@ -978,58 +979,9 @@ export default function CVEditorPage() {
     }
   }, [fullName, position, isNew, isTitleManual]);
 
-  // Serializes the live interactive canvas into clean, static HTML for Puppeteer
-  const generateStaticPrintHtml = (rootEl: HTMLElement): string => {
-    const clone = rootEl.cloneNode(true) as HTMLElement;
-    clone.style.transform = "none";
-    clone.style.margin = "0 auto";
-    clone.style.boxShadow = "none";
-
-    // Remove any interactive UI elements, edit buttons, toolbars, popovers
-    clone
-      .querySelectorAll(
-        '.print\\:hidden, button, [role="toolbar"], [data-toolbar], [data-cv-empty-entry="true"]',
-      )
-      .forEach((el) => el.remove());
-
-    const liveInputs = Array.from(
-      rootEl.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
-        "input, textarea",
-      ),
-    ).filter((input) => !input.closest('[data-cv-empty-entry="true"]'));
-    const cloneInputs = clone.querySelectorAll<
-      HTMLInputElement | HTMLTextAreaElement
-    >("input, textarea");
-
-    cloneInputs.forEach((input, index) => {
-      const liveInput = liveInputs[index];
-      const isTextarea = input.tagName === "TEXTAREA";
-      const tag = isTextarea ? "div" : "span";
-      const replacement = document.createElement(tag);
-
-      replacement.className = input.className
-        .replace(/border-[^\s]+/g, "")
-        .replace(/focus:[^\s]+/g, "")
-        .replace(/hover:[^\s]+/g, "");
-      replacement.style.cssText = input.style.cssText;
-      replacement.style.border = "none";
-      replacement.style.outline = "none";
-      replacement.style.background = "transparent";
-      replacement.style.boxShadow = "none";
-      replacement.style.display = isTextarea ? "block" : "inline-block";
-      replacement.style.whiteSpace = "pre-wrap";
-      replacement.style.wordBreak = "break-word";
-
-      const textVal = liveInput
-        ? liveInput.value
-        : input.value || input.getAttribute("value") || "";
-      replacement.textContent = textVal;
-
-      input.parentNode?.replaceChild(replacement, input);
-    });
-
-    return clone.outerHTML;
-  };
+  // Serializes the live interactive canvas into clean, static HTML + scoped CSS for Puppeteer
+  const generateStaticPrintHtml = (rootEl: HTMLElement): string =>
+    buildStaticPrintHtml(rootEl);
 
   const buildCvPayload = (
     includeHtmlContent: boolean,
@@ -1714,16 +1666,16 @@ export default function CVEditorPage() {
     }
   };
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    pollingStoppedRef.current = false;
+    return () => {
       pollingStoppedRef.current = true;
       pollingOperationRef.current = null;
       generationAbortRef.current?.abort();
       generationAbortRef.current = null;
       clearGenerationTimer();
-    },
-    [],
-  );
+    };
+  }, []);
 
   useEffect(() => {
     if (

@@ -573,7 +573,9 @@ export class CompaniesService {
     }
 
     const result = await this.companyRepo.update(id, updatePayload);
-    const updatedCompany = await this.companyRepo.findOne({ where: { _id: id } });
+    const updatedCompany = await this.companyRepo.findOne({
+      where: { _id: id },
+    });
 
     const companyJobs = await this.jobRepo
       .createQueryBuilder('job')
@@ -982,6 +984,7 @@ export class CompaniesService {
       .leftJoinAndSelect('app.job', 'job')
       .leftJoinAndSelect('app.user', 'user')
       .leftJoinAndSelect('app.cv', 'cv')
+      .leftJoinAndSelect('app.onlineCv', 'onlineCv')
       .where('app.companyId = :companyId', { companyId })
       .andWhere('app.isDeleted = :isDeleted', { isDeleted: false })
       .orderBy('app.createdAt', 'DESC')
@@ -1089,6 +1092,16 @@ export class CompaniesService {
             _id: app.cv._id,
             title: app.cv.title,
             url: app.cv.url,
+          }
+        : app.onlineCv
+        ? {
+            _id: app.onlineCv._id,
+            title:
+              app.onlineCv.title ||
+              app.onlineCv.position ||
+              app.onlineCv.fullName ||
+              'Online CV',
+            url: app.onlineCv.pdfUrl || '',
           }
         : null,
     }));

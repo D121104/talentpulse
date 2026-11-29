@@ -25,7 +25,6 @@ import PaymentHistoryPage from './pages/payment/PaymentHistoryPage';
 import PaymentVerifyPage from './pages/payment/PaymentVerifyPage';
 import JobSearchPage from './pages/jobs/JobSearchPage';
 import JobDetailPage from './pages/jobs/JobDetailPage';
-import JobDetailsPage from './pages/jobs/JobDetailsPage';
 import SavedJobsPage from './pages/jobs/SavedJobsPage';
 import AppliedJobsPage from './pages/candidate/AppliedJobsPage';
 import CompanyListPage from './pages/companies/CompanyListPage';
@@ -61,7 +60,6 @@ function App() {
                   <Route path="/" element={<LandingPage />} />
                   <Route path="/jobs" element={<JobSearchPage />} />
                   <Route path="/jobs/:id" element={<JobDetailPage />} />
-                  <Route path="/jobs/:id/apply" element={<JobDetailsPage />} />
                   <Route path="/companies" element={<CompanyListPage />} />
                   <Route path="/companies/:id" element={<CompanyDetailPage />} />
                   <Route path="/saved-jobs" element={<SavedJobsPage />} />

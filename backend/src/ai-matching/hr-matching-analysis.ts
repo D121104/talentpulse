@@ -4,6 +4,7 @@ import {
   ApplicationStatus,
 } from 'src/applications/entities/application.entity';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
+import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
 import { hasCurrentMatchingVersions } from './matching-versions';
 import { ApplicationAiScoreSummary } from 'src/applications/dto/application-ai-score.dto';
 import {
@@ -103,10 +104,57 @@ export function mapHRMatchingAnalysis(
   };
 }
 
+function resolveApplicationCvState(
+  app: Application,
+  result?: CVMatchResult,
+): {
+  eligible: boolean;
+  matchesResult: boolean;
+  currentHash: string | null;
+} {
+  if (
+    app.cvId &&
+    !app.onlineCvId &&
+    app.cv &&
+    app.cv._id === app.cvId &&
+    app.cv.userId === app.userId &&
+    !app.cv.isDeleted &&
+    !app.cv.deletedAt
+  ) {
+    return {
+      eligible: true,
+      matchesResult: Boolean(
+        result && result.cvId === app.cvId && !result.onlineCvId,
+      ),
+      currentHash: app.cv.contentHash || null,
+    };
+  }
+  if (
+    !app.cvId &&
+    app.onlineCvId &&
+    app.onlineCv &&
+    app.onlineCv._id === app.onlineCvId &&
+    app.onlineCv.userId === app.userId &&
+    !app.onlineCv.isDeleted &&
+    !app.onlineCv.deletedAt
+  ) {
+    const hash = onlineCvContentHash(app.onlineCv);
+    return {
+      eligible: true,
+      matchesResult: Boolean(
+        result && result.onlineCvId === app.onlineCvId && !result.cvId,
+      ),
+      currentHash: hash || null,
+    };
+  }
+  return { eligible: false, matchesResult: false, currentHash: null };
+}
+
 export function applicationAiScore(
   app: Application,
   result?: CVMatchResult,
 ): ApplicationAiScoreSummary {
+  const cvState = resolveApplicationCvState(app, result);
   if (
     !app.aiRankingConsentGranted ||
     !app.aiRankingConsentVersion ||
@@ -120,11 +168,7 @@ export function applicationAiScore(
       ApplicationStatus.CONSIDERING,
       ApplicationStatus.APPROVED,
     ].includes(app.status) ||
-    !app.cv ||
-    app.cv._id !== app.cvId ||
-    app.cv.userId !== app.userId ||
-    app.cv.isDeleted ||
-    app.cv.deletedAt ||
+    !cvState.eligible ||
     !app.user ||
     app.user._id !== app.userId ||
     app.user.isDeleted ||
@@ -137,15 +181,15 @@ export function applicationAiScore(
     result.isDeleted ||
     result.deletedAt ||
     result.applicationId !== app._id ||
-    result.cvId !== app.cvId ||
+    !cvState.matchesResult ||
     result.userId !== app.userId ||
     result.jobId !== app.jobId
   ) {
     return { status: 'MISSING', overallScore: null };
   }
   if (
-    !app.cv.contentHash ||
-    result.contentHash !== app.cv.contentHash ||
+    !cvState.currentHash ||
+    result.contentHash !== cvState.currentHash ||
     !app.job ||
     !app.company ||
     app.job.isDeleted ||

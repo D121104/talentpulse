@@ -1298,7 +1298,8 @@ export function CandidateManagementTab({
                             {viewingApp.cvId?.title || 'CV ứng viên'}
                           </div>
                           <div className="text-xs text-slate-500">
-                            {viewingApp.cvId?.onlineCvId
+                            {viewingApp.cvId?.fileType === 'online' ||
+                            Boolean(viewingApp.onlineCvId)
                               ? 'CV tạo trên TalentPulse'
                               : `Tài liệu ${(viewingApp.cvId?.fileType || 'PDF').toUpperCase()}`}
                           </div>
