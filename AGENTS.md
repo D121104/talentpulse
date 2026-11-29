@@ -28,6 +28,10 @@ The project contains specialized skills located in `.agents/skills/`:
 | **`frontend`** | [.agents/skills/frontend/SKILL.md](file:///.agents/skills/frontend/SKILL.md) | Mobile and web frontend architecture, state management, API integration. |
 | **`design-system`** | [.agents/skills/design-system/SKILL.md](file:///.agents/skills/design-system/SKILL.md) | UI/UX aesthetic rules, color tokens, typography, animations. |
 | **`anti-ai-writing`** | [.agents/skills/anti-ai-writing/SKILL.md](file:///.agents/skills/anti-ai-writing/SKILL.md) | Eliminates AI clichés, stilted syntax, and marketing puffery in UI copy and docs. |
+| **`thesis-writing`** | [.agents/skills/thesis-writing/SKILL.md](file:///.agents/skills/thesis-writing/SKILL.md) | Vietnamese IT capstone structure, codebase-grounded writing, and academic tone. |
+| **`visual-paradigm-uml`** | [.agents/skills/visual-paradigm-uml/SKILL.md](file:///.agents/skills/visual-paradigm-uml/SKILL.md) | Visual Paradigm 16.1.1 XML generation (Use Case, Class, ORM/ERD), orthogonal zero-overlap routing, entity/migration audits, Visual Paradigm CLI verification, and Chrome rendering. |
+| **`visual-paradigm-detailed-class`** | [.agents/skills/visual-paradigm-detailed-class/SKILL.md](file:///.agents/skills/visual-paradigm-detailed-class/SKILL.md) | 4-package Detailed Class Diagrams (Client `.tsx` + `<<API>>` + `<<DTO>>`, exact `Model`, NestJS MVC `Backend`, FastAPI `AI-Service`) with plain non-arrow Associations, safe VP `ZOrder`/`Caption` rules, and VP CE CLI verification. |
+| **`visual-paradigm-sequence`** | [.agents/skills/visual-paradigm-sequence/SKILL.md](file:///.agents/skills/visual-paradigm-sequence/SKILL.md) | Client & Server Sequence Diagrams paired 1-to-1 with Detailed Class and numbered Vietnamese scenarios, optimized Self-Message Activations, `<Stroke />` borders, BullMQ async arrows, and VP CE CLI verification. |
 
 ---
 

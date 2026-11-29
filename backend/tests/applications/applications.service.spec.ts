@@ -565,9 +565,7 @@ describe('ApplicationsService soft-deleted job & detail hydration', () => {
         applicationRepo: { createQueryBuilder: jest.fn(() => qb) },
         cvMatchResultRepo: { find: jest.fn().mockResolvedValue([]) },
         usersService: {
-          findOne: jest
-            .fn()
-            .mockResolvedValue({ company: { _id: ids.company } }),
+          findOne: jest.fn().mockResolvedValue({ company: { _id: ids.company } }),
           getUserEntitlements: jest.fn().mockResolvedValue({
             role: Role.HR,
             limits: {
@@ -651,9 +649,7 @@ describe('ApplicationsService soft-deleted job & detail hydration', () => {
         applicationRepo: { createQueryBuilder: jest.fn(() => qb) },
         cvMatchResultRepo: { find: jest.fn().mockResolvedValue([]) },
         usersService: {
-          findOne: jest
-            .fn()
-            .mockResolvedValue({ company: { _id: ids.company } }),
+          findOne: jest.fn().mockResolvedValue({ company: { _id: ids.company } }),
           getUserEntitlements: jest.fn().mockResolvedValue({
             role: Role.HR,
             limits: {

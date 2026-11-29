@@ -559,17 +559,17 @@ export class ApplicationsService implements OnModuleInit {
               : [],
           }
         : app.onlineCv && onlineFields
-        ? {
-            _id: app.onlineCv._id,
-            url: app.onlineCv.pdfUrl || '',
-            title: onlineFields.title,
-            fileType: 'online',
-            skills: onlineFields.skills,
-            education: onlineFields.education,
-            experience: onlineFields.experience,
-            certificates: onlineFields.certificates,
-          }
-        : app.cvId ?? app.onlineCvId ?? null,
+          ? {
+              _id: app.onlineCv._id,
+              url: app.onlineCv.pdfUrl || '',
+              title: onlineFields.title,
+              fileType: 'online',
+              skills: onlineFields.skills,
+              education: onlineFields.education,
+              experience: onlineFields.experience,
+              certificates: onlineFields.certificates,
+            }
+          : (app.cvId ?? app.onlineCvId ?? null),
       userId: app.user
         ? {
             _id: app.user._id,
@@ -903,7 +903,9 @@ export class ApplicationsService implements OnModuleInit {
     // Ownership check
     const isOwner = application.userId === user._id;
     if (!isOwner && user.role !== Role.ADMIN) {
-      throw new ForbiddenException('Bạn không có quyền rút đơn ứng tuyển này.');
+      throw new ForbiddenException(
+        'Bạn không có quyền rút đơn ứng tuyển này.',
+      );
     }
 
     // Optimistic lock check
@@ -994,20 +996,15 @@ export class ApplicationsService implements OnModuleInit {
     }
 
     // If candidate calls delete and it is still PENDING, treat as proper withdrawal
-    if (
-      application.userId === user._id &&
-      application.status === ApplicationStatus.PENDING
-    ) {
-      return await this.withdraw(
-        id,
-        { reason: 'Ứng viên hủy đơn ứng tuyển' },
-        user,
-      );
+    if (application.userId === user._id && application.status === ApplicationStatus.PENDING) {
+      return await this.withdraw(id, { reason: 'Ứng viên hủy đơn ứng tuyển' }, user);
     }
 
     // Only Admin can hard soft-delete non-pending or other user's application
     if (user.role !== Role.ADMIN) {
-      throw new ForbiddenException('Bạn không có quyền xóa đơn ứng tuyển này.');
+      throw new ForbiddenException(
+        'Bạn không có quyền xóa đơn ứng tuyển này.',
+      );
     }
 
     await this.applicationRepo.update(id, {
@@ -1495,15 +1492,15 @@ export class ApplicationsService implements OnModuleInit {
             fileType: app.cv.fileType,
           }
         : app.onlineCv && onlineFields
-        ? {
-            _id: app.onlineCv._id,
-            title: onlineFields.title,
-            skills: cvSkills,
-            education: cvEducation,
-            certificates: cvCertificates,
-            fileType: 'online',
-          }
-        : null;
+          ? {
+              _id: app.onlineCv._id,
+              title: onlineFields.title,
+              skills: cvSkills,
+              education: cvEducation,
+              certificates: cvCertificates,
+              fileType: 'online',
+            }
+          : null;
 
       if (skillKeywords.length > 0 && cvSkills.length) {
         for (const skill of cvSkills) {

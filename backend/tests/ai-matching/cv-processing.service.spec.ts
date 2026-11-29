@@ -460,11 +460,7 @@ describe('OnlineCV independent matching queue', () => {
       updatedAt: new Date(0),
       skills: ['NestJS'],
     };
-    const company = {
-      _id: 'company-1',
-      isActive: true,
-      updatedAt: new Date(0),
-    };
+    const company = { _id: 'company-1', isActive: true, updatedAt: new Date(0) };
     const creator = {
       role: Role.HR,
       isPremium: true,
