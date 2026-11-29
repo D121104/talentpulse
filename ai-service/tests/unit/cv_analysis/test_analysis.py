@@ -11,7 +11,7 @@ from talentpulse_ai.core.exceptions import ProviderFailure, ProviderFailureDetai
 from talentpulse_ai.infrastructure.llm.ollama import OllamaGenerationAdapter
 from talentpulse_ai.main import create_app
 from talentpulse_ai.modules.cv_analysis.analysis import MatchAnalysisService
-from talentpulse_ai.modules.cv_analysis.schemas import MatchAnalysisRequest
+from talentpulse_ai.modules.cv_analysis.schemas import MatchAnalysisRequest, MatchNarrative
 
 
 def payload():
@@ -83,8 +83,18 @@ def test_valid_generation_and_private_prompt():
     args, kwargs = provider.generate_structured.call_args
     assert str(request.identity.trace_id) not in args[0]
     assert request.analysis_version_key not in args[0]
-    assert kwargs == {"timeout": 20, "num_predict": 1000}
+    assert kwargs == {"timeout": 20, "num_predict": 4_096}
     provider.generate_structured.assert_called_once()
+
+
+def test_bedrock_analysis_uses_requested_output_token_limit():
+    provider = Mock(spec=OllamaGenerationAdapter)
+    provider.provider_name = "bedrock"
+    provider.generate_structured.return_value = output()
+
+    MatchAnalysisService(provider).analyze(MatchAnalysisRequest.model_validate(payload()))
+
+    assert provider.generate_structured.call_args.kwargs["num_predict"] == 4096 * 32
 
 
 def test_local_ollama_analysis_keeps_schema_and_bounded_request(monkeypatch):
@@ -105,7 +115,7 @@ def test_local_ollama_analysis_keeps_schema_and_bounded_request(monkeypatch):
     _, path, request, timeout = calls[0]
     assert path == "/api/generate"
     assert request["stream"] is False
-    assert request["options"] == {"temperature": 0, "num_predict": 1000}
+    assert request["options"] == {"temperature": 0, "num_predict": 4_096}
     assert request["think"] is False
     assert request["format"]["properties"]["summary"]["type"] == "object"
     assert timeout == 20
@@ -129,6 +139,22 @@ def test_generation_schema_constrains_refs_before_decoding():
     assert verification["evidence"]["items"]["enum"] == ["g0"]
     assert "enum" not in summary["text"]
     assert "const" not in summary["text"]
+
+
+def test_generation_schema_uses_the_pydantic_response_model():
+    request = MatchAnalysisRequest.model_validate(payload())
+    schema = MatchAnalysisService._generation_schema(request)
+    statement_schema = MatchNarrative.model_json_schema()["$defs"]["AnalysisStatement"]
+
+    assert schema["required"] == MatchNarrative.model_json_schema()["required"]
+    assert set(schema["properties"]) == set(MatchNarrative.model_fields)
+    for name in ("summary", "strengths", "points_to_verify"):
+        generated = schema["properties"][name]
+        if name != "summary":
+            generated = generated["items"]
+        assert generated["required"] == statement_schema["required"]
+        assert generated["properties"]["text"]["title"] == "Text"
+        assert generated["properties"]["evidence"]["items"]["enum"]
 
 
 def test_generation_schema_disables_unfounded_verification():
@@ -201,7 +227,7 @@ def test_provider_failure_emits_safe_correlated_diagnostic(caplog):
         >= {
             "capability": "cv_analysis",
             "operation": "analyze",
-            "attempt": "single",
+            "attempt": "initial",
             "provider": "ollama",
             "model": "qwen3:8b",
             "category": "timeout",
