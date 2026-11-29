@@ -3,6 +3,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from copy import deepcopy
 from typing import cast
 
 from pydantic import ValidationError
@@ -22,6 +23,7 @@ from talentpulse_ai.modules.cv_analysis.schemas import (
 )
 
 logger = logging.getLogger(__name__)
+MATCH_ANALYSIS_GENERATION_TIMEOUT_SECONDS = 20
 
 
 class MatchAnalysisService:
@@ -30,9 +32,8 @@ class MatchAnalysisService:
 
     def analyze(self, request: MatchAnalysisRequest) -> MatchAnalysisResponse:
         structured_generate = getattr(self.provider, "generate_structured", None)
-        generate = getattr(self.provider, "generate", None)
         if isinstance(self.provider, DeterministicGenerationProvider) or (
-            not callable(structured_generate) and not callable(generate)
+            not callable(structured_generate)
         ):
             raise ServiceError(
                 "analysis_provider_unavailable", "Analysis provider unavailable.", 503
@@ -111,44 +112,15 @@ class MatchAnalysisService:
             "the not-evidenced skill, not a recorded match. Write naturally in "
             + ("Vietnamese." if request.locale == "vi" else "English.")
         )
-        provider_started_at = time.perf_counter()
+        schema = self._generation_schema(request)
+        narrative, provider_duration_ms = self._generate_structured_narrative(
+            request,
+            prompt,
+            schema,
+            cast(Callable[..., object], structured_generate),
+        )
         try:
-            schema = self._generation_schema(request)
-            if callable(structured_generate):
-                raw = structured_generate(prompt, schema, timeout=20, num_predict=1000)
-            else:
-                schema_prompt = f"{prompt}\nRequired JSON schema: {json.dumps(schema)}"
-                raw = cast(Callable[[str], object], generate)(schema_prompt)
-        except ProviderFailure as exc:
-            provider_name = self._provider_name()
-            model_name = getattr(self.provider, "model_name", None)
-            details = exc.details or ProviderFailureDetails(
-                provider=provider_name,
-                model=model_name if isinstance(model_name, str) else None,
-                category="provider_error",
-                exception_type="ProviderFailure",
-            )
-            log_ai_provider_failure(
-                details=details,
-                capability="cv_analysis",
-                operation="analyze",
-                attempt="single",
-                request_id=request.identity.request_id,
-                trace_id=request.identity.trace_id,
-            )
-            raise ServiceError(
-                "analysis_provider_failed", "Analysis generation failed.", 502
-            ) from None
-        provider_duration_ms = round((time.perf_counter() - provider_started_at) * 1000)
-        try:
-            narrative = MatchNarrative.model_validate(raw)
             self._validate_evidence(request, narrative)
-        except ValidationError as exc:
-            self._log_invalid_output(request, exc, provider_duration_ms)
-            logger.warning("match_analysis_rejected category=schema code=invalid_structure")
-            raise ServiceError(
-                "invalid_analysis_output", "Analysis output failed validation.", 502
-            ) from None
         except ValueError as exc:
             # Only application-owned fixed reason strings; never log model output or labels.
             self._log_invalid_output(request, exc, provider_duration_ms)
@@ -179,8 +151,94 @@ class MatchAnalysisService:
             narrative_version=request.narrative_version,
         )
 
+    def _generate_structured_narrative(
+        self,
+        request: MatchAnalysisRequest,
+        prompt: str,
+        schema: dict[str, object],
+        generate_structured: Callable[..., object],
+    ) -> tuple[MatchNarrative, int]:
+        generation_started_at = time.perf_counter()
+        num_predict = 4096 * 32 if self._provider_name() == "bedrock" else 4_096
+        for attempt in ("initial", "repair"):
+            elapsed = time.perf_counter() - generation_started_at
+            remaining = MATCH_ANALYSIS_GENERATION_TIMEOUT_SECONDS - elapsed
+            if remaining <= 0:
+                logger.warning("match_analysis_rejected category=schema code=repair_timeout")
+                raise ServiceError(
+                    "invalid_analysis_output", "Analysis output failed validation.", 502
+                ) from None
+            started_at = time.perf_counter()
+            try:
+                raw = generate_structured(
+                    prompt,
+                    schema,
+                    timeout=(
+                        MATCH_ANALYSIS_GENERATION_TIMEOUT_SECONDS
+                        if attempt == "initial"
+                        else remaining
+                    ),
+                    num_predict=num_predict,
+                )
+            except ProviderFailure as exc:
+                provider_name = self._provider_name()
+                model_name = getattr(self.provider, "model_name", None)
+                details = exc.details or ProviderFailureDetails(
+                    provider=provider_name,
+                    model=model_name if isinstance(model_name, str) else None,
+                    category="provider_error",
+                    exception_type="ProviderFailure",
+                )
+                log_ai_provider_failure(
+                    details=details,
+                    capability="cv_analysis",
+                    operation="analyze",
+                    attempt=attempt,
+                    request_id=request.identity.request_id,
+                    trace_id=request.identity.trace_id,
+                )
+                raise ServiceError(
+                    "analysis_provider_failed", "Analysis generation failed.", 502
+                ) from None
+
+            try:
+                narrative = MatchNarrative.model_validate(raw)
+                duration_ms = round((time.perf_counter() - generation_started_at) * 1000)
+                return narrative, duration_ms
+            except ValidationError as exc:
+                duration_ms = round((time.perf_counter() - started_at) * 1000)
+                self._log_invalid_output(
+                    request,
+                    exc,
+                    duration_ms,
+                    attempt=attempt,
+                )
+                if (
+                    attempt == "initial"
+                    and time.perf_counter() - generation_started_at
+                    < MATCH_ANALYSIS_GENERATION_TIMEOUT_SECONDS
+                ):
+                    prompt = (
+                        f"{prompt}\n"
+                        "Your previous response did not match the required response structure. "
+                        "Regenerate the complete response using only the facts above. "
+                        "Return exactly the structured response required by the schema."
+                    )
+                    continue
+                logger.warning("match_analysis_rejected category=schema code=invalid_structure")
+                raise ServiceError(
+                    "invalid_analysis_output", "Analysis output failed validation.", 502
+                ) from None
+
+        raise ServiceError("invalid_analysis_output", "Analysis output failed validation.", 502)
+
     def _log_invalid_output(
-        self, request: MatchAnalysisRequest, exc: Exception, duration_ms: int
+        self,
+        request: MatchAnalysisRequest,
+        exc: Exception,
+        duration_ms: int,
+        *,
+        attempt: str = "single",
     ) -> None:
         model_name = getattr(self.provider, "model_name", None)
         details = ProviderFailureDetails(
@@ -194,7 +252,7 @@ class MatchAnalysisService:
             details=details,
             capability="cv_analysis",
             operation="analyze",
-            attempt="single",
+            attempt=attempt,
             request_id=request.identity.request_id,
             trace_id=request.identity.trace_id,
         )
@@ -227,63 +285,41 @@ class MatchAnalysisService:
             name for name, score in scores.items() if score < 0.6 and name != "overall"
         }
 
-        def statement(refs: set[str], *, summary: bool = False) -> dict[str, object]:
-            return {
-                "type": "object",
-                "additionalProperties": False,
-                "required": ["text", "evidence"],
-                "properties": {
-                    "text": {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 300,
-                        **(
-                            {"pattern": r"^[^0-9%@\n]{1,300}$"}
-                            if not any(re.search(r"\d", item.label) for item in facts.skill_context)
-                            else {}
-                        ),
-                    },
-                    "evidence": {
-                        "type": "array",
-                        "minItems": 1,
-                        "maxItems": 8,
-                        "items": {"type": "string", "enum": sorted(refs or {"overall"})},
-                        **(
-                            {
-                                "const": ["overall"]
-                                + [
-                                    name
-                                    for name in ("semantic", "skills", "experience")
-                                    if name in scores
-                                ]
-                            }
-                            if summary
-                            else {}
-                        ),
-                    },
-                },
-            }
+        schema = MatchNarrative.model_json_schema()
+        definitions = cast(dict[str, dict[str, object]], schema.pop("$defs"))
+        statement_template = definitions["AnalysisStatement"]
+        properties = cast(dict[str, dict[str, object]], schema["properties"])
 
-        return {
-            "type": "object",
-            "additionalProperties": False,
-            "required": ["summary", "strengths", "points_to_verify"],
-            "properties": {
-                "summary": statement(set(scores) | positive | negative, summary=True),
-                "strengths": {
-                    "type": "array",
-                    "minItems": 1 if facts.matched_skill_refs else 0,
-                    "maxItems": 3 if positive else 0,
-                    "items": statement(set(facts.matched_skill_refs) or positive),
-                },
-                "points_to_verify": {
-                    "type": "array",
-                    "minItems": 1 if facts.missing_required_skill_refs else 0,
-                    "maxItems": 3 if negative else 0,
-                    "items": statement(set(facts.missing_required_skill_refs) or negative),
-                },
-            },
-        }
+        def statement(refs: set[str], *, summary: bool = False) -> dict[str, object]:
+            result = deepcopy(statement_template)
+            statement_properties = cast(dict[str, dict[str, object]], result["properties"])
+            text = statement_properties["text"]
+            if not any(re.search(r"\d", item.label) for item in facts.skill_context):
+                text["pattern"] = r"^[^0-9%@\n]{1,300}$"
+
+            evidence = statement_properties["evidence"]
+            evidence_items = cast(dict[str, object], evidence["items"])
+            evidence_items["enum"] = sorted(refs or {"overall"})
+            if summary:
+                evidence["const"] = ["overall"] + [
+                    name for name in ("semantic", "skills", "experience") if name in scores
+                ]
+            return result
+
+        properties["summary"] = statement(
+            set(scores) | positive | negative,
+            summary=True,
+        )
+        strengths = properties["strengths"]
+        strengths["minItems"] = 1 if facts.matched_skill_refs else 0
+        strengths["maxItems"] = 3 if positive else 0
+        strengths["items"] = statement(set(facts.matched_skill_refs) or positive)
+
+        points_to_verify = properties["points_to_verify"]
+        points_to_verify["minItems"] = 1 if facts.missing_required_skill_refs else 0
+        points_to_verify["maxItems"] = 3 if negative else 0
+        points_to_verify["items"] = statement(set(facts.missing_required_skill_refs) or negative)
+        return cast(dict[str, object], schema)
 
     @staticmethod
     def _validate_evidence(request: MatchAnalysisRequest, narrative: MatchNarrative) -> None:

@@ -21,6 +21,19 @@ class HostedStructuredProvider:
         return self.value
 
 
+class RepairingStructuredProvider:
+    provider_name = "bedrock"
+    model_name = "global.moonshotai.kimi-k3.1"
+
+    def __init__(self, *values: object) -> None:
+        self.values = list(values)
+        self.calls: list[tuple[str, dict[str, object]]] = []
+
+    def generate_structured(self, prompt, schema, timeout=None, *, num_predict=None):
+        self.calls.append((prompt, schema))
+        return self.values.pop(0)
+
+
 class HostedTextProvider:
     provider_name = "bedrock"
     model_name = "amazon.nova-lite-v1:0"
@@ -50,16 +63,32 @@ def test_hosted_structured_provider_keeps_full_narrative_validation() -> None:
     )
 
 
-def test_hosted_text_provider_receives_schema_guidance_and_validates_output() -> None:
+def test_structured_invalid_shape_gets_one_schema_guided_repair() -> None:
     request = MatchAnalysisRequest.model_validate(payload())
-    provider = HostedTextProvider(output(request))
+    malformed = {"private_output_marker": "do not copy this value"}
+    provider = RepairingStructuredProvider(malformed, output(request))
 
     response = MatchAnalysisService(provider).analyze(request)
 
     assert response.source == "llm"
-    assert provider.prompt is not None
-    assert "Required JSON schema:" in provider.prompt
-    assert '"points_to_verify"' in provider.prompt
+    assert len(provider.calls) == 2
+    first_prompt, first_schema = provider.calls[0]
+    repair_prompt, repair_schema = provider.calls[1]
+    assert "private_output_marker" not in first_prompt
+    assert "private_output_marker" not in repair_prompt
+    assert "did not match the required response structure" in repair_prompt
+    assert first_schema == repair_schema
+
+
+def test_unstructured_provider_is_not_used_for_match_analysis() -> None:
+    request = MatchAnalysisRequest.model_validate(payload())
+    provider = HostedTextProvider(output(request))
+
+    with pytest.raises(ServiceError) as exc:
+        MatchAnalysisService(provider).analyze(request)
+
+    assert exc.value.code == "analysis_provider_unavailable"
+    assert provider.prompt is None
 
 
 def test_hosted_provider_invalid_evidence_is_rejected_after_generation() -> None:
