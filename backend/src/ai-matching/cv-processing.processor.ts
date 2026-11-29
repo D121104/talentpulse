@@ -197,15 +197,14 @@ export function isCurrentMatchJob(
   const targetId = hasUploadTarget
     ? data.cvId
     : hasOnlineTarget
-    ? data.onlineCvId
-    : null;
+      ? data.onlineCvId
+      : null;
   const targetMatches = hasUploadTarget
-    ? (result.cvId ?? null) === data.cvId &&
-      (result.onlineCvId ?? null) === null
+    ? (result.cvId ?? null) === data.cvId && (result.onlineCvId ?? null) === null
     : hasOnlineTarget
-    ? (result.onlineCvId ?? null) === data.onlineCvId &&
-      (result.cvId ?? null) === null
-    : false;
+      ? (result.onlineCvId ?? null) === data.onlineCvId &&
+        (result.cvId ?? null) === null
+      : false;
 
   return Boolean(
     !result.isDeleted &&
@@ -720,8 +719,8 @@ export class CVProcessingProcessor {
     const canonicalCv = result?.cv
       ? this.toCanonicalUploadedCv(result.cv)
       : result?.onlineCv
-      ? this.toCanonicalOnlineCv(result.onlineCv)
-      : null;
+        ? this.toCanonicalOnlineCv(result.onlineCv)
+        : null;
     if (
       !result ||
       !result.job ||

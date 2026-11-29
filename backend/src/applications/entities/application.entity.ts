@@ -32,10 +32,7 @@ export enum ApplicationStatus {
   'CHK_applications_ai_consent_snapshot',
   '"aiRankingConsentGranted" IS DISTINCT FROM TRUE OR ("aiRankingConsentVersion" IS NOT NULL AND "aiRankingConsentPolicyHash" IS NOT NULL AND "aiRankingConsentAt" IS NOT NULL)',
 )
-@Check(
-  'CHK_applications_cv_exclusive',
-  '"cvId" IS NULL OR "onlineCvId" IS NULL',
-)
+@Check('CHK_applications_cv_exclusive', '"cvId" IS NULL OR "onlineCvId" IS NULL')
 export class Application {
   @PrimaryGeneratedColumn('uuid')
   _id: string;

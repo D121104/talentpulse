@@ -573,9 +573,7 @@ export class CompaniesService {
     }
 
     const result = await this.companyRepo.update(id, updatePayload);
-    const updatedCompany = await this.companyRepo.findOne({
-      where: { _id: id },
-    });
+    const updatedCompany = await this.companyRepo.findOne({ where: { _id: id } });
 
     const companyJobs = await this.jobRepo
       .createQueryBuilder('job')
@@ -1094,16 +1092,16 @@ export class CompaniesService {
             url: app.cv.url,
           }
         : app.onlineCv
-        ? {
-            _id: app.onlineCv._id,
-            title:
-              app.onlineCv.title ||
-              app.onlineCv.position ||
-              app.onlineCv.fullName ||
-              'Online CV',
-            url: app.onlineCv.pdfUrl || '',
-          }
-        : null,
+          ? {
+              _id: app.onlineCv._id,
+              title:
+                app.onlineCv.title ||
+                app.onlineCv.position ||
+                app.onlineCv.fullName ||
+                'Online CV',
+              url: app.onlineCv.pdfUrl || '',
+            }
+          : null,
     }));
 
     const isPremium = this.usersService.isHrPremium(userInDb);
