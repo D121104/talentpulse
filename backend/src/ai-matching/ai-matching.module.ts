@@ -6,6 +6,7 @@ import { CVProcessingProcessor } from './cv-processing.processor';
 import { CVMatchResult } from './entities/cv-match-result.entity';
 import { AiServiceClient } from './ai-service.client';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
+import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
 import { Job } from 'src/jobs/entities/job.entity';
 import { Application } from 'src/applications/entities/application.entity';
 import { Company } from 'src/companies/entities/company.entity';
@@ -19,6 +20,7 @@ const queueWorkersEnabled = areQueueWorkersEnabled();
     TypeOrmModule.forFeature([
       CVMatchResult,
       UserCV,
+      OnlineCV,
       Job,
       Company,
       Application,

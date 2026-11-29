@@ -10,6 +10,8 @@ import { User } from 'src/users/entities/user.entity';
 import { Company } from 'src/companies/entities/company.entity';
 import { Job } from 'src/jobs/entities/job.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
+import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
+import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
 import { CVParseStatus } from 'src/usercvs/cv-parse-status';
 import { UserCvParseProcessor } from 'src/usercvs/cv-parse.processor';
 import { UserCVsService } from 'src/usercvs/usercvs.service';
@@ -125,6 +127,7 @@ function dataSourceOptions(port: number): DataSourceOptions {
       Company,
       Job,
       UserCV,
+      OnlineCV,
       Application,
       ApplicationAiConsentEvent,
       CVMatchResult,
@@ -817,6 +820,131 @@ integrationDescribe(
         }),
       );
       matchSpy.mockRestore();
+    });
+
+    it('processes OnlineCV applications directly in PostgreSQL without writing to user_cvs and enforces mutual-exclusion checks', async () => {
+      const fixture = await seedAndParse();
+      const s = applicationServices(fixture);
+      const onlineCvRepo = dataSource.getRepository(OnlineCV);
+      const initialUserCvCount = await fixture.cvRepo.count();
+
+      const onlineCv = await onlineCvRepo.save(
+        onlineCvRepo.create({
+          userId: fixture.user._id,
+          templateType: 'template1',
+          title: 'Online Senior Backend CV',
+          fullName: 'Nguyen Van Online',
+          position: 'Backend Engineer',
+          careerObjective: 'Build resilient distributed TypeScript services.',
+          skills: [
+            { name: 'TypeScript', level: 5 },
+            { name: 'PostgreSQL', level: 5 },
+          ] as any,
+          workExperience: [
+            {
+              companyName: 'Cloud Corp',
+              position: 'Backend Engineer',
+              description: 'PostgreSQL and NestJS services',
+            },
+          ] as any,
+          education: [
+            {
+              schoolName: 'BK',
+              major: 'Computer Science',
+              description: 'Hons',
+            },
+          ] as any,
+          certificates: [{ name: 'AWS Solutions Architect' }] as any,
+          contentVersion: 3,
+          isSearchable: true,
+        }),
+      );
+
+      const onlineApplicationsService = new ApplicationsService(
+        s.applicationRepo,
+        s.resultRepo,
+        fixture.companyRepo,
+        s.consentEventRepo,
+        dataSource,
+        { findAllByCompanyId: jest.fn().mockResolvedValue([]) } as any,
+        {} as any,
+        { create: jest.fn() } as any,
+        s.processingService,
+        new ConfigService(),
+        { findOne: jest.fn().mockResolvedValue(fixture.job) } as any,
+        {} as any,
+        {} as any,
+        {
+          findOne: jest.fn(async (id: string) =>
+            onlineCvRepo.findOneBy({ _id: id, userId: fixture.user._id }),
+          ),
+          exportToPdf: jest.fn().mockResolvedValue(undefined),
+        } as any,
+      );
+
+      const created = await onlineApplicationsService.create(
+        {
+          cvId: onlineCv._id,
+          jobId: fixture.job._id,
+          companyId: fixture.company._id,
+        },
+        {
+          _id: fixture.user._id,
+          email: fixture.user.email,
+          name: fixture.user.name,
+          role: Role.USER,
+        } as any,
+      );
+
+      // No shadow bridge row created in user_cvs
+      expect(await fixture.cvRepo.count()).toBe(initialUserCvCount);
+
+      const savedApp = await s.applicationRepo.findOneByOrFail({
+        _id: created._id,
+      });
+      expect(savedApp.cvId).toBeNull();
+      expect(savedApp.onlineCvId).toBe(onlineCv._id);
+
+      const queuePayload = s.queued.add.mock.calls[0][1] as CVProcessingJobData;
+      expect(queuePayload.cvId).toBeNull();
+      expect(queuePayload.onlineCvId).toBe(onlineCv._id);
+
+      const processor = new CVProcessingProcessor(
+        aiClient,
+        s.resultRepo,
+        fixture.cvRepo,
+        fixture.jobRepo,
+        fixture.companyRepo,
+        s.applicationRepo,
+        onlineCvRepo,
+      );
+      const outcome = await processor.handleProcessCV({
+        data: queuePayload,
+        attemptsMade: 0,
+      } as any);
+      expect(outcome).toMatchObject({ success: true });
+
+      const jobSourceVersion = getJobSourceVersion(
+        fixture.job,
+        fixture.company,
+      );
+      const ranked = await s.processingService.getRankedCandidates(
+        fixture.job._id,
+        10,
+        jobSourceVersion,
+      );
+      expect(ranked.map((r) => r.onlineCvId)).toContain(onlineCv._id);
+      const matchedRow = ranked.find((r) => r.onlineCvId === onlineCv._id);
+      expect(matchedRow?.cvId).toBeNull();
+      expect(matchedRow?.contentHash).toBe(onlineCvContentHash(onlineCv));
+
+      // Verify PostgreSQL CHECK constraint forbids simultaneous cvId and onlineCvId
+      await expect(
+        dataSource.query(
+          'UPDATE "applications" SET "cvId" = $1 WHERE "_id" = $2',
+          [fixture.parsed._id, created._id],
+        ),
+      ).rejects.toThrow();
     });
   },
 );

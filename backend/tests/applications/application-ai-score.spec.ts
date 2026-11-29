@@ -3,6 +3,7 @@ import { Role } from 'src/decorator/customize';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
 import { Job } from 'src/jobs/entities/job.entity';
 import { Company } from 'src/companies/entities/company.entity';
+import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
 
 function harness() {
   const company = { _id: 'company', updatedAt: new Date(0) } as Company;
@@ -313,5 +314,37 @@ describe('Application list AI score reporting', () => {
       h.service.findAll({}, { ...h.user, role: Role.ADMIN }),
     ).rejects.toThrow();
     expect(h.scores.find).not.toHaveBeenCalled();
+  });
+
+  it('scores OnlineCV applications cleanly and turns STALE when OnlineCV content changes', async () => {
+    const h = harness();
+    const onlineCv = {
+      _id: 'online-cv-1',
+      userId: 'candidate',
+      skills: ['TypeScript', 'NestJS'],
+      isDeleted: false,
+      deletedAt: null,
+    } as any;
+    h.app.cvId = null as any;
+    h.app.cv = null as any;
+    (h.app as any).onlineCvId = onlineCv._id;
+    (h.app as any).onlineCv = onlineCv;
+    h.result.cvId = null as any;
+    (h.result as any).onlineCvId = onlineCv._id;
+    h.result.matchScore = 88;
+    h.result.contentHash = onlineCvContentHash(onlineCv);
+
+    const freshResponse = await h.service.findAll({}, h.user);
+    expect(freshResponse.result[0].aiScore).toEqual({
+      status: 'COMPLETED',
+      overallScore: 88,
+    });
+
+    onlineCv.skills = ['TypeScript', 'NestJS', 'Kubernetes'];
+    const staleResponse = await h.service.findAll({}, h.user);
+    expect(staleResponse.result[0].aiScore).toEqual({
+      status: 'STALE',
+      overallScore: null,
+    });
   });
 });

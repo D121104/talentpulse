@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
-import { Repository } from 'typeorm';
+import { FindOptionsWhere, Repository } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import {
   CURRENT_MATCH_SCORING_VERSION,
@@ -16,6 +16,12 @@ import {
 import { Job } from 'src/jobs/entities/job.entity';
 import { Company } from 'src/companies/entities/company.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
+import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
+import {
+  buildOnlineCvText,
+  onlineCvContentHash,
+  onlineCvContentVersion,
+} from 'src/online-cvs/online-cv-snapshot.utils';
 import { CVParseStatus } from 'src/usercvs/cv-parse-status';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
 import { areQueueWorkersEnabled } from 'src/config/runtime-flags';
@@ -66,20 +72,11 @@ export class CVProcessingService {
       !application.aiRankingConsentAt
     )
       return;
-    const [cv, job] = await Promise.all([
-      manager
-        .getRepository(UserCV)
-        .findOne({ where: { _id: application.cvId } }),
-      manager.getRepository(Job).findOne({ where: { _id: application.jobId } }),
-    ]);
+
+    const job = await manager
+      .getRepository(Job)
+      .findOne({ where: { _id: application.jobId } });
     if (
-      !cv ||
-      cv.isDeleted ||
-      cv.deletedAt ||
-      cv.userId !== application.userId ||
-      cv.parseStatus !== CVParseStatus.READY ||
-      !cv.contentHash ||
-      !cv.contentVersion ||
       !job ||
       job.isDeleted ||
       job.deletedAt ||
@@ -87,6 +84,49 @@ export class CVProcessingService {
       application.companyId !== job.company._id
     )
       return;
+
+    let cvId: string | null = null;
+    let onlineCvId: string | null = null;
+    let cvContentVersion: string | null = null;
+    let contentHash: string | null = null;
+
+    if (application.cvId && !application.onlineCvId) {
+      const cv = await manager
+        .getRepository(UserCV)
+        .findOne({ where: { _id: application.cvId } });
+      if (
+        !cv ||
+        cv.isDeleted ||
+        cv.deletedAt ||
+        cv.userId !== application.userId ||
+        cv.parseStatus !== CVParseStatus.READY ||
+        !cv.contentHash ||
+        !cv.contentVersion
+      )
+        return;
+      cvId = cv._id;
+      cvContentVersion = cv.contentVersion;
+      contentHash = cv.contentHash;
+    } else if (!application.cvId && application.onlineCvId) {
+      const onlineCv = await manager
+        .getRepository(OnlineCV)
+        .findOne({ where: { _id: application.onlineCvId } });
+      if (
+        !onlineCv ||
+        onlineCv.isDeleted ||
+        onlineCv.deletedAt ||
+        onlineCv.userId !== application.userId
+      )
+        return;
+      const text = buildOnlineCvText(onlineCv);
+      if (!text.trim()) return;
+      onlineCvId = onlineCv._id;
+      cvContentVersion = onlineCvContentVersion(onlineCv);
+      contentHash = onlineCvContentHash(onlineCv);
+    } else {
+      return;
+    }
+
     const company = await manager
       .getRepository(Company)
       .findOne({ where: { _id: job.company._id } });
@@ -100,13 +140,15 @@ export class CVProcessingService {
       ))
     )
       return;
+
     const version = getJobSourceVersion(job, company);
     await this.queueCVProcessing({
-      cvId: cv._id,
+      cvId,
+      onlineCvId,
       userId: application.userId,
       applicationId,
-      cvContentVersion: cv.contentVersion,
-      contentHash: cv.contentHash,
+      cvContentVersion,
+      contentHash,
       jobId: job._id,
       jobSourceVersion: version,
       aiRankingConsentGranted: true,
@@ -114,20 +156,23 @@ export class CVProcessingService {
       aiRankingConsentPolicyHash: application.aiRankingConsentPolicyHash,
       consentIdempotencyKey: consentIdempotencyKey(
         applicationId,
-        cv.contentVersion,
+        cvContentVersion,
         version,
       ),
     });
   }
 
-  async enqueueReadyCV(cvId: string): Promise<void> {
+  private async enqueueApplicationsForCvTarget(
+    column: 'cvId' | 'onlineCvId',
+    targetId: string,
+  ): Promise<void> {
     // Keyset pages keep each query bounded even for a heavily reused CV.
     let cursor = '00000000-0000-0000-0000-000000000000';
     for (;;) {
       const applications = await this.cvMatchResultRepo.manager
         .getRepository(Application)
         .createQueryBuilder('application')
-        .where('application.cvId = :cvId', { cvId })
+        .where(`application.${column} = :targetId`, { targetId })
         .andWhere('application._id > :cursor', { cursor })
         .orderBy('application._id', 'ASC')
         .take(100)
@@ -137,6 +182,14 @@ export class CVProcessingService {
       if (applications.length < 100) return;
       cursor = applications[applications.length - 1]._id;
     }
+  }
+
+  async enqueueReadyCV(cvId: string): Promise<void> {
+    return this.enqueueApplicationsForCvTarget('cvId', cvId);
+  }
+
+  async enqueueReadyOnlineCV(onlineCvId: string): Promise<void> {
+    return this.enqueueApplicationsForCvTarget('onlineCvId', onlineCvId);
   }
 
   private reconciliationCursor = '00000000-0000-0000-0000-000000000000';
@@ -152,16 +205,23 @@ export class CVProcessingService {
       const applications = await this.cvMatchResultRepo.manager
         .getRepository(Application)
         .createQueryBuilder('application')
-        .innerJoin(UserCV, 'cv', 'cv._id = application.cvId')
+        .leftJoin(UserCV, 'cv', 'cv._id = application.cvId')
+        .leftJoin(OnlineCV, 'onlineCv', 'onlineCv._id = application.onlineCvId')
         .leftJoin(
           CVMatchResult,
           'result',
-          'result.cvId = application.cvId AND result.jobId = application.jobId',
+          '((application.cvId IS NOT NULL AND result.cvId = application.cvId) OR (application.onlineCvId IS NOT NULL AND result.onlineCvId = application.onlineCvId)) AND result.jobId = application.jobId',
         )
-        .where('(application.createdAt >= :since OR cv.parsedAt >= :since)', {
-          since: new Date(Date.now() - 86400000),
-        })
-        .andWhere('cv.parseStatus = :ready', { ready: CVParseStatus.READY })
+        .where(
+          '(application.createdAt >= :since OR cv.parsedAt >= :since OR onlineCv.updatedAt >= :since)',
+          {
+            since: new Date(Date.now() - 86400000),
+          },
+        )
+        .andWhere(
+          '((application.cvId IS NOT NULL AND cv.parseStatus = :ready) OR (application.onlineCvId IS NOT NULL AND onlineCv.isDeleted = false AND onlineCv.deletedAt IS NULL))',
+          { ready: CVParseStatus.READY },
+        )
         .andWhere('application.aiRankingConsentGranted = true')
         .andWhere('(result._id IS NULL OR result.status IN (:...statuses))', {
           statuses: [CVProcessingStatus.PENDING, CVProcessingStatus.COMPLETED],
@@ -194,7 +254,8 @@ export class CVProcessingService {
 
   /** Queue only opaque IDs, versions, hashes and consent fencing data. */
   async queueCVProcessing(params: {
-    cvId: string;
+    cvId?: string | null;
+    onlineCvId?: string | null;
     userId: string;
     applicationId: string;
     cvContentVersion: string;
@@ -206,15 +267,30 @@ export class CVProcessingService {
     aiRankingConsentPolicyHash: string;
     consentIdempotencyKey: string;
   }): Promise<CVMatchResult> {
+    const hasUpload = Boolean(params.cvId && !params.onlineCvId);
+    const hasOnline = Boolean(params.onlineCvId && !params.cvId);
+    const targetId = hasUpload ? params.cvId : params.onlineCvId;
+    if ((!hasUpload && !hasOnline) || !targetId) {
+      throw new Error(
+        'queueCVProcessing requires exactly one of cvId or onlineCvId',
+      );
+    }
+
     return this.cvMatchResultRepo.manager.transaction(async (manager) => {
+      const lockScope = hasUpload
+        ? `${targetId}:${params.jobId}`
+        : `online:${targetId}:${params.jobId}`;
+
       // Serialize both READY and apply events across API/worker processes.
       await manager.query(
         'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-        [`${params.cvId}:${params.jobId}`],
+        [lockScope],
       );
       const repo = manager.getRepository(CVMatchResult);
       const existing = await repo.findOne({
-        where: { cvId: params.cvId, jobId: params.jobId },
+        where: hasUpload
+          ? { cvId: targetId, jobId: params.jobId }
+          : { onlineCvId: targetId, jobId: params.jobId },
       });
 
       if (
@@ -228,7 +304,9 @@ export class CVProcessingService {
           hasCurrentMatchingVersions(existing))
       ) {
         this.logger.log(
-          `CV match result already exists for CV ${params.cvId} and Job ${params.jobId}`,
+          `CV match result already exists for ${
+            hasUpload ? 'CV' : 'OnlineCV'
+          } ${targetId} and Job ${params.jobId}`,
         );
         if (
           existing.status === CVProcessingStatus.FAILED ||
@@ -255,7 +333,8 @@ export class CVProcessingService {
       const savedResult = await repo.save(
         repo.create({
           ...(existing ? { _id: existing._id } : {}),
-          cvId: params.cvId,
+          cvId: hasUpload ? targetId : null,
+          onlineCvId: hasOnline ? targetId : null,
           userId: params.userId,
           jobId: params.jobId,
           applicationId: params.applicationId,
@@ -269,7 +348,9 @@ export class CVProcessingService {
 
       const payload: CVProcessingJobData = {
         cvMatchResultId: savedResult._id,
-        cvId: params.cvId,
+        ...(hasUpload
+          ? { cvId: targetId }
+          : { cvId: null, onlineCvId: targetId }),
         userId: params.userId,
         applicationId: params.applicationId,
         jobId: params.jobId,
@@ -293,7 +374,9 @@ export class CVProcessingService {
         removeOnFail: true,
       });
       this.logger.log(
-        `Queued CV processing: CV ${params.cvId} for Job ${params.jobId}`,
+        `Queued CV processing: ${
+          hasUpload ? 'CV' : 'OnlineCV'
+        } ${targetId} for Job ${params.jobId}`,
       );
       return savedResult;
     });
@@ -305,10 +388,11 @@ export class CVProcessingService {
     currentJobSourceVersion: string,
     applicationId?: string,
   ): Promise<CVMatchResult[]> {
-    return this.cvMatchResultRepo
+    const results = await this.cvMatchResultRepo
       .createQueryBuilder('result')
       .leftJoinAndSelect('result.user', 'user')
       .leftJoinAndSelect('result.cv', 'cv')
+      .leftJoinAndSelect('result.onlineCv', 'onlineCv')
       .leftJoinAndSelect('result.application', 'application')
       .leftJoin('result.job', 'job')
       .where('result.jobId = :jobId', { jobId })
@@ -326,8 +410,9 @@ export class CVProcessingService {
       .andWhere('result.jobSourceVersion = :jobSourceVersion', {
         jobSourceVersion: currentJobSourceVersion,
       })
-      .andWhere('cv.contentHash IS NOT NULL')
-      .andWhere('result.contentHash = cv.contentHash')
+      .andWhere(
+        '((result.cvId IS NOT NULL AND result.onlineCvId IS NULL AND application.cvId = result.cvId AND cv.userId = result.userId AND (cv.isDeleted = false OR cv.isDeleted IS NULL) AND cv.deletedAt IS NULL AND cv.contentHash IS NOT NULL AND result.contentHash = cv.contentHash) OR (result.onlineCvId IS NOT NULL AND result.cvId IS NULL AND application.onlineCvId = result.onlineCvId AND onlineCv.userId = result.userId AND (onlineCv.isDeleted = false OR onlineCv.isDeleted IS NULL) AND onlineCv.deletedAt IS NULL AND result.contentHash IS NOT NULL))',
+      )
       .andWhere('result.scoringVersion = :scoringVersion', {
         scoringVersion: CURRENT_MATCH_SCORING_VERSION,
       })
@@ -335,11 +420,8 @@ export class CVProcessingService {
         normalizationVersion: CURRENT_SKILL_NORMALIZATION_VERSION,
       })
       .andWhere(
-        'application.cvId = result.cvId AND application.userId = result.userId AND application.jobId = result.jobId',
+        'application.userId = result.userId AND application.jobId = result.jobId',
       )
-      .andWhere('cv.userId = result.userId')
-      .andWhere('(cv.isDeleted = false OR cv.isDeleted IS NULL)')
-      .andWhere('cv.deletedAt IS NULL')
       .andWhere('application.aiRankingConsentGranted = true')
       .andWhere('application.aiRankingConsentVersion IS NOT NULL')
       .andWhere('application.aiRankingConsentPolicyHash IS NOT NULL')
@@ -360,6 +442,13 @@ export class CVProcessingService {
       .addOrderBy('result._id', 'ASC')
       .take(topN)
       .getMany();
+
+    return results.filter((result) => {
+      if (result.onlineCvId && !result.cvId && result.onlineCv) {
+        return result.contentHash === onlineCvContentHash(result.onlineCv);
+      }
+      return true;
+    });
   }
 
   async getProcessingStatus(jobId: string): Promise<{
@@ -439,10 +528,11 @@ export class CVProcessingService {
     await this.cvMatchResultRepo.update({ applicationId }, { isDeleted: true });
   }
 
-  async reprocessAllCVsForJob(jobId: string): Promise<number> {
-    const allResults = await this.cvMatchResultRepo.find({
-      where: { jobId, isDeleted: false },
-    });
+  private async reprocessResultsWhere(
+    where: FindOptionsWhere<CVMatchResult>,
+    logLabel: string,
+  ): Promise<number> {
+    const allResults = await this.cvMatchResultRepo.find({ where });
     if (allResults.length === 0) return 0;
     for (const result of allResults) {
       await this.cvMatchResultRepo.update(result._id, {
@@ -458,33 +548,28 @@ export class CVProcessingService {
         retryOptions,
       );
     }
-    this.logger.log(
-      `Requeued ${allResults.length} CV processing jobs for updated Job ${jobId}`,
-    );
+    this.logger.log(`Requeued ${allResults.length} ${logLabel}`);
     return allResults.length;
   }
 
-  async reprocessCVForAllJobs(cvId: string): Promise<number> {
-    const allResults = await this.cvMatchResultRepo.find({
-      where: { cvId, isDeleted: false },
-    });
-    for (const result of allResults) {
-      await this.cvMatchResultRepo.update(result._id, {
-        status: CVProcessingStatus.PENDING,
-        matchScore: 0,
-        matchedSkills: [],
-        missingSkills: [],
-        explanation: null as any,
-      });
-      await this.cvProcessingQueue.add(
-        'reprocess-cv',
-        { cvMatchResultId: result._id },
-        retryOptions,
-      );
-    }
-    this.logger.log(
-      `Requeued ${allResults.length} CV processing jobs for updated CV ${cvId}`,
+  async reprocessAllCVsForJob(jobId: string): Promise<number> {
+    return this.reprocessResultsWhere(
+      { jobId, isDeleted: false },
+      `CV processing jobs for updated Job ${jobId}`,
     );
-    return allResults.length;
+  }
+
+  async reprocessCVForAllJobs(cvId: string): Promise<number> {
+    return this.reprocessResultsWhere(
+      { cvId, isDeleted: false },
+      `CV processing jobs for updated CV ${cvId}`,
+    );
+  }
+
+  async reprocessOnlineCVForAllJobs(onlineCvId: string): Promise<number> {
+    return this.reprocessResultsWhere(
+      { onlineCvId, isDeleted: false },
+      `CV processing jobs for updated OnlineCV ${onlineCvId}`,
+    );
   }
 }

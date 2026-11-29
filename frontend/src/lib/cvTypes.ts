@@ -594,7 +594,6 @@ export interface UserCV {
   url: string;
   title?: string;
   description?: string;
-  onlineCvId?: string;
   fileType: string;
   parseStatus?: UserCvParseStatus;
   contentHash?: string | null;
@@ -617,7 +616,6 @@ export interface CreateUserCVDto {
   description?: string;
   isPrimary?: boolean;
   isSearchable?: boolean;
-  onlineCvId?: string;
   fileType?: string;
   parsedText?: string;
   skills?: string[];

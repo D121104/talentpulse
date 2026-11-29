@@ -565,7 +565,9 @@ describe('ApplicationsService soft-deleted job & detail hydration', () => {
         applicationRepo: { createQueryBuilder: jest.fn(() => qb) },
         cvMatchResultRepo: { find: jest.fn().mockResolvedValue([]) },
         usersService: {
-          findOne: jest.fn().mockResolvedValue({ company: { _id: ids.company } }),
+          findOne: jest
+            .fn()
+            .mockResolvedValue({ company: { _id: ids.company } }),
           getUserEntitlements: jest.fn().mockResolvedValue({
             role: Role.HR,
             limits: {
@@ -649,7 +651,9 @@ describe('ApplicationsService soft-deleted job & detail hydration', () => {
         applicationRepo: { createQueryBuilder: jest.fn(() => qb) },
         cvMatchResultRepo: { find: jest.fn().mockResolvedValue([]) },
         usersService: {
-          findOne: jest.fn().mockResolvedValue({ company: { _id: ids.company } }),
+          findOne: jest
+            .fn()
+            .mockResolvedValue({ company: { _id: ids.company } }),
           getUserEntitlements: jest.fn().mockResolvedValue({
             role: Role.HR,
             limits: {
@@ -718,7 +722,7 @@ describe('ApplicationsService soft-deleted job & detail hydration', () => {
 
     expect(findOne).toHaveBeenCalledWith({
       where: { _id: ids.application, isDeleted: false, deletedAt: IsNull() },
-      relations: ['cv', 'user', 'company', 'job'],
+      relations: ['cv', 'onlineCv', 'user', 'company', 'job'],
       withDeleted: true,
     });
     expect(result.jobId).toEqual(
@@ -727,5 +731,115 @@ describe('ApplicationsService soft-deleted job & detail hydration', () => {
         isDeleted: true,
       }),
     );
+  });
+
+  it('creates an OnlineCV application directly with onlineCvId and null cvId', async () => {
+    const onlineCvId = '00000000-0000-4000-8000-000000000077';
+    const harness = createHarness();
+    const onlineCv = {
+      _id: onlineCvId,
+      userId: ids.user,
+      title: 'Online CV Title',
+      pdfUrl: 'https://cdn.example.com/online.pdf',
+      skills: ['TypeScript'],
+      generationMode: 'EDITOR_ONLY',
+    };
+    const userCVsService = {
+      findOne: jest.fn().mockRejectedValue(new Error('not upload')),
+    };
+    const onlineCVsService = {
+      findOne: jest.fn().mockResolvedValue(onlineCv),
+      exportToPdf: jest.fn().mockResolvedValue(undefined),
+    };
+    Object.assign(harness.service, { userCVsService, onlineCVsService });
+
+    const created = await harness.service.create(
+      { cvId: onlineCvId, jobId: ids.job, companyId: ids.company } as any,
+      user,
+    );
+
+    expect(created._id).toBe(ids.application);
+    const snapshot = harness.applicationRepo.create.mock.results[0].value;
+    expect(snapshot.cvId).toBeNull();
+    expect(snapshot.onlineCvId).toBe(onlineCvId);
+    await expect(
+      harness.service.create(
+        {
+          cvId: onlineCvId,
+          cvSource: 'upload',
+          jobId: ids.job,
+          companyId: ids.company,
+        } as any,
+        user,
+      ),
+    ).rejects.toThrow('CV không tồn tại hoặc không thuộc về bạn');
+  });
+
+  it('formats OnlineCV relation fields cleanly in findAll without legacy UserCV.onlineCvId', async () => {
+    const onlineCvId = '00000000-0000-4000-8000-000000000088';
+    const qb: any = {
+      leftJoinAndSelect: jest.fn(() => qb),
+      where: jest.fn(() => qb),
+      withDeleted: jest.fn(() => qb),
+      andWhere: jest.fn(() => qb),
+      orderBy: jest.fn(() => qb),
+      skip: jest.fn(() => qb),
+      take: jest.fn(() => qb),
+      getManyAndCount: jest.fn().mockResolvedValue([
+        [
+          {
+            _id: ids.application,
+            cvId: null,
+            onlineCvId,
+            userId: ids.user,
+            companyId: ids.company,
+            jobId: ids.job,
+            status: ApplicationStatus.PENDING,
+            onlineCv: {
+              _id: onlineCvId,
+              title: 'Fullstack Online CV',
+              pdfUrl: 'https://cdn.example.com/online.pdf',
+              skills: [{ name: 'NestJS' }, { name: 'React' }],
+              education: [{ schoolName: 'HUST', major: 'CS' }],
+              workExperience: [{ companyName: 'ACME', position: 'Dev' }],
+              certificates: [{ name: 'AWS SAA' }],
+            },
+          },
+        ],
+        1,
+      ]),
+    };
+    const service = Object.assign(
+      Object.create(ApplicationsService.prototype),
+      {
+        applicationRepo: { createQueryBuilder: jest.fn(() => qb) },
+        cvMatchResultRepo: { find: jest.fn().mockResolvedValue([]) },
+        usersService: {
+          findOne: jest
+            .fn()
+            .mockResolvedValue({ company: { _id: ids.company } }),
+          getUserEntitlements: jest.fn().mockResolvedValue({
+            role: Role.HR,
+            limits: {
+              canExportAiScores: true,
+              canViewCandidateAiAnalysis: true,
+            },
+          }),
+        },
+      },
+    ) as ApplicationsService;
+
+    const res = await service.findAll({}, hrUser);
+    expect(res.result[0].onlineCvId).toBe(onlineCvId);
+    expect(res.result[0].cvId).toEqual({
+      _id: onlineCvId,
+      title: 'Fullstack Online CV',
+      url: 'https://cdn.example.com/online.pdf',
+      fileType: 'online',
+      skills: ['NestJS', 'React'],
+      education: ['HUST - CS'],
+      experience: ['ACME - Dev'],
+      certificates: ['AWS SAA'],
+    });
   });
 });

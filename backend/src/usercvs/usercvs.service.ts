@@ -20,6 +20,12 @@ import { UserCvParseJobData } from './cv-parse.processor';
 import { areQueueWorkersEnabled } from 'src/config/runtime-flags';
 import { AI_CV_CONSENT_ERROR_MESSAGES } from 'src/ai-consents/ai-cv-consent.policy';
 import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
+import {
+  buildOnlineCvText,
+  extractOnlineCvStructuredFields,
+  onlineCvContentHash,
+  onlineCvContentVersion,
+} from 'src/online-cvs/online-cv-snapshot.utils';
 
 export interface CandidateCvSnapshot {
   cvId: string;
@@ -57,11 +63,7 @@ export class UserCVsService {
 
   async create(createUserCVDto: CreateUserCVDto, user: IUser) {
     const url = createUserCVDto.url?.trim() || '';
-    const isOnline = Boolean(createUserCVDto.onlineCvId);
-
-    if (!isOnline) {
-      this.getUploadedFileType(url);
-    }
+    const fileType = this.getUploadedFileType(url);
 
     const existingCVs = await this.userCVRepo.count({
       where: { userId: user._id, isDeleted: false },
@@ -75,32 +77,19 @@ export class UserCVsService {
       );
     }
 
-    const onlineText = [
-      createUserCVDto.description,
-      ...(createUserCVDto.skills || []),
-      ...(createUserCVDto.education || []),
-      ...(createUserCVDto.experience || []),
-      ...(createUserCVDto.certificates || []),
-    ]
-      .filter(Boolean)
-      .join('\n');
-    const onlineReady = isOnline;
     const newCV = this.userCVRepo.create({
       url,
       title: createUserCVDto.title,
       description: createUserCVDto.description,
-      onlineCvId: createUserCVDto.onlineCvId,
-      fileType: isOnline ? 'online' : this.getUploadedFileType(url),
-      skills: isOnline ? createUserCVDto.skills || [] : [],
-      education: isOnline ? createUserCVDto.education || [] : [],
-      experience: isOnline ? createUserCVDto.experience || [] : [],
-      certificates: isOnline ? createUserCVDto.certificates || [] : [],
-      parsedText: onlineReady ? onlineText : null,
-      parseStatus: onlineReady ? CVParseStatus.READY : CVParseStatus.PENDING,
-      parsedAt: onlineReady ? new Date() : null,
-      contentHash: onlineReady
-        ? createHash('sha256').update(onlineText, 'utf8').digest('hex')
-        : null,
+      fileType,
+      skills: [],
+      education: [],
+      experience: [],
+      certificates: [],
+      parsedText: null,
+      parseStatus: CVParseStatus.PENDING,
+      parsedAt: null,
+      contentHash: null,
       contentVersion: randomUUID(),
       userId: user._id,
       isPrimary,
@@ -108,7 +97,7 @@ export class UserCVsService {
     });
 
     const savedCV = await this.userCVRepo.save(newCV);
-    if (!isOnline && areQueueWorkersEnabled()) {
+    if (areQueueWorkersEnabled()) {
       await this.enqueueParse(savedCV._id, url, savedCV.contentVersion);
     }
 
@@ -217,22 +206,15 @@ export class UserCVsService {
     userId: string,
     cvId: string,
     source: 'upload' | 'online' = 'upload',
-    actorEmail = '',
+    _actorEmail = '',
   ): Promise<CandidateCvSnapshot> {
     if (!isUUID(userId) || !isUUID(cvId)) {
       throw new BadRequestException('Invalid user or CV id');
     }
-    let cv =
-      source === 'online'
-        ? null
-        : await this.userCVRepo.findOne({
-            where: { _id: cvId, userId, isDeleted: false, deletedAt: IsNull() },
-          });
-    const onlineCvId = source === 'online' ? cvId : cv?.onlineCvId;
-    if (onlineCvId) {
+    if (source === 'online') {
       const onlineCv = await this.onlineCVRepo.findOne({
         where: {
-          _id: onlineCvId,
+          _id: cvId,
           userId,
           isDeleted: false,
           deletedAt: IsNull(),
@@ -241,11 +223,31 @@ export class UserCVsService {
       if (!onlineCv) {
         throw new NotFoundException('CV không tồn tại hoặc không thuộc về bạn');
       }
-      cv = await this.findOrCreateForOnlineCv(onlineCv, {
-        _id: userId,
-        email: actorEmail,
-      });
+      const fields = extractOnlineCvStructuredFields(onlineCv);
+      const parsedText = buildOnlineCvText(onlineCv, fields);
+      if (!parsedText.trim()) {
+        throw new ConflictException({
+          code: 'CV_NOT_READY',
+          message: 'CV chưa sẵn sàng để xử lý AI',
+        });
+      }
+      return {
+        cvId: onlineCv._id,
+        contentHash: onlineCvContentHash(onlineCv),
+        contentVersion: onlineCvContentVersion(onlineCv),
+        title: fields.title || null,
+        target: onlineCv.position?.trim() || null,
+        skills: [...fields.skills],
+        education: [...fields.education],
+        experience: [...fields.experience],
+        certificates: [...fields.certificates],
+        sanitizedText: parsedText.slice(0, 12000),
+      };
     }
+
+    const cv = await this.userCVRepo.findOne({
+      where: { _id: cvId, userId, isDeleted: false, deletedAt: IsNull() },
+    });
     if (!cv) {
       throw new NotFoundException('CV không tồn tại hoặc không thuộc về bạn');
     }
@@ -273,116 +275,6 @@ export class UserCVsService {
       certificates: [...(cv.certificates || [])],
       sanitizedText: (cv.parsedText || '').slice(0, 12000),
     };
-  }
-
-  async findByOnlineCvId(onlineCvId: string, user: IUser) {
-    return this.userCVRepo.findOne({
-      where: { onlineCvId, userId: user._id, isDeleted: false },
-    });
-  }
-
-  async findOrCreateForOnlineCv(
-    onlineCv: any,
-    user: Pick<IUser, '_id' | 'email'>,
-  ): Promise<UserCV> {
-    const skills = (onlineCv.skills || [])
-      .map((s: any) => (typeof s === 'string' ? s : s?.name))
-      .filter(Boolean);
-
-    const education = (onlineCv.education || [])
-      .map((e: any) =>
-        typeof e === 'string'
-          ? e
-          : `${e?.schoolName || ''}${e?.major ? ` - ${e.major}` : ''}${
-              e?.description ? `: ${e.description}` : ''
-            }`.trim(),
-      )
-      .filter(Boolean);
-
-    const experience = (onlineCv.workExperience || [])
-      .map((w: any) =>
-        typeof w === 'string'
-          ? w
-          : `${w?.companyName || ''}${w?.position ? ` - ${w.position}` : ''}${
-              w?.description ? `: ${w.description}` : ''
-            }`.trim(),
-      )
-      .filter(Boolean);
-
-    const certificates = (onlineCv.certificates || [])
-      .map((c: any) => (typeof c === 'string' ? c : c?.name))
-      .filter(Boolean);
-
-    const textBlocks = [
-      onlineCv.fullName ? `Họ và tên: ${onlineCv.fullName}` : '',
-      onlineCv.position ? `Vị trí: ${onlineCv.position}` : '',
-      onlineCv.careerObjective
-        ? `Mục tiêu nghề nghiệp: ${onlineCv.careerObjective}`
-        : '',
-      skills.length ? `Kỹ năng: ${skills.join(', ')}` : '',
-      experience.length
-        ? `Kinh nghiệm làm việc:\n${experience.join('\n')}`
-        : '',
-      education.length ? `Học vấn:\n${education.join('\n')}` : '',
-      certificates.length ? `Chứng chỉ: ${certificates.join(', ')}` : '',
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-
-    const contentHash = createHash('sha256')
-      .update(textBlocks, 'utf8')
-      .digest('hex');
-    const title = onlineCv.title || onlineCv.fullName || 'Online CV';
-    const url = onlineCv.pdfUrl || '';
-
-    const existingCv = await this.userCVRepo.findOne({
-      where: { onlineCvId: onlineCv._id, userId: user._id, isDeleted: false },
-    });
-
-    if (existingCv) {
-      await this.userCVRepo.update(existingCv._id, {
-        title,
-        url: url || existingCv.url,
-        skills,
-        education,
-        experience,
-        certificates,
-        parsedText: textBlocks,
-        contentHash,
-        contentVersion:
-          existingCv.contentHash === contentHash
-            ? existingCv.contentVersion
-            : randomUUID(),
-        parseStatus: CVParseStatus.READY,
-        parsedAt: new Date(),
-        updatedBy: { _id: user._id, email: user.email },
-      });
-      return (await this.userCVRepo.findOne({
-        where: { _id: existingCv._id },
-      }))!;
-    }
-
-    const newCv = this.userCVRepo.create({
-      userId: user._id,
-      onlineCvId: onlineCv._id,
-      title,
-      url,
-      fileType: 'online',
-      skills,
-      education,
-      experience,
-      certificates,
-      parsedText: textBlocks,
-      parseStatus: CVParseStatus.READY,
-      parsedAt: new Date(),
-      contentHash,
-      contentVersion: randomUUID(),
-      isPrimary: false,
-      isSearchable: onlineCv.isSearchable ?? true,
-      createdBy: { _id: user._id, email: user.email },
-    });
-
-    return await this.userCVRepo.save(newCv);
   }
 
   async updateParsedData(
@@ -444,10 +336,7 @@ export class UserCVsService {
       );
     }
     const nextUrl = updateUserCVDto.url?.trim();
-    const sourceChanged =
-      nextUrl !== undefined &&
-      nextUrl !== cv.url &&
-      !updateUserCVDto.onlineCvId;
+    const sourceChanged = nextUrl !== undefined && nextUrl !== cv.url;
     const updatePayload: Partial<UserCV> = {
       title: updateUserCVDto.title,
       description: updateUserCVDto.description,

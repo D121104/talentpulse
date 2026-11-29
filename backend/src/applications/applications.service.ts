@@ -48,8 +48,13 @@ import {
 } from './dto/update-application.dto';
 import { UsersService } from 'src/users/users.service';
 import { UserCVsService } from 'src/usercvs/usercvs.service';
+import { UserCV } from 'src/usercvs/entities/usercv.entity';
 import { OnlineCVsService } from 'src/online-cvs/online-cvs.service';
-import { OnlineCvGenerationMode } from 'src/online-cvs/entities/online-cv.entity';
+import {
+  OnlineCV,
+  OnlineCvGenerationMode,
+} from 'src/online-cvs/entities/online-cv.entity';
+import { extractOnlineCvStructuredFields } from 'src/online-cvs/online-cv-snapshot.utils';
 import { Role } from 'src/decorator/customize';
 import aqp from 'api-query-params';
 import { NotificationsService } from 'src/notifications/notifications.service';
@@ -120,50 +125,48 @@ export class ApplicationsService implements OnModuleInit {
     }
   }
 
-  // User applies for a job with selected CV (supports both UserCV & OnlineCV)
+  // User applies for a job with selected CV (supports both UserCV & OnlineCV independently)
   async create(createApplicationDto: CreateApplicationDto, user: IUser) {
-    const { cvId, jobId, companyId, coverLetter } = createApplicationDto;
+    const { cvId, cvSource, jobId, companyId, coverLetter } =
+      createApplicationDto;
 
-    // 1. Resolve CV: check if cvId belongs to uploaded UserCV or OnlineCV
-    let userCv: any = null;
+    // 1. Resolve CV independently: check uploaded UserCV or OnlineCV without bridging rows
+    let userCv: UserCV | null = null;
+    let onlineCv: OnlineCV | null = null;
 
-    try {
-      userCv = await this.userCVsService.findOne(cvId, user);
-    } catch {
-      userCv = null;
-    }
-
-    if (!userCv && this.onlineCVsService) {
+    if (cvSource !== 'online') {
       try {
-        const onlineCv = await this.onlineCVsService.findOne(cvId, user);
-        if (onlineCv) {
-          // Bridge online CV to a UserCV record to satisfy DB foreign key & prep rich parsedText
-          userCv = await this.userCVsService.findOrCreateForOnlineCv(
-            onlineCv,
-            user,
-          );
-
-          // If online CV does not have exported pdfUrl yet, trigger background export
-          if (
-            onlineCv.generationMode !== OnlineCvGenerationMode.EDITOR_ONLY &&
-            !onlineCv.pdfUrl
-          ) {
-            this.onlineCVsService
-              .exportToPdf(onlineCv._id, user)
-              .catch((err) =>
-                this.logger.warn(
-                  `Background PDF generation on apply failed: ${err?.message}`,
-                ),
-              );
-          }
-        }
+        userCv = await this.userCVsService.findOne(cvId, user);
       } catch {
         userCv = null;
       }
     }
 
-    if (!userCv) {
+    if (!userCv && cvSource !== 'upload' && this.onlineCVsService) {
+      try {
+        onlineCv = await this.onlineCVsService.findOne(cvId, user);
+      } catch {
+        onlineCv = null;
+      }
+    }
+
+    if (!userCv && !onlineCv) {
       throw new NotFoundException('CV không tồn tại hoặc không thuộc về bạn');
+    }
+
+    // If online CV does not have exported pdfUrl yet, trigger background export
+    if (
+      onlineCv &&
+      onlineCv.generationMode !== OnlineCvGenerationMode.EDITOR_ONLY &&
+      !onlineCv.pdfUrl
+    ) {
+      this.onlineCVsService
+        ?.exportToPdf(onlineCv._id, user)
+        .catch((err) =>
+          this.logger.warn(
+            `Background PDF generation on apply failed: ${err?.message}`,
+          ),
+        );
     }
 
     const job = await this.jobsService.findOne(jobId);
@@ -179,7 +182,8 @@ export class ApplicationsService implements OnModuleInit {
     }
 
     const application = this.applicationRepo.create({
-      cvId: userCv._id,
+      cvId: userCv ? userCv._id : null,
+      onlineCvId: onlineCv ? onlineCv._id : null,
       userId: user._id,
       jobId,
       companyId: canonicalCompanyId,
@@ -309,6 +313,7 @@ export class ApplicationsService implements OnModuleInit {
     const queryBuilder = this.applicationRepo
       .createQueryBuilder('app')
       .leftJoinAndSelect('app.cv', 'cv')
+      .leftJoinAndSelect('app.onlineCv', 'onlineCv')
       .leftJoinAndSelect('app.user', 'user')
       .leftJoinAndSelect('app.company', 'company')
       .leftJoinAndSelect('app.job', 'job')
@@ -409,6 +414,7 @@ export class ApplicationsService implements OnModuleInit {
     const queryBuilder = this.applicationRepo
       .createQueryBuilder('app')
       .leftJoinAndSelect('app.cv', 'cv')
+      .leftJoinAndSelect('app.onlineCv', 'onlineCv')
       .leftJoinAndSelect('app.user', 'user')
       .where('app.jobId = :jobId', { jobId })
       .leftJoinAndSelect('app.company', 'company')
@@ -464,6 +470,7 @@ export class ApplicationsService implements OnModuleInit {
     return {
       _id: app._id,
       cvId: app.cvId,
+      onlineCvId: app.onlineCvId ?? null,
       userId: app.userId,
       companyId: app.companyId,
       jobId: app.jobId,
@@ -500,6 +507,7 @@ export class ApplicationsService implements OnModuleInit {
       select: {
         applicationId: true,
         cvId: true,
+        onlineCvId: true,
         userId: true,
         jobId: true,
         status: true,
@@ -530,14 +538,17 @@ export class ApplicationsService implements OnModuleInit {
     fallbackJob?: Partial<Job> | null,
   ) {
     const effectiveJob = app.job || fallbackJob;
+    const onlineFields = app.onlineCv
+      ? extractOnlineCvStructuredFields(app.onlineCv)
+      : null;
     return {
+      onlineCvId: app.onlineCvId ?? null,
       cvId: app.cv
         ? {
             _id: app.cv._id,
             url: app.cv.url,
             title: app.cv.title,
             fileType: app.cv.fileType,
-            onlineCvId: app.cv.onlineCvId,
             skills: Array.isArray(app.cv.skills) ? app.cv.skills : [],
             education: Array.isArray(app.cv.education) ? app.cv.education : [],
             experience: Array.isArray(app.cv.experience)
@@ -547,7 +558,18 @@ export class ApplicationsService implements OnModuleInit {
               ? app.cv.certificates
               : [],
           }
-        : app.cvId,
+        : app.onlineCv && onlineFields
+        ? {
+            _id: app.onlineCv._id,
+            url: app.onlineCv.pdfUrl || '',
+            title: onlineFields.title,
+            fileType: 'online',
+            skills: onlineFields.skills,
+            education: onlineFields.education,
+            experience: onlineFields.experience,
+            certificates: onlineFields.certificates,
+          }
+        : app.cvId ?? app.onlineCvId ?? null,
       userId: app.user
         ? {
             _id: app.user._id,
@@ -587,7 +609,7 @@ export class ApplicationsService implements OnModuleInit {
   async findByUser(user: IUser) {
     const applications = await this.applicationRepo.find({
       where: { userId: user._id, isDeleted: false, deletedAt: IsNull() },
-      relations: ['cv', 'company', 'job'],
+      relations: ['cv', 'onlineCv', 'company', 'job'],
       withDeleted: true,
       order: { createdAt: 'DESC' },
     });
@@ -602,7 +624,7 @@ export class ApplicationsService implements OnModuleInit {
   async findOne(id: string) {
     const app = await this.applicationRepo.findOne({
       where: { _id: id, isDeleted: false, deletedAt: IsNull() },
-      relations: ['cv', 'user', 'company', 'job'],
+      relations: ['cv', 'onlineCv', 'user', 'company', 'job'],
       withDeleted: true,
     });
 
@@ -881,9 +903,7 @@ export class ApplicationsService implements OnModuleInit {
     // Ownership check
     const isOwner = application.userId === user._id;
     if (!isOwner && user.role !== Role.ADMIN) {
-      throw new ForbiddenException(
-        'Bạn không có quyền rút đơn ứng tuyển này.',
-      );
+      throw new ForbiddenException('Bạn không có quyền rút đơn ứng tuyển này.');
     }
 
     // Optimistic lock check
@@ -974,15 +994,20 @@ export class ApplicationsService implements OnModuleInit {
     }
 
     // If candidate calls delete and it is still PENDING, treat as proper withdrawal
-    if (application.userId === user._id && application.status === ApplicationStatus.PENDING) {
-      return await this.withdraw(id, { reason: 'Ứng viên hủy đơn ứng tuyển' }, user);
+    if (
+      application.userId === user._id &&
+      application.status === ApplicationStatus.PENDING
+    ) {
+      return await this.withdraw(
+        id,
+        { reason: 'Ứng viên hủy đơn ứng tuyển' },
+        user,
+      );
     }
 
     // Only Admin can hard soft-delete non-pending or other user's application
     if (user.role !== Role.ADMIN) {
-      throw new ForbiddenException(
-        'Bạn không có quyền xóa đơn ứng tuyển này.',
-      );
+      throw new ForbiddenException('Bạn không có quyền xóa đơn ứng tuyển này.');
     }
 
     await this.applicationRepo.update(id, {
@@ -1096,6 +1121,10 @@ export class ApplicationsService implements OnModuleInit {
       (result) => {
         const userInfo = result.user;
         const cvInfo = result.cv;
+        const onlineCvInfo = result.onlineCv;
+        const onlineFields = onlineCvInfo
+          ? extractOnlineCvStructuredFields(onlineCvInfo)
+          : null;
         const appInfo = result.application;
 
         return {
@@ -1104,9 +1133,10 @@ export class ApplicationsService implements OnModuleInit {
           candidateName: userInfo?.name || 'Ẩn danh',
           candidateEmail: userInfo?.email || '',
           candidateAvatar: userInfo?.avatar,
-          cvId: cvInfo?._id || '',
-          cvTitle: cvInfo?.title || 'CV',
-          cvUrl: cvInfo?.url || '',
+          cvId: cvInfo?._id || onlineCvInfo?._id || '',
+          ...(onlineCvInfo ? { onlineCvId: onlineCvInfo._id } : {}),
+          cvTitle: cvInfo?.title || onlineFields?.title || 'CV',
+          cvUrl: cvInfo?.url || onlineCvInfo?.pdfUrl || '',
           matchScore: result.matchScore,
           matchedSkills: entitlements.limits.canViewCandidateAiAnalysis
             ? result.matchedSkills || []
@@ -1360,12 +1390,17 @@ export class ApplicationsService implements OnModuleInit {
     const queryBuilder = this.applicationRepo
       .createQueryBuilder('app')
       .leftJoinAndSelect('app.cv', 'cv')
+      .leftJoinAndSelect('app.onlineCv', 'onlineCv')
       .leftJoinAndSelect('app.user', 'user')
       .where('app.jobId = :jobId', { jobId })
       .andWhere('app.isDeleted = :isDeleted', { isDeleted: false })
       .andWhere(
-        '(cv.isSearchable IS NULL OR cv.isSearchable = :isSearchable)',
-        { isSearchable: true },
+        '(app.cvId IS NULL OR ((cv.isSearchable IS NULL OR cv.isSearchable = :isSearchable) AND (cv.isDeleted IS NULL OR cv.isDeleted = :cvNotDeleted)))',
+        { isSearchable: true, cvNotDeleted: false },
+      )
+      .andWhere(
+        '(app.onlineCvId IS NULL OR ((onlineCv.isSearchable IS NULL OR onlineCv.isSearchable = :onlineSearchable) AND (onlineCv.isDeleted IS NULL OR onlineCv.isDeleted = :onlineNotDeleted) AND onlineCv.deletedAt IS NULL))',
+        { onlineSearchable: true, onlineNotDeleted: false },
       )
       .andWhere(
         '(user.allowRecruiterSearch IS NULL OR user.allowRecruiterSearch = :allowSearch)',
@@ -1375,16 +1410,13 @@ export class ApplicationsService implements OnModuleInit {
         '(user.isJobSeeking IS NULL OR user.isJobSeeking = :isJobSeeking)',
         { isJobSeeking: true },
       )
-      .andWhere('user.isDeleted = :userNotDeleted', { userNotDeleted: false })
-      .andWhere('(cv.isDeleted IS NULL OR cv.isDeleted = :cvNotDeleted)', {
-        cvNotDeleted: false,
-      });
+      .andWhere('user.isDeleted = :userNotDeleted', { userNotDeleted: false });
 
-    // Build conditions for matching in PostgreSQL
+    // Build conditions for matching in PostgreSQL across uploaded UserCV & OnlineCV
     if (skillKeywords.length > 0) {
       const skillConds = skillKeywords.map(
         (sk, idx) =>
-          `(EXISTS (SELECT 1 FROM unnest(cv.skills) s WHERE s ILIKE :sk_${idx}) OR cv.parsedText ILIKE :sk_${idx})`,
+          `(EXISTS (SELECT 1 FROM unnest(cv.skills) s WHERE s ILIKE :sk_${idx}) OR cv.parsedText ILIKE :sk_${idx} OR CAST(onlineCv.skills AS text) ILIKE :sk_${idx} OR onlineCv.careerObjective ILIKE :sk_${idx} OR onlineCv.position ILIKE :sk_${idx})`,
       );
       const params: Record<string, string> = {};
       skillKeywords.forEach((sk, idx) => {
@@ -1395,14 +1427,14 @@ export class ApplicationsService implements OnModuleInit {
 
     if (educationKeyword) {
       queryBuilder.andWhere(
-        `(EXISTS (SELECT 1 FROM unnest(cv.education) e WHERE e ILIKE :edu) OR cv.parsedText ILIKE :edu)`,
+        `(EXISTS (SELECT 1 FROM unnest(cv.education) e WHERE e ILIKE :edu) OR cv.parsedText ILIKE :edu OR CAST(onlineCv.education AS text) ILIKE :edu)`,
         { edu: `%${educationKeyword}%` },
       );
     }
 
     if (addressKeyword) {
       queryBuilder.andWhere(
-        `(user.address ILIKE :addr OR cv.parsedText ILIKE :addr)`,
+        `(user.address ILIKE :addr OR cv.parsedText ILIKE :addr OR onlineCv.address ILIKE :addr)`,
         { addr: `%${addressKeyword}%` },
       );
     }
@@ -1410,7 +1442,7 @@ export class ApplicationsService implements OnModuleInit {
     if (certificatesKeywords.length > 0) {
       const certConds = certificatesKeywords.map(
         (ct, idx) =>
-          `(EXISTS (SELECT 1 FROM unnest(cv.certificates) c WHERE c ILIKE :ct_${idx}) OR cv.parsedText ILIKE :ct_${idx})`,
+          `(EXISTS (SELECT 1 FROM unnest(cv.certificates) c WHERE c ILIKE :ct_${idx}) OR cv.parsedText ILIKE :ct_${idx} OR CAST(onlineCv.certificates AS text) ILIKE :ct_${idx})`,
       );
       const params: Record<string, string> = {};
       certificatesKeywords.forEach((ct, idx) => {
@@ -1441,8 +1473,40 @@ export class ApplicationsService implements OnModuleInit {
       let matchedAddress = false;
       let matchedInParsedText = false;
 
-      if (skillKeywords.length > 0 && app.cv?.skills?.length) {
-        for (const skill of app.cv.skills) {
+      const onlineFields = app.onlineCv
+        ? extractOnlineCvStructuredFields(app.onlineCv)
+        : null;
+      const cvSkills = app.cv?.skills?.length
+        ? app.cv.skills
+        : onlineFields?.skills || [];
+      const cvEducation = app.cv?.education?.length
+        ? app.cv.education
+        : onlineFields?.education || [];
+      const cvCertificates = app.cv?.certificates?.length
+        ? app.cv.certificates
+        : onlineFields?.certificates || [];
+      const cvEntity = app.cv
+        ? {
+            _id: app.cv._id,
+            title: app.cv.title,
+            skills: cvSkills,
+            education: cvEducation,
+            certificates: cvCertificates,
+            fileType: app.cv.fileType,
+          }
+        : app.onlineCv && onlineFields
+        ? {
+            _id: app.onlineCv._id,
+            title: onlineFields.title,
+            skills: cvSkills,
+            education: cvEducation,
+            certificates: cvCertificates,
+            fileType: 'online',
+          }
+        : null;
+
+      if (skillKeywords.length > 0 && cvSkills.length) {
+        for (const skill of cvSkills) {
           if (
             skillKeywords.some((kw) =>
               skill.toLowerCase().includes(kw.toLowerCase()),
@@ -1453,8 +1517,8 @@ export class ApplicationsService implements OnModuleInit {
         }
       }
 
-      if (educationKeyword && app.cv?.education?.length) {
-        for (const edu of app.cv.education) {
+      if (educationKeyword && cvEducation.length) {
+        for (const edu of cvEducation) {
           if (edu.toLowerCase().includes(educationKeyword.toLowerCase())) {
             matchedEducation.push(edu);
           }
@@ -1469,8 +1533,8 @@ export class ApplicationsService implements OnModuleInit {
         }
       }
 
-      if (certificatesKeywords.length > 0 && app.cv?.certificates?.length) {
-        for (const cert of app.cv.certificates) {
+      if (certificatesKeywords.length > 0 && cvCertificates.length) {
+        for (const cert of cvCertificates) {
           if (
             certificatesKeywords.some((kw) =>
               cert.toLowerCase().includes(kw.toLowerCase()),
@@ -1499,16 +1563,8 @@ export class ApplicationsService implements OnModuleInit {
         status: app.status,
         coverLetter: app.coverLetter,
         createdAt: app.createdAt,
-        cvId: app.cv
-          ? {
-              _id: app.cv._id,
-              title: app.cv.title,
-              skills: app.cv.skills,
-              education: app.cv.education,
-              certificates: app.cv.certificates,
-              fileType: app.cv.fileType,
-            }
-          : app.cvId,
+        onlineCvId: app.onlineCvId ?? null,
+        cvId: cvEntity ?? app.cvId ?? app.onlineCvId ?? null,
         userId: app.user
           ? {
               _id: app.user._id,

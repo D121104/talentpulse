@@ -60,19 +60,18 @@ export interface AppliedJobItem {
     reason?: string;
     note?: string;
   }[];
+  onlineCvId?: string | null;
   cvId?: {
     _id: string;
     title?: string;
     url?: string;
     fileType?: string;
-    onlineCvId?: string;
   };
   cv?: {
     _id: string;
     title?: string;
     url?: string;
     fileType?: string;
-    onlineCvId?: string;
   };
   companyId?: {
     _id: string;

@@ -50,21 +50,22 @@ export class OnlineCvPdfService {
       let contentToUse = htmlContent || cv.htmlContent;
       let finalHtml = '';
 
+      // Stale pre-fix HTML snapshots have Tailwind layout classes without <style> CSS.
+      if (
+        contentToUse &&
+        !/<\s*style\b/i.test(contentToUse) &&
+        /class\s*=\s*["'][^"']*\b(?:flex|grid|sm:|md:|justify-between|space-y-\d|gap-\d)/i.test(
+          contentToUse,
+        )
+      ) {
+        contentToUse = '';
+      }
+
       if (shouldRemoveWatermark && contentToUse) {
-        contentToUse = contentToUse
-          .replace(
-            /<div[^>]*class="[^"]*cv-watermark[^"]*"[^>]*>[\s\S]*?<\/div>/gi,
-            '',
-          )
-          .replace(/<div[^>]*data-watermark="true"[^>]*>[\s\S]*?<\/div>/gi, '')
-          .replace(
-            /<div[^>]*>[\s\S]*?Được tạo bởi[\s\S]*?TalentPulse[\s\S]*?<\/div>/gi,
-            '',
-          )
-          .replace(
-            /<div style="position: fixed; bottom: 8px;[\s\S]*?<\/div>/gi,
-            '',
-          );
+        contentToUse = contentToUse.replace(
+          /<div style="position: fixed; bottom: 8px;[\s\S]*?<\/div>/gi,
+          '',
+        );
       }
 
       const watermarkHtml = shouldRemoveWatermark
@@ -130,6 +131,12 @@ export class OnlineCvPdfService {
         args: ['--no-sandbox', '--disable-setuid-sandbox'],
       });
       const page = await browser.newPage();
+      await page.setViewport({
+        width: 794,
+        height: 1123,
+        deviceScaleFactor: 2,
+      });
+      await page.emulateMediaType('screen');
       await page.setJavaScriptEnabled(false);
       await page.setRequestInterception(true);
       page.on('request', (request: any) => {
@@ -154,15 +161,6 @@ export class OnlineCvPdfService {
         pdfUrl: uploadResult.url,
         ...(contentToUse ? { htmlContent: contentToUse } : {}),
       });
-
-      try {
-        await this.onlineCVRepo.query(
-          'UPDATE user_cvs SET url = $1 WHERE "onlineCvId" = $2',
-          [uploadResult.url, cv._id],
-        );
-      } catch {
-        // Ignore if the linked legacy record is absent.
-      }
 
       return {
         _id: cv._id,

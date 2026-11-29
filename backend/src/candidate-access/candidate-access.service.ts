@@ -962,9 +962,9 @@ export class CandidateAccessService {
         isDeleted: false,
         ...(row.cvType === CandidateAccessType.UPLOADED_CV
           ? { cvId: row.cvId }
-          : { cv: { onlineCvId: row.cvId, userId: row.candidateUserId } }),
+          : { onlineCvId: row.cvId }),
       })),
-      relations: ['cv', 'user', 'company', 'job'],
+      relations: ['cv', 'onlineCv', 'user', 'company', 'job'],
     });
     const results = applications.length
       ? await this.dataSource.getRepository(CVMatchResult).find({
@@ -975,6 +975,7 @@ export class CandidateAccessService {
           select: {
             applicationId: true,
             cvId: true,
+            onlineCvId: true,
             userId: true,
             jobId: true,
             status: true,
@@ -992,10 +993,10 @@ export class CandidateAccessService {
           app.jobId === job._id &&
           app.companyId === companyId &&
           app.userId === row.candidateUserId &&
-          app.cv?.userId === row.candidateUserId &&
           (row.cvType === CandidateAccessType.UPLOADED_CV
-            ? app.cvId === row.cvId
-            : app.cv?.onlineCvId === row.cvId),
+            ? app.cvId === row.cvId && app.cv?.userId === row.candidateUserId
+            : app.onlineCvId === row.cvId &&
+              app.onlineCv?.userId === row.candidateUserId),
       );
       // No application authority (or ambiguous historical linkage): never infer consent from searchability.
       if (exact.length !== 1) continue;

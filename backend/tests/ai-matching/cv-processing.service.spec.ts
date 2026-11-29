@@ -378,12 +378,19 @@ it.each([undefined, 'exact-application'])(
       'application.deletedAt IS NULL',
     );
 
+    expect(queryBuilder.leftJoinAndSelect).toHaveBeenCalledWith(
+      'result.onlineCv',
+      'onlineCv',
+    );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
       'result.jobSourceVersion = :jobSourceVersion',
       { jobSourceVersion: 'job-source-v2' },
     );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-      'result.contentHash = cv.contentHash',
+      expect.stringContaining('result.contentHash = cv.contentHash'),
+    );
+    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('application.onlineCvId = result.onlineCvId'),
     );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
       'result.scoringVersion = :scoringVersion',
@@ -402,8 +409,7 @@ it.each([undefined, 'exact-application'])(
       'application.deletedAt IS NULL',
       'user.isDeleted = false',
       'user.deletedAt IS NULL',
-      'application.cvId = result.cvId AND application.userId = result.userId AND application.jobId = result.jobId',
-      'cv.userId = result.userId',
+      'application.userId = result.userId AND application.jobId = result.jobId',
       'result.deletedAt IS NULL',
       'job.isDeleted = false AND job.deletedAt IS NULL',
       "CAST(application.companyId AS text) = job.company->>'_id'",
@@ -417,3 +423,96 @@ it.each([undefined, 'exact-application'])(
     expect(queryBuilder.addOrderBy).toHaveBeenCalledWith('result._id', 'ASC');
   },
 );
+
+describe('OnlineCV independent matching queue', () => {
+  it('enqueues and persists onlineCvId with null cvId for an OnlineCV application', async () => {
+    const resultRepo = {
+      findOne: jest.fn().mockResolvedValue(null),
+      create: jest.fn((value) => value),
+      save: jest.fn(async (value) => ({ _id: 'result-online', ...value })),
+    };
+    const queue = { add: jest.fn().mockResolvedValue(undefined) };
+    const app = {
+      _id: 'app-online',
+      cvId: null,
+      onlineCvId: 'online-cv-1',
+      jobId: 'job-1',
+      userId: 'candidate-1',
+      companyId: 'company-1',
+      status: ApplicationStatus.PENDING,
+      aiRankingConsentGranted: true,
+      aiRankingConsentVersion: 'v1',
+      aiRankingConsentPolicyHash: 'policy',
+      aiRankingConsentAt: new Date(),
+    };
+    const onlineCv = {
+      _id: 'online-cv-1',
+      userId: 'candidate-1',
+      fullName: 'Nguyen Van Online',
+      position: 'Backend Developer',
+      skills: ['NestJS', 'PostgreSQL'],
+      contentVersion: 4,
+    };
+    const job = {
+      _id: 'job-1',
+      company: { _id: 'company-1' },
+      createdBy: { _id: 'creator-1' },
+      updatedAt: new Date(0),
+      skills: ['NestJS'],
+    };
+    const company = {
+      _id: 'company-1',
+      isActive: true,
+      updatedAt: new Date(0),
+    };
+    const creator = {
+      role: Role.HR,
+      isPremium: true,
+      premiumPlan: PremiumPlan.HR_PREMIUM,
+      premiumExpiresAt: new Date(Date.now() + 86400000),
+      company: { _id: 'company-1' },
+    };
+    const manager = {
+      query: jest.fn(),
+      getRepository: (entity: unknown) => {
+        if (entity === Application)
+          return { findOne: jest.fn().mockResolvedValue(app) };
+        if (entity === Job)
+          return { findOne: jest.fn().mockResolvedValue(job) };
+        if (entity === Company)
+          return { findOne: jest.fn().mockResolvedValue(company) };
+        if (entity === User)
+          return {
+            findOne: jest
+              .fn()
+              .mockImplementation(async ({ where }) =>
+                where._id === 'creator-1' ? creator : { _id: 'candidate-1' },
+              ),
+          };
+        if ((entity as { name?: string })?.name === 'OnlineCV')
+          return { findOne: jest.fn().mockResolvedValue(onlineCv) };
+        return resultRepo;
+      },
+      transaction: async (run: (m: any) => Promise<any>) => run(manager),
+    };
+    Object.assign(resultRepo, { manager });
+
+    const service = new CVProcessingService(resultRepo as any, queue as any);
+    await service.enqueueEligibleApplication(app._id);
+
+    expect(resultRepo.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cvId: null,
+        onlineCvId: 'online-cv-1',
+        applicationId: 'app-online',
+      }),
+    );
+    expect(queue.add.mock.calls[0][1]).toEqual(
+      expect.objectContaining({
+        cvId: null,
+        onlineCvId: 'online-cv-1',
+        cvContentVersion: 'v4',
+      }),
+    );
+  });
+});

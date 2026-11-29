@@ -10,6 +10,8 @@ import {
   Index,
 } from 'typeorm';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
+import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
+import { Check } from 'typeorm';
 import { User } from 'src/users/entities/user.entity';
 import { Job } from 'src/jobs/entities/job.entity';
 import { Application } from 'src/applications/entities/application.entity';
@@ -22,18 +24,36 @@ export enum CVProcessingStatus {
 }
 
 @Entity('cv_match_results')
-@Index(['cvId', 'jobId'], { unique: true })
+@Check(
+  'CHK_cv_match_results_single_cv_source',
+  '("cvId" IS NOT NULL AND "onlineCvId" IS NULL) OR ("cvId" IS NULL AND "onlineCvId" IS NOT NULL)',
+)
+@Index('UQ_cv_match_results_cv_job', ['cvId', 'jobId'], {
+  unique: true,
+  where: '"cvId" IS NOT NULL',
+})
+@Index('UQ_cv_match_results_online_cv_job', ['onlineCvId', 'jobId'], {
+  unique: true,
+  where: '"onlineCvId" IS NOT NULL',
+})
 @Index(['jobId', 'matchScore'])
 export class CVMatchResult {
   @PrimaryGeneratedColumn('uuid')
   _id: string;
 
-  @Column({ type: 'uuid' })
-  cvId: string;
+  @Column({ type: 'uuid', nullable: true })
+  cvId: string | null;
 
   @ManyToOne(() => UserCV, { nullable: true, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'cvId' })
-  cv: UserCV;
+  cv: UserCV | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  onlineCvId: string | null;
+
+  @ManyToOne(() => OnlineCV, { nullable: true, onDelete: 'CASCADE' })
+  @JoinColumn({ name: 'onlineCvId' })
+  onlineCv: OnlineCV | null;
 
   @Column({ type: 'uuid' })
   userId: string;

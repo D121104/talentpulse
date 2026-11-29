@@ -1,6 +1,6 @@
 /** Remove executable markup and all non-local resource references before Chromium sees user HTML. */
 export function sanitizePdfHtml(input: string): string {
-  const bounded = input.slice(0, MAX_PDF_HTML_LENGTH);
+  const bounded = input.slice(0, MAX_PDF_HTML_LENGTH).replace(/\0/g, '');
   const withoutDangerousBlocks = bounded
     .replace(/<!--[\s\S]*?-->/g, '')
     .replace(
@@ -12,12 +12,22 @@ export function sanitizePdfHtml(input: string): string {
       '',
     );
 
-  const withoutRemoteCss = withoutDangerousBlocks.replace(
+  // Extract and sanitize <style> bodies before tag stripping so CSS syntax is never mangled.
+  const styleBlocks: string[] = [];
+  const withStylePlaceholders = withoutDangerousBlocks.replace(
     /<\s*style\b[^>]*>([\s\S]*?)<\s*\/\s*style\s*>/gi,
-    (_full, css) => `<style>${sanitizeCss(String(css))}</style>`,
+    (_full, css) => {
+      const safeCss = sanitizeCss(String(css)).replace(
+        /<\s*\/?\s*style\b/gi,
+        '',
+      );
+      const token = `\0TP_PDF_STYLE_${styleBlocks.length}\0`;
+      styleBlocks.push(`<style>${safeCss}</style>`);
+      return token;
+    },
   );
 
-  return withoutRemoteCss.replace(
+  const sanitizedMarkup = withStylePlaceholders.replace(
     /<\s*(\/?)([a-z0-9:-]+)([^>]*)>/gi,
     (full, closing, rawTag, attributes) => {
       const tag = String(rawTag).toLowerCase();
@@ -29,13 +39,18 @@ export function sanitizePdfHtml(input: string): string {
       return `<${tag}${sanitizePdfAttributes(attributes)}${suffix}>`;
     },
   );
+
+  return sanitizedMarkup.replace(
+    /\0TP_PDF_STYLE_(\d+)\0/g,
+    (_token, index) => styleBlocks[Number(index)] || '',
+  );
 }
 
 export function isTrustedPdfResource(url: string): boolean {
   return /^(?:about:blank|data:image\/(?:png|jpeg|gif|webp);|blob:)/i.test(url);
 }
 
-const MAX_PDF_HTML_LENGTH = 500_000;
+const MAX_PDF_HTML_LENGTH = 1_500_000;
 const ALLOWED_PDF_TAGS = new Set([
   'html',
   'head',
@@ -74,6 +89,14 @@ const ALLOWED_PDF_TAGS = new Set([
   'td',
   'img',
   'a',
+  'svg',
+  'g',
+  'path',
+  'circle',
+  'rect',
+  'line',
+  'polyline',
+  'polygon',
 ]);
 const VOID_PDF_TAGS = new Set([
   'area',
@@ -113,6 +136,36 @@ function sanitizeCss(css: string): string {
     .replace(/(?:expression|behavior|-moz-binding)\s*:/gi, 'blocked:');
 }
 
+const ALLOWED_SVG_ATTRIBUTES = new Set([
+  'xmlns',
+  'viewbox',
+  'fill',
+  'stroke',
+  'stroke-width',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'd',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+  'x',
+  'y',
+  'x1',
+  'y1',
+  'x2',
+  'y2',
+  'points',
+  'focusable',
+  'preserveaspectratio',
+]);
+
+const SVG_ATTR_CASE_MAP: Record<string, string> = {
+  viewbox: 'viewBox',
+  preserveaspectratio: 'preserveAspectRatio',
+};
+
 function sanitizePdfAttributes(attributes: string): string {
   const safeAttributes: string[] = [];
   const attributePattern =
@@ -137,10 +190,19 @@ function sanitizePdfAttributes(attributes: string): string {
       !['class', 'id', 'title', 'alt', 'width', 'height', 'role'].includes(
         name,
       ) &&
+      !ALLOWED_SVG_ATTRIBUTES.has(name) &&
       !name.startsWith('aria-') &&
       !name.startsWith('data-') &&
       name !== 'href' &&
       name !== 'src'
+    )
+      continue;
+    if (name === 'xmlns' && value.trim() !== 'http://www.w3.org/2000/svg')
+      continue;
+    if (
+      (name === 'fill' || name === 'stroke') &&
+      /url\s*\(/i.test(value) &&
+      !/^\s*url\s*\(\s*['"]?#[^'")]+['"]?\s*\)\s*$/i.test(value)
     )
       continue;
     if (name === 'href' && !/^(?:#|mailto:)/i.test(value.trim())) continue;
@@ -149,7 +211,8 @@ function sanitizePdfAttributes(attributes: string): string {
       !/^(?:data:image\/(?:png|jpeg|gif|webp);|blob:)/i.test(value.trim())
     )
       continue;
-    safeAttributes.push(`${name}="${escapeHtml(value)}"`);
+    const outputName = SVG_ATTR_CASE_MAP[name] || name;
+    safeAttributes.push(`${outputName}="${escapeHtml(value)}"`);
   }
   return safeAttributes.length ? ` ${safeAttributes.join(' ')}` : '';
 }

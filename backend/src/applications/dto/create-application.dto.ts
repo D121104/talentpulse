@@ -1,10 +1,24 @@
-import { IsBoolean, IsNotEmpty, IsOptional, IsUUID } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsUUID,
+} from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateApplicationDto {
   @IsNotEmpty({ message: 'Vui lòng chọn CV!' })
   @IsUUID('4', { message: 'CV không hợp lệ' })
   cvId: string;
+
+  @ApiPropertyOptional({
+    enum: ['upload', 'online'],
+    description: 'Explicit CV source when submitting uploaded CV vs Online CV.',
+  })
+  @IsOptional()
+  @IsIn(['upload', 'online'])
+  cvSource?: 'upload' | 'online';
 
   @IsNotEmpty({ message: 'Vui lòng chọn công việc!' })
   @IsUUID('4', { message: 'Công việc không hợp lệ' })

@@ -5,6 +5,10 @@ import {
   CVProcessingJobData,
   consentIdempotencyKey,
 } from 'src/ai-matching/cv-processing.processor';
+import {
+  onlineCvContentHash,
+  onlineCvContentVersion,
+} from 'src/online-cvs/online-cv-snapshot.utils';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
 import { CVProcessingStatus } from 'src/ai-matching/entities/cv-match-result.entity';
 import { Role } from 'src/decorator/customize';
@@ -625,5 +629,89 @@ describe('CVProcessingProcessor', () => {
       stale: true,
     });
     expect(setupResult.aiServiceClient.matchCv).not.toHaveBeenCalled();
+  });
+
+  it('processes and reprocesses an OnlineCV application directly via onlineCvRepo', async () => {
+    const setupResult = setup();
+    const onlineCvRepo = { findOne: jest.fn() };
+    Object.assign(setupResult.processor, { onlineCvRepo });
+    const onlineCvId = '00000000-0000-4000-8000-000000000088';
+    const onlineCv = {
+      _id: onlineCvId,
+      userId: ids.user,
+      title: 'Backend Online CV',
+      position: 'Backend Engineer',
+      skills: [
+        { name: 'TypeScript', description: '' },
+        { name: 'PostgreSQL', description: '' },
+      ],
+      contentVersion: 2,
+      isDeleted: false,
+      deletedAt: null,
+    };
+    const hash = onlineCvContentHash(onlineCv);
+    const version = onlineCvContentVersion(onlineCv);
+    const jobSourceVersion = getJobSourceVersion(job, company);
+    const onlineData = {
+      ...data,
+      cvId: null,
+      onlineCvId,
+      cvContentVersion: version,
+      contentHash: hash,
+      jobSourceVersion,
+      consentIdempotencyKey: consentIdempotencyKey(
+        ids.application,
+        version,
+        jobSourceVersion,
+      ),
+    };
+    setupResult.resultRepo.findOne.mockResolvedValue({
+      _id: ids.result,
+      cvId: null,
+      onlineCvId,
+      userId: ids.user,
+      applicationId: ids.application,
+      jobId: ids.job,
+      contentHash: hash,
+      jobSourceVersion,
+      isDeleted: false,
+      deletedAt: null,
+      status: CVProcessingStatus.PENDING,
+    });
+    onlineCvRepo.findOne.mockResolvedValue(onlineCv);
+    setupResult.jobRepo.findOne.mockResolvedValue({ ...job });
+    setupResult.companyRepo.findOne.mockResolvedValue({ ...company });
+    setupResult.applicationRepo.findOne.mockResolvedValue({
+      ...canonicalRecords().application,
+      cvId: null,
+      onlineCvId,
+      companyId: company._id,
+    });
+    setupResult.aiServiceClient.matchCv.mockResolvedValue({
+      overall_score: 0.91,
+      matched_skills: ['TypeScript'],
+      missing_required_skills: [],
+      strengths: ['Strong TypeScript'],
+      gaps: [],
+      explanation: 'Strong fit',
+      scoring_version: 'cv-job-match-v3',
+      semantic_component_version: 'semantic-v1',
+      degraded: false,
+      components: {},
+    });
+
+    const outcome = await setupResult.processor.handleProcessCV({
+      data: onlineData,
+      attemptsMade: 0,
+    } as any);
+    expect(outcome).toEqual({ success: true, matchScore: 0.91 });
+    expect(setupResult.cvRepo.findOne).not.toHaveBeenCalled();
+    expect(setupResult.aiServiceClient.matchCv).toHaveBeenCalledWith(
+      expect.objectContaining({
+        cv_id: onlineCvId,
+        content_hash: hash,
+        content_version: version,
+      }),
+    );
   });
 });

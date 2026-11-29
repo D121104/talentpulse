@@ -398,6 +398,29 @@ describe('online CV PDF HTML safety', () => {
       '&lt;img src=x onerror=alert(1)&gt;',
     );
   });
+
+  it('preserves style rules with combinators and safe SVG icons while stripping XSS vectors', () => {
+    const sanitized = sanitizePdfHtml(
+      '<style>@layer utilities{.space-y-2 > :not(:last-child){margin-bottom:8px}}</style><div class="flex"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" onclick="alert(1)"><path d="M5 12h14"></path><foreignObject><script>evil()</script></foreignObject></svg></div>',
+    );
+
+    expect(sanitized).toContain(
+      '<style>@layer utilities{.space-y-2 > :not(:last-child){margin-bottom:8px}}</style>',
+    );
+    expect(sanitized).toContain('viewBox="0 0 24 24"');
+    expect(sanitized).toContain('<path d="M5 12h14"></path>');
+    expect(sanitized).not.toMatch(/onclick|script|foreignobject/i);
+  });
+
+  it('strips dangerous </style> breakout attempts and external SVG fills inside style/svg', () => {
+    const sanitized = sanitizePdfHtml(
+      '<style>@import url(https://evil.test/a.css); .a{background:url(https://evil.test/b.png);}</style><svg fill="url(https://evil.test/p.svg#x)"><circle cx="12" cy="12" r="4"></circle></svg>',
+    );
+
+    expect(sanitized).not.toMatch(/@import|https:\/\/evil\.test/i);
+    expect(sanitized).toContain('<circle cx="12" cy="12" r="4"></circle>');
+    expect(sanitized).not.toContain('fill="url(');
+  });
 });
 
 describe('online CV generation approval boundary', () => {

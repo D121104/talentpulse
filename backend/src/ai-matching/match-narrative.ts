@@ -2,6 +2,7 @@ import { createHash } from 'crypto';
 import { CVMatchResult } from './entities/cv-match-result.entity';
 import { mapHRMatchingAnalysis } from './hr-matching-analysis';
 import type { MatchIdentity } from './ai-service.client';
+import { onlineCvContentVersion } from 'src/online-cvs/online-cv-snapshot.utils';
 
 export interface NarrativeStatement {
   text: string;
@@ -49,16 +50,20 @@ export interface NarrativeRequest {
 
 export function analysisVersionKey(result: CVMatchResult): string {
   const app = result.application;
+  const contentVersion =
+    result.cv?.contentVersion ??
+    (result.onlineCv ? onlineCvContentVersion(result.onlineCv) : undefined);
   return createHash('sha256')
     .update(
       JSON.stringify({
         id: result._id,
         applicationId: result.applicationId,
         cvId: result.cvId,
+        onlineCvId: result.onlineCvId ?? null,
         userId: result.userId,
         jobId: result.jobId,
         contentHash: result.contentHash,
-        contentVersion: result.cv?.contentVersion,
+        contentVersion,
         jobSourceVersion: result.jobSourceVersion,
         scoringVersion: result.scoringVersion,
         modelVersion: result.modelVersion,

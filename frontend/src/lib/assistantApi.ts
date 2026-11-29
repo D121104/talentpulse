@@ -176,24 +176,29 @@ export const assistantApi = {
       apiRequest<UserCV[]>("/user-cvs", { accessToken }),
       apiRequest<OnlineCV[]>("/online-cvs", { accessToken }),
     ]);
-    const onlineIds = new Set(online.map((cv) => cv._id));
     return [
-      ...uploaded.filter((cv) => !cv.onlineCvId || !onlineIds.has(cv.onlineCvId)).map((cv): AssistantCvOption => {
-        // Linked CVs are refreshed from current online content by the server.
-        const ready = Boolean(cv.onlineCvId) || (cv.parseStatus === "READY" &&
-          Boolean(cv.contentHash?.trim()) && Boolean(cv.parsedText?.trim()));
-        const status = ready ? undefined : cv.parseStatus === "PENDING"
-          ? "Đang chờ xử lý" : cv.parseStatus === "PROCESSING"
-            ? "Đang xử lý" : cv.parseStatus === "FAILED"
-              ? "Xử lý thất bại · hãy tải lại CV" : "Không đọc được nội dung · hãy tải lại CV";
+      ...uploaded.map((cv): AssistantCvOption => {
+        const ready =
+          cv.parseStatus === "READY" &&
+          Boolean(cv.contentHash?.trim()) &&
+          Boolean(cv.parsedText?.trim());
+        const status = ready
+          ? undefined
+          : cv.parseStatus === "PENDING"
+            ? "Đang chờ xử lý"
+            : cv.parseStatus === "PROCESSING"
+              ? "Đang xử lý"
+              : cv.parseStatus === "FAILED"
+                ? "Xử lý thất bại · hãy tải lại CV"
+                : "Không đọc được nội dung · hãy tải lại CV";
         return {
-        key: `upload:${cv._id}`,
-        id: cv._id,
-        title: cv.title || "CV của tôi",
-        source: "upload",
-        disabled: !ready,
-        status,
-      };
+          key: `upload:${cv._id}`,
+          id: cv._id,
+          title: cv.title || "CV của tôi",
+          source: "upload",
+          disabled: !ready,
+          status,
+        };
       }),
       ...online.map((cv): AssistantCvOption => ({
         key: `online:${cv._id}`,

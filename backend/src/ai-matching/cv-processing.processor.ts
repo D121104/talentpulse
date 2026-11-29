@@ -4,7 +4,7 @@ import {
   CURRENT_SKILL_NORMALIZATION_VERSION,
   hasCurrentMatchingVersions,
 } from './matching-versions';
-import { Logger } from '@nestjs/common';
+import { Logger, Optional } from '@nestjs/common';
 import { Job as BullJob } from 'bull';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash } from 'crypto';
@@ -20,6 +20,13 @@ import {
   CVProcessingStatus,
 } from './entities/cv-match-result.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
+import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
+import {
+  buildOnlineCvText,
+  extractOnlineCvStructuredFields,
+  onlineCvContentHash,
+  onlineCvContentVersion,
+} from 'src/online-cvs/online-cv-snapshot.utils';
 import { CVParseStatus } from 'src/usercvs/cv-parse-status';
 import { Job as RecruitmentJob } from 'src/jobs/entities/job.entity';
 import { Company } from 'src/companies/entities/company.entity';
@@ -76,7 +83,8 @@ export async function hasAutomaticMatchingEntitlement(
  */
 export interface CVProcessingJobData {
   cvMatchResultId: string;
-  cvId: string;
+  cvId?: string | null;
+  onlineCvId?: string | null;
   applicationId: string;
   userId: string;
   jobId: string;
@@ -87,6 +95,19 @@ export interface CVProcessingJobData {
   aiRankingConsentVersion: string;
   aiRankingConsentPolicyHash: string;
   consentIdempotencyKey: string;
+}
+
+export interface CanonicalMatchingCv {
+  source: 'upload' | 'online';
+  _id: string;
+  userId: string;
+  contentVersion: string;
+  contentHash: string | null;
+  isDeleted: boolean;
+  deletedAt: Date | null;
+  ready: boolean;
+  skills: string[];
+  raw: Record<string, unknown>;
 }
 
 export function consentIdempotencyKey(
@@ -148,7 +169,7 @@ export function isCurrentMatchJob(
     | 'jobSourceVersion'
     | 'isDeleted'
     | 'deletedAt'
-  >,
+  > & { onlineCvId?: string | null },
   cv: Pick<
     UserCV,
     | '_id'
@@ -162,6 +183,7 @@ export function isCurrentMatchJob(
   data: Pick<
     CVProcessingJobData,
     | 'cvId'
+    | 'onlineCvId'
     | 'userId'
     | 'cvContentVersion'
     | 'contentHash'
@@ -170,11 +192,27 @@ export function isCurrentMatchJob(
   >,
   currentJobSourceVersion: string,
 ): boolean {
+  const hasUploadTarget = Boolean(data.cvId && !data.onlineCvId);
+  const hasOnlineTarget = Boolean(data.onlineCvId && !data.cvId);
+  const targetId = hasUploadTarget
+    ? data.cvId
+    : hasOnlineTarget
+    ? data.onlineCvId
+    : null;
+  const targetMatches = hasUploadTarget
+    ? (result.cvId ?? null) === data.cvId &&
+      (result.onlineCvId ?? null) === null
+    : hasOnlineTarget
+    ? (result.onlineCvId ?? null) === data.onlineCvId &&
+      (result.cvId ?? null) === null
+    : false;
+
   return Boolean(
     !result.isDeleted &&
-      result.cvId === data.cvId &&
+      targetId &&
+      targetMatches &&
       result.jobId === data.jobId &&
-      cv._id === data.cvId &&
+      cv._id === targetId &&
       cv.userId === data.userId &&
       job._id === data.jobId &&
       !job.isDeleted &&
@@ -232,12 +270,72 @@ export class CVProcessingProcessor {
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Application)
     private readonly applicationRepo: Repository<Application>,
+    @Optional()
+    @InjectRepository(OnlineCV)
+    private readonly onlineCvRepo?: Repository<OnlineCV>,
   ) {}
+
+  private toCanonicalUploadedCv(cv: UserCV | null): CanonicalMatchingCv | null {
+    if (!cv) return null;
+    return {
+      source: 'upload',
+      _id: cv._id,
+      userId: cv.userId,
+      contentVersion: cv.contentVersion,
+      contentHash: cv.contentHash,
+      isDeleted: Boolean(cv.isDeleted),
+      deletedAt: cv.deletedAt ?? null,
+      ready: cv.parseStatus === CVParseStatus.READY,
+      skills: skills(cv.skills),
+      raw: cv as unknown as Record<string, unknown>,
+    };
+  }
+
+  private toCanonicalOnlineCv(
+    onlineCv: OnlineCV | null,
+  ): CanonicalMatchingCv | null {
+    if (!onlineCv) return null;
+    const fields = extractOnlineCvStructuredFields(onlineCv);
+    const text = buildOnlineCvText(onlineCv, fields);
+    return {
+      source: 'online',
+      _id: onlineCv._id,
+      userId: onlineCv.userId,
+      contentVersion: onlineCvContentVersion(onlineCv),
+      contentHash: text.trim() ? onlineCvContentHash(onlineCv) : null,
+      isDeleted: Boolean(onlineCv.isDeleted),
+      deletedAt: onlineCv.deletedAt ?? null,
+      ready: Boolean(text.trim()),
+      skills: fields.skills,
+      raw: {
+        ...(onlineCv as unknown as Record<string, unknown>),
+        location: onlineCv.address ?? null,
+      },
+    };
+  }
+
+  private async loadCanonicalCv(data: CVProcessingJobData) {
+    if (data.onlineCvId && !data.cvId) {
+      const repo =
+        this.onlineCvRepo ??
+        this.cvMatchResultRepo?.manager?.getRepository(OnlineCV);
+      if (!repo) return null;
+      const onlineCv = await repo.findOne({ where: { _id: data.onlineCvId } });
+      return this.toCanonicalOnlineCv(onlineCv);
+    }
+    if (data.cvId && !data.onlineCvId) {
+      const userCv = await this.userCvRepo.findOne({
+        where: { _id: data.cvId },
+      });
+      return this.toCanonicalUploadedCv(userCv);
+    }
+    return null;
+  }
 
   private async loadCanonical(data: CVProcessingJobData) {
     const [result, cv, recruitmentJob, application] = await Promise.all([
       this.cvMatchResultRepo.findOne({ where: { _id: data.cvMatchResultId } }),
-      this.userCvRepo.findOne({ where: { _id: data.cvId } }),
+      this.loadCanonicalCv(data),
       this.jobRepo.findOne({ where: { _id: data.jobId } }),
       this.applicationRepo.findOne({ where: { _id: data.applicationId } }),
     ]);
@@ -262,17 +360,32 @@ export class CVProcessingProcessor {
   private isEligible(
     data: CVProcessingJobData,
     result: CVMatchResult,
-    cv: UserCV,
+    cv: CanonicalMatchingCv,
     recruitmentJob: RecruitmentJob,
     application: Application,
     company: Company,
   ): boolean {
+    const applicationTargetMatches =
+      cv.source === 'upload'
+        ? Boolean(
+            data.cvId &&
+              !data.onlineCvId &&
+              application.cvId === data.cvId &&
+              !application.onlineCvId,
+          )
+        : Boolean(
+            data.onlineCvId &&
+              !data.cvId &&
+              application.onlineCvId === data.onlineCvId &&
+              !application.cvId,
+          );
+
     return Boolean(
       application._id === data.applicationId &&
         !application.isDeleted &&
         !application.deletedAt &&
         RANKABLE_APPLICATION_STATUSES.has(application.status) &&
-        application.cvId === data.cvId &&
+        applicationTargetMatches &&
         application.jobId === data.jobId &&
         application.userId === data.userId &&
         application.companyId === company._id &&
@@ -291,11 +404,18 @@ export class CVProcessingProcessor {
             data.cvContentVersion,
             data.jobSourceVersion,
           ) &&
-        cv.parseStatus === CVParseStatus.READY &&
+        cv.ready &&
         company?._id === recruitmentJob.company?._id &&
         isCurrentMatchJob(
           result,
-          cv,
+          {
+            _id: cv._id,
+            userId: cv.userId,
+            contentVersion: cv.contentVersion,
+            contentHash: cv.contentHash || '',
+            isDeleted: cv.isDeleted,
+            deletedAt: cv.deletedAt as Date,
+          },
           recruitmentJob,
           data,
           getJobSourceVersion(recruitmentJob, company),
@@ -303,14 +423,26 @@ export class CVProcessingProcessor {
     );
   }
 
+  private targetWhereCriteria(data: CVProcessingJobData) {
+    if (data.onlineCvId && !data.cvId) {
+      return {
+        cvId: IsNull(),
+        onlineCvId: data.onlineCvId,
+      };
+    }
+    return {
+      cvId: data.cvId || IsNull(),
+    };
+  }
+
   private aiRequest(
-    cv: UserCV,
+    cv: CanonicalMatchingCv,
     recruitmentJob: RecruitmentJob,
     company: Company,
     identity: CVMatchIdentity,
     idempotencyKey: string,
   ) {
-    const candidate = cv as UserCV & Record<string, unknown>;
+    const candidate = cv.raw;
     const job = recruitmentJob as RecruitmentJob & Record<string, unknown>;
     const canonicalNumber = (...keys: string[]): number | null => {
       const value = keys
@@ -341,7 +473,7 @@ export class CVProcessingProcessor {
       identity,
       cv_id: cv._id,
       job_id: recruitmentJob._id,
-      content_hash: cv.contentHash,
+      content_hash: cv.contentHash || '',
       content_version: cv.contentVersion,
       job_source_version: getJobSourceVersion(recruitmentJob, company),
       idempotency_key: idempotencyKey,
@@ -350,7 +482,7 @@ export class CVProcessingProcessor {
         // Use only explicit structured canonical fields. The free-form
         // experience array and parsed text are never interpreted as years,
         // level, location, or work-mode evidence.
-        skills: skills(cv.skills),
+        skills: cv.skills,
         years_experience: canonicalNumber(
           'yearsExperience',
           'years_experience',
@@ -447,7 +579,7 @@ export class CVProcessingProcessor {
       {
         _id: data.cvMatchResultId,
         isDeleted: false,
-        cvId: data.cvId,
+        ...this.targetWhereCriteria(data),
         jobId: data.jobId,
         applicationId: data.applicationId,
         contentHash: data.contentHash,
@@ -500,7 +632,7 @@ export class CVProcessingProcessor {
         {
           _id: data.cvMatchResultId,
           isDeleted: false,
-          cvId: data.cvId,
+          ...this.targetWhereCriteria(data),
           jobId: data.jobId,
           applicationId: data.applicationId,
           contentHash: data.contentHash,
@@ -583,17 +715,22 @@ export class CVProcessingProcessor {
   async handleReprocessCV(job: BullJob<{ cvMatchResultId: string }>) {
     const result = await this.cvMatchResultRepo.findOne({
       where: { _id: job.data.cvMatchResultId },
-      relations: ['job', 'cv', 'application'],
+      relations: ['job', 'cv', 'onlineCv', 'application'],
     });
+    const canonicalCv = result?.cv
+      ? this.toCanonicalUploadedCv(result.cv)
+      : result?.onlineCv
+      ? this.toCanonicalOnlineCv(result.onlineCv)
+      : null;
     if (
       !result ||
       !result.job ||
       result.isDeleted ||
       result.deletedAt ||
       result.status === CVProcessingStatus.PROCESSING ||
-      !result.cv ||
+      !canonicalCv ||
       !result.application ||
-      !result.cv.contentHash
+      !canonicalCv.contentHash
     )
       return { success: false, stale: true };
     const recruitmentJob = result.job;
@@ -607,11 +744,13 @@ export class CVProcessingProcessor {
     const jobSourceVersion = getJobSourceVersion(recruitmentJob, company);
     const data: CVProcessingJobData = {
       cvMatchResultId: result._id,
-      cvId: result.cv._id,
+      ...(canonicalCv.source === 'upload'
+        ? { cvId: canonicalCv._id, onlineCvId: null }
+        : { cvId: null, onlineCvId: canonicalCv._id }),
       applicationId: result.application._id,
       userId: result.application.userId,
-      cvContentVersion: result.cv.contentVersion,
-      contentHash: result.cv.contentHash,
+      cvContentVersion: canonicalCv.contentVersion,
+      contentHash: canonicalCv.contentHash,
       jobId: recruitmentJob._id,
       jobSourceVersion,
       aiRankingConsentGranted: true,
@@ -620,7 +759,7 @@ export class CVProcessingProcessor {
         result.application.aiRankingConsentPolicyHash || '',
       consentIdempotencyKey: consentIdempotencyKey(
         result.application._id,
-        result.cv.contentVersion,
+        canonicalCv.contentVersion,
         jobSourceVersion,
       ),
     };

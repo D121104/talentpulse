@@ -1050,3 +1050,229 @@ test("profile pending drafts populate editor fields and warnings but only explic
     assert.deepEqual(profile, before.profile);
   }
 });
+
+test("CVEditorPage resets pollingStoppedRef on mount so StrictMode remounts do not abort manual saves", () => {
+  assert.match(
+    source,
+    /useEffect\(\(\)\s*=>\s*\{\s*pollingStoppedRef\.current\s*=\s*false;\s*return\s*\(\)\s*=>\s*\{\s*pollingStoppedRef\.current\s*=\s*true;/,
+  );
+});
+
+test("buildStaticPrintHtml embeds matched Tailwind/responsive CSS and serializes inputs cleanly", async () => {
+  const printSource = await readFile(
+    new URL("../../lib/cvPrintHtml.ts", import.meta.url),
+    "utf8",
+  );
+  const compiled = ts.transpileModule(printSource, {
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+    },
+  }).outputText;
+  const { buildStaticPrintHtml } = await import(
+    `data:text/javascript;base64,${Buffer.from(compiled).toString("base64")}`
+  );
+
+  const createMockElement = (tag, attrs = {}) => {
+    const classSet = new Set((attrs.className || "").split(/\s+/).filter(Boolean));
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: attrs.id || "",
+      className: attrs.className || "",
+      value: attrs.value ?? "",
+      textContent: attrs.textContent ?? "",
+      children: [],
+      style: (() => {
+        let rawCssText = attrs.styleCssText || "";
+        const styleObj = {
+          width: attrs.styleWidth || "",
+          height: attrs.styleHeight || "",
+          transform: "",
+          margin: "",
+          boxShadow: "",
+          borderRadius: "",
+          border: "",
+          outline: "",
+          background: "",
+          display: "",
+          whiteSpace: "",
+          wordBreak: "",
+          overflow: "",
+          get cssText() {
+            return rawCssText;
+          },
+          set cssText(val) {
+            rawCssText = String(val || "");
+            const w = /width\s*:\s*([^;]+)/i.exec(rawCssText);
+            const h = /height\s*:\s*([^;]+)/i.exec(rawCssText);
+            if (w) styleObj.width = w[1].trim();
+            if (h) styleObj.height = h[1].trim();
+          },
+        };
+        return styleObj;
+      })(),
+      parentNode: null,
+      ownerDocument: null,
+      classList: {
+        remove: (...names) => {
+          for (const n of names) classSet.delete(n);
+          el.className = Array.from(classSet).join(" ");
+        },
+      },
+      getAttribute: (name) => (name === "value" ? attrs.value ?? null : null),
+      closest: () => null,
+      remove() {
+        if (!el.parentNode) return;
+        el.parentNode.children = el.parentNode.children.filter((c) => c !== el);
+      },
+      appendChild(child) {
+        child.parentNode = el;
+        el.children.push(child);
+        return child;
+      },
+      replaceChild(newChild, oldChild) {
+        const idx = el.children.indexOf(oldChild);
+        if (idx >= 0) {
+          newChild.parentNode = el;
+          el.children[idx] = newChild;
+        }
+      },
+      cloneNode() {
+        const cloned = createMockElement(tag, {
+          ...attrs,
+          className: el.className,
+          styleCssText: el.style.cssText,
+          styleWidth: el.style.width,
+          styleHeight: el.style.height,
+        });
+        cloned.ownerDocument = el.ownerDocument;
+        for (const child of el.children) {
+          cloned.appendChild(child.cloneNode(true));
+        }
+        return cloned;
+      },
+      matches: (selector) => selector === "#cv-print-area" || classSet.has(selector.replace(/^\./, "")),
+      querySelector(selector) {
+        if (selector === ".print\\:hidden, button, [role=\"toolbar\"], [data-toolbar], [data-cv-empty-entry=\"true\"]") {
+          return null;
+        }
+        const normalized = selector.replace(/^\./, "").replace(/\\:/g, ":");
+        if (classSet.has(normalized)) return el;
+        for (const child of el.children) {
+          const hit = child.querySelector(selector);
+          if (hit) return hit;
+        }
+        return null;
+      },
+      querySelectorAll(selector) {
+        if (selector === "input, textarea") {
+          const found = [];
+          const walk = (node) => {
+            if (node.tagName === "INPUT" || node.tagName === "TEXTAREA") found.push(node);
+            for (const c of node.children) walk(c);
+          };
+          walk(el);
+          return found;
+        }
+        return [];
+      },
+    };
+    Object.defineProperty(el, "outerHTML", {
+      configurable: true,
+      get() {
+        const inner =
+          el.children.length > 0
+            ? el.children.map((c) => c.outerHTML).join("")
+            : el.textContent;
+        const styleAttr =
+          el.style.width || el.style.height
+            ? ` style="width:${el.style.width};height:${el.style.height}"`
+            : "";
+        return `<${tag} id="${el.id}" class="${el.className}"${styleAttr}>${inner}</${tag}>`;
+      },
+      set() {},
+    });
+    return el;
+  };
+
+  const doc = {
+    createElement: (tag) => {
+      const node = createMockElement(tag);
+      node.ownerDocument = doc;
+      return node;
+    },
+  };
+  const root = createMockElement("div", {
+    id: "cv-print-area",
+    className: "shadow-2xl rounded-md sm:flex-row",
+  });
+  root.ownerDocument = doc;
+  const inputNode = createMockElement("input", {
+    className: "font-black border-b focus:ring-2",
+    value: "Nguyễn Văn A",
+    styleCssText: "width: 14ch;",
+    styleWidth: "14ch",
+  });
+  inputNode.ownerDocument = doc;
+  const textareaNode = createMockElement("textarea", {
+    className: "text-slate-600",
+    value: "Dòng 1\nDòng 2",
+    styleCssText: "height: 48px;",
+    styleHeight: "48px",
+  });
+  textareaNode.ownerDocument = doc;
+  root.appendChild(inputNode);
+  root.appendChild(textareaNode);
+
+  const mockSheets = [
+    {
+      cssRules: [
+        { type: 7, cssText: "@keyframes spin{to{transform:rotate(360deg)}}" },
+        {
+          type: 1,
+          selectorText: ".dark .text-white",
+          cssText: ".dark .text-white{color:#fff}",
+        },
+        {
+          name: "theme",
+          cssText: "@layer theme { :root{--color-primary:#2563eb} }",
+          cssRules: [
+            {
+              type: 1,
+              selectorText: ":root, :host",
+              cssText: ":root, :host{--color-primary:#2563eb}",
+            },
+          ],
+        },
+        {
+          cssText: "@media (width >= 40rem){.sm\\:flex-row{flex-direction:row}}",
+          media: { mediaText: "(width >= 40rem)" },
+          cssRules: [
+            {
+              type: 1,
+              selectorText: ".sm\\:flex-row",
+              cssRules: [],
+              cssText: ".sm\\:flex-row{flex-direction:row}",
+            },
+            {
+              type: 1,
+              selectorText: ".sm\\:hidden-unused",
+              cssRules: [],
+              cssText: ".sm\\:hidden-unused{display:none}",
+            },
+          ],
+        },
+      ],
+    },
+  ];
+
+  const html = buildStaticPrintHtml(root, mockSheets);
+  assert.match(html, /^<style>[\s\S]*<\/style><div id="cv-print-area"/);
+  assert.match(html, /@layer theme\{:root, :host\{--color-primary:#2563eb\}\}/);
+  assert.match(html, /@media \(width >= 40rem\)\{\.sm\\:flex-row\{flex-direction:row\}\}/);
+  assert.doesNotMatch(html, /@keyframes|\.dark|sm\\:hidden-unused/);
+  assert.match(html, /Nguyễn Văn A/);
+  assert.match(html, /Dòng 1\nDòng 2/);
+  assert.match(html, /width:auto/);
+  assert.match(html, /height:auto/);
+});
