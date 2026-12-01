@@ -31,21 +31,25 @@ interface PaymentWaitingModalProps {
   isOpen: boolean;
   onClose: () => void;
   paymentInfo: WaitingPaymentInfo | null;
+  onPaymentSuccess?: () => void | Promise<void>;
 }
 
 export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
   isOpen,
   onClose,
   paymentInfo,
+  onPaymentSuccess,
 }) => {
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, refreshSession } = useAuth();
   const navigate = useNavigate();
   const [currentStatus, setCurrentStatus] = useState<PaymentStatus>('PENDING');
 
   // Track whether the countdown has actually started ticking (totalSeconds > 0 observed)
   // to prevent false expiry on first render before hook processes valid expiresAt
   const hasStartedCountdown = useRef(false);
+  const hasSyncedPaidRef = useRef(false);
 
+  const orderCode = paymentInfo?.orderCode;
   const { formatted, isExpired, totalSeconds } = useCountdown(
     paymentInfo?.expiresAt
   );
@@ -57,12 +61,41 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
     }
   }, [totalSeconds]);
 
-  // Reset the ref when modal opens with new payment
+  // Reset refs when modal opens with a new payment
   useEffect(() => {
-    if (isOpen && paymentInfo) {
+    if (isOpen && orderCode) {
       hasStartedCountdown.current = false;
+      hasSyncedPaidRef.current = false;
     }
-  }, [isOpen, paymentInfo?.orderCode]);
+  }, [isOpen, orderCode]);
+
+  // Fallback polling every 4s while PENDING in case webhook or Socket.IO lags
+  useEffect(() => {
+    if (!isOpen || !orderCode || !accessToken || currentStatus !== 'PENDING') {
+      return;
+    }
+
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await paymentApi.getOrderStatus(accessToken, orderCode);
+        if (res?.order?.status && res.order.status !== 'PENDING') {
+          setCurrentStatus(res.order.status);
+        }
+      } catch {
+        // Ignore transient poll errors while waiting
+      }
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [isOpen, orderCode, accessToken, currentStatus]);
+
+  // Refresh auth profile and dashboard stats automatically as soon as PAID is confirmed
+  useEffect(() => {
+    if (currentStatus !== 'PAID' || hasSyncedPaidRef.current) return;
+    hasSyncedPaidRef.current = true;
+    void refreshSession().catch(() => null);
+    void onPaymentSuccess?.();
+  }, [currentStatus, refreshSession, onPaymentSuccess]);
 
   // Total TTL assumption: 15 minutes (900 seconds) for circle progress percentage
   const totalDuration = 900;
@@ -73,7 +106,7 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
 
   // Listen to socket status updates
   useEffect(() => {
-    if (!isOpen || !paymentInfo || !user?._id) return;
+    if (!isOpen || !orderCode || !user?._id) return;
 
     setCurrentStatus('PENDING');
 
@@ -94,7 +127,7 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
         orderCode: number;
         status: PaymentStatus;
       }) => {
-        if (payload.orderCode === paymentInfo.orderCode) {
+        if (payload.orderCode === orderCode) {
           setCurrentStatus(payload.status);
         }
       };
@@ -108,24 +141,24 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
     } catch (err) {
       console.warn('Socket connection warning in PaymentWaitingModal:', err);
     }
-  }, [isOpen, paymentInfo?.orderCode, user?._id]);
+  }, [isOpen, orderCode, user?._id]);
 
   // Immediately expire and cancel on PayOS gateway when countdown hits 00:00
   // Guard: only fire if the countdown has actually been running (hasStartedCountdown)
   useEffect(() => {
-    if (!isOpen || !paymentInfo || currentStatus !== 'PENDING') return;
+    if (!isOpen || !orderCode || currentStatus !== 'PENDING') return;
 
     if (isExpired && hasStartedCountdown.current) {
       setCurrentStatus('EXPIRED');
       if (accessToken) {
         paymentApi
-          .expirePaymentOrder(accessToken, paymentInfo.orderCode)
+          .expirePaymentOrder(accessToken, orderCode)
           .catch((err) => {
             console.warn('Failed to notify backend of order expiry:', err);
           });
       }
     }
-  }, [isExpired, isOpen, paymentInfo?.orderCode, currentStatus, accessToken]);
+  }, [isExpired, isOpen, orderCode, currentStatus, accessToken]);
 
   if (!isOpen || !paymentInfo) return null;
 
@@ -144,15 +177,16 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
   const handleGoToHistory = () => {
     onClose();
     if (user?.role === 'HR') {
-      navigate('/dashboard?tab=payment-history');
+      navigate('/dashboard?tab=payments');
     } else {
       navigate('/payment-history');
     }
   };
 
-  const handleCompleteAndReload = () => {
+  const handleCompleteAndReload = async () => {
+    await refreshSession().catch(() => null);
+    await onPaymentSuccess?.();
     onClose();
-    window.location.reload();
   };
 
   return createPortal(

@@ -765,7 +765,7 @@ export default function EmployerDashboardPage() {
                 )}
 
                 {activeTab === 'payments' && (
-                  <HrPaymentHistoryTab />
+                  <HrPaymentHistoryTab onRefreshStats={refreshAll} />
                 )}
               </>
             )}

@@ -1,29 +1,41 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { paymentApi, PaymentOrder, PaymentStatus } from '../../../lib/paymentApi';
+import {
+  getCycleLabel,
+  matchesPaymentSearch,
+  paymentApi,
+  PaymentOrder,
+  PaymentStatus,
+} from '../../../lib/paymentApi';
 import { getPaymentSocket } from '../../../lib/socket';
-import { PaymentCountdownBadge } from '../../../components/premium/PaymentCountdownBadge';
 import { formatDateTime } from '../../../lib/dateUtils';
+import {
+  InvoiceDetailModal,
+  PaymentStatusBadge,
+} from '../../../components/premium/InvoiceDetailModal';
 import {
   Receipt,
   Crown,
-  CheckCircle2,
   Clock,
-  XCircle,
-  AlertTriangle,
   ExternalLink,
   Ban,
   RefreshCw,
   Search,
-  X,
   TrendingUp,
 } from 'lucide-react';
 
-export const HrPaymentHistoryTab: React.FC = () => {
-  const { user, accessToken } = useAuth();
+interface HrPaymentHistoryTabProps {
+  onRefreshStats?: () => Promise<void>;
+}
+
+export const HrPaymentHistoryTab: React.FC<HrPaymentHistoryTabProps> = ({
+  onRefreshStats,
+}) => {
+  const { user, accessToken, refreshSession } = useAuth();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
+  const [searchParams] = useSearchParams();
 
   const [orders, setOrders] = useState<PaymentOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -32,6 +44,7 @@ export const HrPaymentHistoryTab: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<PaymentOrder | null>(null);
   const [cancellingOrderCode, setCancellingOrderCode] = useState<number | null>(null);
+  const hasAutoOpenedInvoiceRef = useRef(false);
 
   const fetchOrders = useCallback(async (showRefreshing = false) => {
     if (!accessToken) return;
@@ -59,6 +72,37 @@ export const HrPaymentHistoryTab: React.FC = () => {
     fetchOrders();
   }, [fetchOrders]);
 
+  // Handle URL query status & deep link from email
+  useEffect(() => {
+    const statusParam = searchParams.get('status');
+    const orderCodeParam = searchParams.get('orderCode');
+    if (statusParam && orderCodeParam) {
+      if (statusParam === 'paid' || statusParam === 'success') {
+        toastSuccess(`Đơn hàng #${orderCodeParam} đã thanh toán thành công! Gói HR Premium đã được kích hoạt.`);
+        void refreshSession().catch(() => null);
+        void onRefreshStats?.();
+      } else if (statusParam === 'cancelled') {
+        toastInfo(`Đơn hàng #${orderCodeParam} đã được hủy.`);
+      } else if (statusParam === 'expired') {
+        toastError(`Đơn hàng #${orderCodeParam} đã hết thời gian thanh toán.`);
+      }
+    }
+  }, [searchParams, toastSuccess, toastInfo, toastError, refreshSession, onRefreshStats]);
+
+  // Auto-open Invoice Modal when redirected from email or verification
+  useEffect(() => {
+    if (isLoading || hasAutoOpenedInvoiceRef.current || orders.length === 0) return;
+    const orderCodeParam = searchParams.get('orderCode');
+    const openInvoiceParam = searchParams.get('openInvoice');
+    if (orderCodeParam && openInvoiceParam === 'true') {
+      const target = orders.find((o) => String(o.orderCode) === orderCodeParam);
+      if (target) {
+        setSelectedOrder(target);
+        hasAutoOpenedInvoiceRef.current = true;
+      }
+    }
+  }, [isLoading, orders, searchParams]);
+
   // Realtime Socket.IO
   useEffect(() => {
     if (!user?._id) return;
@@ -80,17 +124,25 @@ export const HrPaymentHistoryTab: React.FC = () => {
         status: PaymentStatus;
         message?: string;
       }) => {
+        const nextPaidAt = payload.status === 'PAID' ? new Date().toISOString() : undefined;
         setOrders((prev) => {
           const arr = Array.isArray(prev) ? prev : [];
           return arr.map((o) =>
             o.orderCode === payload.orderCode
-              ? { ...o, status: payload.status, paidAt: payload.status === 'PAID' ? new Date().toISOString() : o.paidAt }
+              ? { ...o, status: payload.status, paidAt: nextPaidAt ?? o.paidAt }
               : o
           );
         });
+        setSelectedOrder((prev) =>
+          prev && prev.orderCode === payload.orderCode
+            ? { ...prev, status: payload.status, paidAt: nextPaidAt ?? prev.paidAt }
+            : prev,
+        );
 
         if (payload.status === 'PAID') {
           toastSuccess(payload.message || `Đơn hàng #${payload.orderCode} đã thanh toán thành công!`);
+          void refreshSession().catch(() => null);
+          void onRefreshStats?.();
         } else if (payload.status === 'CANCELLED') {
           toastInfo(`Đơn hàng #${payload.orderCode} đã bị hủy.`);
         } else if (payload.status === 'EXPIRED') {
@@ -107,7 +159,7 @@ export const HrPaymentHistoryTab: React.FC = () => {
     } catch (err) {
       console.warn('Socket.IO initialization error in HR tab:', err);
     }
-  }, [user?._id, toastSuccess, toastInfo, toastError]);
+  }, [user?._id, toastSuccess, toastInfo, toastError, refreshSession, onRefreshStats]);
 
   const handleCancelOrder = async (orderCode: number) => {
     if (!accessToken) return;
@@ -132,64 +184,15 @@ export const HrPaymentHistoryTab: React.FC = () => {
 
   const safeOrders = Array.isArray(orders) ? orders : [];
 
-  const filteredOrders = safeOrders.filter((o) => {
-    const matchesStatus = statusFilter === 'ALL' || o.status === statusFilter;
-    const matchesSearch =
-      searchQuery === '' ||
-      String(o.orderCode).includes(searchQuery) ||
-      (o.description || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (o.transactionReference || '').toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
+  const filteredOrders = safeOrders.filter((o) =>
+    matchesPaymentSearch(o, statusFilter, searchQuery),
+  );
 
   const totalPaidAmount = safeOrders
     .filter((o) => o.status === 'PAID')
     .reduce((sum, o) => sum + Number(o.amount || 0), 0);
   const paidCount = safeOrders.filter((o) => o.status === 'PAID').length;
   const pendingCount = safeOrders.filter((o) => o.status === 'PENDING').length;
-
-  const renderStatusBadge = (status: PaymentStatus, expiresAt?: string | null) => {
-    switch (status) {
-      case 'PAID':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Đã thanh toán
-          </span>
-        );
-      case 'PENDING':
-        return <PaymentCountdownBadge expiresAt={expiresAt} />;
-      case 'CANCELLED':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-500/10 px-3 py-1 text-xs font-bold text-slate-500 dark:text-slate-400 border border-slate-500/20">
-            <XCircle className="h-3.5 w-3.5" />
-            Đã hủy
-          </span>
-        );
-      case 'EXPIRED':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400 border border-rose-500/20">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Hết hạn
-          </span>
-        );
-      default:
-        return <span>{status}</span>;
-    }
-  };
-
-  const getCycleLabel = (cycle: string) => {
-    switch (cycle) {
-      case 'monthly':
-        return '1 Tháng';
-      case 'semi_annual':
-        return '6 Tháng';
-      case 'annual':
-        return '1 Năm';
-      default:
-        return cycle;
-    }
-  };
 
   return (
     <div className="space-y-6">
@@ -229,7 +232,7 @@ export const HrPaymentHistoryTab: React.FC = () => {
           <div>
             <span className="text-[11px] font-bold text-slate-400">Gói hiện tại</span>
             <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-              {user?.isPremium ? '👑 HR Premium' : 'HR Standard (Free)'}
+              {user?.isPremium ? 'HR Premium Enterprise' : 'HR Standard (Free)'}
             </p>
           </div>
         </div>
@@ -290,7 +293,7 @@ export const HrPaymentHistoryTab: React.FC = () => {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
           <input
             type="text"
-            placeholder="Tìm mã đơn hàng..."
+            placeholder="Tìm mã đơn, giao dịch, MST hoặc công ty..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 pl-9 pr-3 py-1.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary"
@@ -339,7 +342,9 @@ export const HrPaymentHistoryTab: React.FC = () => {
                     <td className="py-3.5 px-4 font-extrabold text-slate-900 dark:text-white">
                       {Number(order.amount).toLocaleString('vi-VN')} đ
                     </td>
-                    <td className="py-3.5 px-4">{renderStatusBadge(order.status, order.expiresAt)}</td>
+                    <td className="py-3.5 px-4">
+                      <PaymentStatusBadge status={order.status} expiresAt={order.expiresAt} />
+                    </td>
                     <td className="py-3.5 px-4 text-slate-500 font-medium">
                       {formatDateTime(order.createdAt)}
                     </td>
@@ -381,101 +386,11 @@ export const HrPaymentHistoryTab: React.FC = () => {
         )}
       </div>
 
-      {/* Invoice Detail Modal */}
-      {selectedOrder &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-            <div
-              className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
-              onClick={() => setSelectedOrder(null)}
-            />
-
-            <div className="relative z-10 w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
-              <div className="bg-gradient-to-r from-slate-900 to-primary p-5 text-white flex items-center justify-between">
-                <div className="flex items-center gap-2.5">
-                  <Receipt className="h-5 w-5 text-amber-300" />
-                  <h3 className="text-base font-black">Hóa Đơn Điện Tử #{selectedOrder.orderCode}</h3>
-                </div>
-                <button
-                  onClick={() => setSelectedOrder(null)}
-                  className="rounded-full p-1.5 text-white/70 hover:bg-white/10"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <div className="p-5 space-y-4 text-xs">
-                <div className="flex justify-between items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                  <span className="font-bold text-slate-500">Trạng thái:</span>
-                  <div>{renderStatusBadge(selectedOrder.status, selectedOrder.expiresAt)}</div>
-                </div>
-
-                <div className="space-y-2 border-b border-dashed border-slate-200 dark:border-slate-800 pb-3">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Gói dịch vụ:</span>
-                    <span className="font-bold">HR Premium Enterprise</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Chu kỳ:</span>
-                    <span>{getCycleLabel(selectedOrder.billingCycle)} ({selectedOrder.durationDays} ngày)</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Ngày tạo:</span>
-                    <span>{formatDateTime(selectedOrder.createdAt)}</span>
-                  </div>
-                  {selectedOrder.paidAt && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Ngày thanh toán:</span>
-                      <span className="font-bold text-emerald-600">{formatDateTime(selectedOrder.paidAt)}</span>
-                    </div>
-                  )}
-                  {selectedOrder.transactionReference && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Mã giao dịch:</span>
-                      <span className="font-mono">{selectedOrder.transactionReference}</span>
-                    </div>
-                  )}
-                </div>
-
-                {selectedOrder.vatInvoiceRequested && (
-                  <div className="rounded-xl bg-blue-50/50 dark:bg-blue-900/10 p-3 border border-blue-100 dark:border-blue-900/30 space-y-1">
-                    <span className="font-bold text-blue-900 dark:text-blue-300 block">Thông tin xuất hóa đơn VAT:</span>
-                    <p className="text-slate-700 dark:text-slate-300"><strong>Công ty:</strong> {selectedOrder.vatCompanyName}</p>
-                    <p className="text-slate-700 dark:text-slate-300"><strong>MST:</strong> {selectedOrder.vatTaxCode}</p>
-                    {selectedOrder.vatAddress && (
-                      <p className="text-slate-700 dark:text-slate-300"><strong>Địa chỉ:</strong> {selectedOrder.vatAddress}</p>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex justify-between items-center text-sm font-black pt-1">
-                  <span>Tổng thanh toán:</span>
-                  <span className="text-lg text-primary">{Number(selectedOrder.amount).toLocaleString('vi-VN')} đ</span>
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <button
-                    onClick={() => window.print()}
-                    className="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold text-slate-700 dark:text-slate-200"
-                  >
-                    In hóa đơn
-                  </button>
-                  {selectedOrder.status === 'PENDING' && selectedOrder.checkoutUrl && (
-                    <a
-                      href={selectedOrder.checkoutUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex-1 py-2.5 rounded-xl bg-primary font-bold text-white text-center"
-                    >
-                      Thanh toán ngay
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      {/* Shared Printable Invoice & VAT Detail Modal */}
+      <InvoiceDetailModal
+        order={selectedOrder}
+        onClose={() => setSelectedOrder(null)}
+      />
     </div>
   );
 };

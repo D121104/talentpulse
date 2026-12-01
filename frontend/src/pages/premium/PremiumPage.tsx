@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
 import {
@@ -8,6 +8,7 @@ import {
 import { PremiumCheckoutModal } from '../../components/premium/PremiumCheckoutModal';
 import { PaymentWaitingModal, WaitingPaymentInfo } from '../../components/premium/PaymentWaitingModal';
 import { useAuth } from '../../auth/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import {
   Crown,
   Zap,
@@ -18,7 +19,9 @@ import {
 } from 'lucide-react';
 
 export default function PremiumPage() {
-  const { user } = useAuth();
+  const { user, accessToken } = useAuth();
+  const { info: toastInfo } = useToast();
+  const navigate = useNavigate();
   const [selectedPlanInfo, setSelectedPlanInfo] = useState<any | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [waitingPayment, setWaitingPayment] = useState<WaitingPaymentInfo | null>(null);
@@ -53,6 +56,11 @@ export default function PremiumPage() {
   ];
 
   const handleSelectPlan = (planInfo: any) => {
+    if (!user || !accessToken) {
+      toastInfo('Vui lòng đăng nhập tài khoản trước khi đăng ký gói Premium.');
+      navigate('/login?redirect=/premium');
+      return;
+    }
     setSelectedPlanInfo(planInfo);
     setIsCheckoutOpen(true);
   };

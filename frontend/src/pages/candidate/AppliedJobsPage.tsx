@@ -31,7 +31,7 @@ import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { apiRequest } from '../../lib/api';
+import { applicationsApi } from '../../lib/applicationsApi';
 import { UserAvatar } from '../../components/common/UserAvatar';
 import { userCvApi, onlineCvApi } from '../../lib/cvApi';
 import {
@@ -168,9 +168,7 @@ export default function AppliedJobsPage() {
       try {
         setLoading(true);
         // 1. Fetch applications
-        const res = await apiRequest<AppliedJobItem[]>('/applications/my-applications', {
-          accessToken,
-        });
+        const res = await applicationsApi.mine<AppliedJobItem>(accessToken);
         const list = Array.isArray(res)
           ? res
           : Array.isArray((res as any)?.data)
@@ -220,10 +218,7 @@ export default function AppliedJobsPage() {
     if (!accessToken) return;
     try {
       setRemindingIds((prev) => ({ ...prev, [appId]: true }));
-      await apiRequest(`/applications/${appId}/remind`, {
-        method: 'POST',
-        accessToken,
-      });
+      await applicationsApi.remind(appId, accessToken);
       success(
         'Đã gửi lời nhắc thành công',
         `TalentPulse đã gửi thông báo nhắc nhở tới ${companyName}.`,
@@ -289,7 +284,7 @@ export default function AppliedJobsPage() {
     if (!accessToken || !withdrawModalApp) return;
     try {
       setIsSubmittingWithdraw(true);
-      await employerApi.withdrawApplication(
+      await applicationsApi.withdraw(
         withdrawModalApp._id,
         accessToken,
         {

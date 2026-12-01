@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Logger,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -29,6 +30,7 @@ import { RedisService } from '../redis/redis.service';
 import { PaymentsGateway } from './payments.gateway';
 import { PremiumPlan, User } from '../users/entities/user.entity';
 import { Company } from 'src/companies/entities/company.entity';
+import { MailService } from '../mail/mail.service';
 import { Role } from '../decorator/customize';
 import { IUser } from '../users/users.interface';
 import {
@@ -138,6 +140,8 @@ export class PaymentsService implements OnModuleInit {
     private readonly userRepo: Repository<User>,
     @InjectRepository(PremiumPackage)
     private readonly packageRepo: Repository<PremiumPackage>,
+    @InjectRepository(Company)
+    private readonly companyRepo: Repository<Company>,
     private readonly usersService: UsersService,
     private readonly redisService: RedisService,
     private readonly paymentsGateway: PaymentsGateway,
@@ -145,6 +149,8 @@ export class PaymentsService implements OnModuleInit {
     private readonly dataSource: DataSource,
     @InjectQueue('mail-queue')
     private readonly mailQueue: Queue,
+    @Optional()
+    private readonly mailService?: MailService,
   ) {}
 
   /**
@@ -306,6 +312,60 @@ export class PaymentsService implements OnModuleInit {
     );
   }
 
+  private isPayosPlaceholderMode(): boolean {
+    const apiKey = this.configService.get<string>('PAYOS_API_KEY', '');
+    const clientId = this.configService.get<string>('PAYOS_CLIENT_ID', '');
+    return (
+      !apiKey ||
+      apiKey === 'your_payos_api_key' ||
+      !clientId ||
+      clientId === 'your_payos_client_id'
+    );
+  }
+
+  private buildHistoryRedirectPath(role?: Role | string): string {
+    return role === Role.HR ? '/dashboard?tab=payments' : '/payment-history';
+  }
+
+  private validateVatInput(dto: CreatePaymentOrderDto): {
+    vatInvoiceRequested: boolean;
+    vatCompanyName: string | null;
+    vatTaxCode: string | null;
+    vatAddress: string | null;
+  } {
+    if (!dto.vatInvoiceRequested) {
+      return {
+        vatInvoiceRequested: false,
+        vatCompanyName: null,
+        vatTaxCode: null,
+        vatAddress: null,
+      };
+    }
+
+    const companyName = dto.vatCompanyName?.trim() || '';
+    const taxCode = dto.vatTaxCode?.trim() || '';
+    const address = dto.vatAddress?.trim() || null;
+
+    if (!companyName || !taxCode) {
+      throw new BadRequestException(
+        'Vui lòng nhập Tên doanh nghiệp và Mã số thuế để xuất hóa đơn VAT',
+      );
+    }
+
+    if (!/^\d{10}(-\d{3})?$/.test(taxCode)) {
+      throw new BadRequestException(
+        'Mã số thuế doanh nghiệp phải gồm 10 chữ số (hoặc 10-3 số, VD: 0101234567)',
+      );
+    }
+
+    return {
+      vatInvoiceRequested: true,
+      vatCompanyName: companyName,
+      vatTaxCode: taxCode,
+      vatAddress: address,
+    };
+  }
+
   /**
    * Lấy chi tiết đơn hàng từ PayOS API
    */
@@ -317,7 +377,7 @@ export class PaymentsService implements OnModuleInit {
     const apiKey = this.configService.get<string>('PAYOS_API_KEY', '');
     const clientId = this.configService.get<string>('PAYOS_CLIENT_ID', '');
 
-    if (!apiKey || apiKey === 'your_payos_api_key') {
+    if (this.isPayosPlaceholderMode()) {
       this.logger.warn(
         'PayOS API Key is placeholder. Skipping PayOS remote fetch.',
       );
@@ -362,12 +422,7 @@ export class PaymentsService implements OnModuleInit {
     const apiKey = this.configService.get<string>('PAYOS_API_KEY', '');
     const clientId = this.configService.get<string>('PAYOS_CLIENT_ID', '');
 
-    if (
-      !apiKey ||
-      apiKey === 'your_payos_api_key' ||
-      !clientId ||
-      clientId === 'your_payos_client_id'
-    ) {
+    if (this.isPayosPlaceholderMode()) {
       return false;
     }
 
@@ -461,6 +516,8 @@ export class PaymentsService implements OnModuleInit {
       throw new BadRequestException(
         'Select an exact active subscription package',
       );
+    const vatData = this.validateVatInput(dto);
+
     const dynamicPkg = packages[0];
     const amount = Number(dynamicPkg.price);
     const durationDays = dynamicPkg.durationDays;
@@ -491,10 +548,9 @@ export class PaymentsService implements OnModuleInit {
     }
 
     const backendPort = this.configService.get<string>('PORT', '8000');
-    const frontendUrl = this.configService.get<string>(
-      'URL_FRONTEND',
-      'http://localhost:5173',
-    );
+    const frontendUrl = (
+      this.configService.get<string>('URL_FRONTEND', 'http://localhost:5173')
+    ).replace(/\/$/, '');
 
     // Callbacks
     const returnUrl = `http://localhost:${backendPort}/api/v1/payments/verify/${orderCode}`;
@@ -511,12 +567,7 @@ export class PaymentsService implements OnModuleInit {
     let paymentLinkId: string | null = null;
 
     // Call PayOS API if credentials are provided
-    if (
-      apiKey &&
-      apiKey !== 'your_payos_api_key' &&
-      clientId &&
-      clientId !== 'your_payos_client_id'
-    ) {
+    if (!this.isPayosPlaceholderMode()) {
       const signatureData = `amount=${amount}&cancelUrl=${cancelUrl}&description=${description}&orderCode=${orderCode}&returnUrl=${returnUrl}`;
       const signature = this.createSignature(signatureData);
       const expiredAt = Math.floor(expiresAt.getTime() / 1000);
@@ -575,10 +626,10 @@ export class PaymentsService implements OnModuleInit {
       description,
       expiresAt,
       packageId: dynamicPkg._id,
-      vatInvoiceRequested: dto.vatInvoiceRequested || false,
-      vatCompanyName: dto.vatCompanyName || null,
-      vatTaxCode: dto.vatTaxCode || null,
-      vatAddress: dto.vatAddress || null,
+      vatInvoiceRequested: vatData.vatInvoiceRequested,
+      vatCompanyName: vatData.vatCompanyName,
+      vatTaxCode: vatData.vatTaxCode,
+      vatAddress: vatData.vatAddress,
     });
 
     await this.paymentOrderRepo.save(paymentOrder);
@@ -773,42 +824,60 @@ export class PaymentsService implements OnModuleInit {
     await this.redisService.deleteValue(`payment:pending:${orderCode}`);
     await this.redisService.deleteValue(`payment:user_pending:${order.userId}`);
 
+    const paidAtIso = new Date().toISOString();
+
     // Emit Realtime Socket.IO notification to client
     this.paymentsGateway.emitPaymentStatusChanged(order.userId, {
       orderCode,
       status: PaymentStatus.PAID,
       planType: order.planType,
       amount: order.amount,
-      paidAt: new Date().toISOString(),
+      paidAt: paidAtIso,
       message: 'Nâng cấp gói Premium thành công!',
     });
 
-    // Push job to Bull Queue to send luxurious confirmation email
+    // Send confirmation email (plus VAT invoice details when requested)
     const updatedUser = await this.userRepo.findOne({
       where: { _id: order.userId },
     });
     if (updatedUser) {
-      await this.mailQueue.add(
-        'send-premium-success-email',
-        {
-          userEmail: updatedUser.email,
-          userName: updatedUser.name || 'Quý khách hàng',
-          orderCode,
-          planType: order.planType,
-          billingCycle: order.billingCycle,
-          durationDays: order.durationDays,
-          amount: order.amount,
-          expiryDate: updatedUser.premiumExpiresAt
-            ? new Date(updatedUser.premiumExpiresAt).toLocaleDateString('vi-VN')
-            : 'Vĩnh viễn',
-          transactionReference: data.reference,
-        },
-        {
+      const emailPayload = {
+        userEmail: updatedUser.email,
+        userName: updatedUser.name || 'Quý khách hàng',
+        userRole: updatedUser.role,
+        orderCode,
+        planType: order.planType,
+        billingCycle: order.billingCycle,
+        durationDays: order.durationDays,
+        amount: order.amount,
+        expiryDate: updatedUser.premiumExpiresAt
+          ? new Date(updatedUser.premiumExpiresAt).toLocaleDateString('vi-VN')
+          : 'Vĩnh viễn',
+        paidAt: paidAtIso,
+        transactionReference: data.reference,
+        vatInvoiceRequested: order.vatInvoiceRequested,
+        vatCompanyName: order.vatCompanyName,
+        vatTaxCode: order.vatTaxCode,
+        vatAddress: order.vatAddress,
+      };
+
+      if (areQueueWorkersEnabled()) {
+        await this.mailQueue.add('send-premium-success-email', emailPayload, {
           attempts: 3,
           backoff: { type: 'exponential', delay: 3000 },
           removeOnComplete: true,
-        },
-      );
+        });
+      } else if (this.mailService) {
+        this.mailService
+          .sendPremiumSuccessEmail(emailPayload)
+          .catch((err) => {
+            this.logger.warn(
+              `Direct premium email delivery failed for #${orderCode}: ${
+                err?.message || err
+              }`,
+            );
+          });
+      }
     }
   }
 
@@ -893,6 +962,140 @@ export class PaymentsService implements OnModuleInit {
   }
 
   /**
+   * Trả về thông tin doanh nghiệp mặc định của user (HR) để điền sẵn form VAT
+   */
+  async getVatDefaults(userId: string): Promise<{
+    companyName: string;
+    taxCode: string;
+    address: string;
+  }> {
+    const user = await this.userRepo.findOne({ where: { _id: userId } });
+    if (!user) {
+      return { companyName: '', taxCode: '', address: '' };
+    }
+
+    let company: Company | null = null;
+    if (user.company?._id) {
+      company = await this.companyRepo.findOne({
+        where: { _id: user.company._id },
+      });
+    }
+
+    return {
+      companyName:
+        company?.name ||
+        user.registrationCompany?.name ||
+        user.company?.name ||
+        '',
+      taxCode: company?.taxCode || user.registrationCompany?.taxCode || '',
+      address: company?.address || user.address || '',
+    };
+  }
+
+  /**
+   * Lấy trạng thái đơn hàng theo chủ sở hữu (đồng bộ PayOS nếu vẫn PENDING)
+   */
+  async getOrderStatusForUser(
+    orderCode: number,
+    userId: string,
+  ): Promise<{ order: PaymentOrder; redirectPath: string }> {
+    const order = await this.paymentOrderRepo.findOne({
+      where: { orderCode, userId },
+      relations: ['user'],
+    });
+    if (!order) {
+      throw new NotFoundException('Không tìm thấy đơn thanh toán');
+    }
+
+    if (order.status === PaymentStatus.PENDING) {
+      await this.syncOrderFromPayos(order);
+    }
+
+    const latestOrder =
+      (await this.paymentOrderRepo.findOne({
+        where: { orderCode, userId },
+      })) || order;
+
+    return {
+      order: latestOrder,
+      redirectPath: this.buildHistoryRedirectPath(order.user?.role),
+    };
+  }
+
+  /**
+   * Xác nhận thanh toán giả lập khi hệ thống chạy chế độ PayOS placeholder (?mock=true)
+   */
+  async confirmMockPayment(
+    orderCode: number,
+    userId: string,
+    outcome: 'success' | 'cancelled' = 'success',
+  ): Promise<{
+    order: PaymentOrder;
+    status: PaymentStatus;
+    redirectPath: string;
+  }> {
+    if (!this.isPayosPlaceholderMode()) {
+      throw new ForbiddenException(
+        'Chỉ hỗ trợ xác nhận thanh toán demo khi chưa cấu hình cổng PayOS',
+      );
+    }
+
+    const order = await this.paymentOrderRepo.findOne({
+      where: { orderCode, userId },
+      relations: ['user'],
+    });
+    if (!order) {
+      throw new NotFoundException('Không tìm thấy đơn thanh toán');
+    }
+
+    const redirectPath = this.buildHistoryRedirectPath(order.user?.role);
+
+    if (outcome === 'cancelled') {
+      if (order.status === PaymentStatus.PENDING) {
+        await this.cancelPaymentOrder(orderCode, userId);
+      }
+      const cancelledOrder =
+        (await this.paymentOrderRepo.findOne({
+          where: { orderCode, userId },
+        })) || order;
+      return {
+        order: cancelledOrder,
+        status: cancelledOrder.status,
+        redirectPath,
+      };
+    }
+
+    if (order.status === PaymentStatus.PENDING) {
+      await this.handleWebhook({
+        data: {
+          orderCode: order.orderCode,
+          amount: Number(order.amount),
+          status: 'PAID',
+          code: '00',
+          reference: `MOCK-${order.orderCode}`,
+          counterAccountBankName: 'VietQR Demo (Local)',
+          counterAccountName:
+            order.vatCompanyName ||
+            order.user?.name ||
+            order.user?.email ||
+            'TalentPulse Demo',
+        },
+      });
+    }
+
+    const latestOrder =
+      (await this.paymentOrderRepo.findOne({
+        where: { orderCode, userId },
+      })) || order;
+
+    return {
+      order: latestOrder,
+      status: latestOrder.status,
+      redirectPath,
+    };
+  }
+
+  /**
    * Endpoint xác nhận sau khi user redirect về từ PayOS
    */
   async verifyPaymentOrder(orderCode: number): Promise<{
@@ -909,12 +1112,15 @@ export class PaymentsService implements OnModuleInit {
     }
 
     const finalStatus = await this.syncOrderFromPayos(order);
-    const frontendUrl = this.configService.get<string>(
-      'URL_FRONTEND',
-      'http://localhost:5173',
-    );
+    const frontendUrl = (
+      this.configService.get<string>('URL_FRONTEND', 'http://localhost:5173')
+    ).replace(/\/$/, '');
 
-    const redirectUrl = `${frontendUrl}/payment-history?orderCode=${orderCode}&status=${finalStatus.toLowerCase()}`;
+    const historyPath = this.buildHistoryRedirectPath(order.user?.role);
+    const separator = historyPath.includes('?') ? '&' : '?';
+    const openInvoiceParam =
+      finalStatus === PaymentStatus.PAID ? '&openInvoice=true' : '';
+    const redirectUrl = `${frontendUrl}${historyPath}${separator}orderCode=${orderCode}&status=${finalStatus.toLowerCase()}${openInvoiceParam}`;
     return { order, redirectUrl };
   }
 

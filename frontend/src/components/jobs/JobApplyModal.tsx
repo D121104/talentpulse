@@ -17,7 +17,7 @@ import { useToast } from '../../context/ToastContext';
 import { JobItem, formatSalary } from '../../lib/jobApi';
 import { userCvApi, onlineCvApi, fileUploadApi } from '../../lib/cvApi';
 import type { UserCV, OnlineCV } from '../../lib/cvTypes';
-import { apiRequest } from '../../lib/api';
+import { applicationsApi } from '../../lib/applicationsApi';
 
 interface JobApplyModalProps {
   job: JobItem | null;
@@ -138,16 +138,15 @@ export default function JobApplyModal({
 
     try {
       setSubmitting(true);
-      await apiRequest('/applications', {
-        method: 'POST',
-        body: {
+      await applicationsApi.create(
+        {
           cvId: selectedCvId,
           jobId: job._id,
           companyId: job.company?._id || '',
           coverLetter: coverLetter.trim() || undefined,
         },
         accessToken,
-      });
+      );
 
       success('Nộp hồ sơ ứng tuyển thành công! Nhà tuyển dụng sẽ sớm phản hồi.');
       onSuccess?.();

@@ -49,9 +49,12 @@ Before generating XML:
 
 1. **Diagram message labels (`SequenceNumber="1..N"`) MUST be concise English**:
    - Actor/User trigger: descriptive action (`Access job detail page`, `Click Apply button`, `Confirm withdraw`).
-   - Method calls: exact Self Message signature (`loadJobData()`, `create()`, `handleProcessCV()`, `package DTO`, `validate DTO`).
-   - Inter-object calls: short `call`, or `call GET /...` / `call POST /...` across long spans to `Server` / `ApplicationsController` / `CVAnalysisRouter`.
-   - Returns: `return` (or concise UI outcome such as `Render job details`, `Show success toast`, `return HTTP 200 MatchResponse`).
+   - Method calls: exact Self Message signature (`loadJobData()`, `create()`, `handleProcessCV()`, `package & validate DTO`).
+   - **Mandatory Entity / Schema Packaging & Persistence Self-Messages (Zero Empty Entity Bars)**: Every active `Model` Entity or `Schema` (`UserCV`, `OnlineCV`, `Job`, `Company`, `User`, `Application`, `Notification`, `CVMatchResult`, `CVProfile`, `JobProfile`, `MatchResponse`) MUST execute a Self Message inside its activation rather than returning immediately on an empty bar:
+     - **Queries / Reads**: `Service -> Entity : call` -> `Entity -> Entity : package <Entity>()` -> `Entity -> Service : return`.
+     - **Entity Creation / Update before DB Save** (e.g., `repo.create()` then `repo.save()`): FIRST package the entity (`call create()` -> `package <Entity>()` -> `return`), THEN persist (`call save()` -> `save()` -> `return`); for direct atomic `.update()` / `.delete()`, run `update & save()` / `delete()`.
+   - Inter-object calls: short `call`, or `POST /applications`, `GET my-applications` across spans to `Server` / `ApplicationsController` / `CVAnalysisRouter`.
+   - Returns: `return` (or concise UI/HTTP outcome such as `Render job details`, `return 201 Created`, `return MatchResponse`).
 2. **Scenario markdown (`scenario-<workflow>-client.md` / `scenario-<workflow>-server.md`) MUST be Vietnamese, 1-to-1 numbered**:
    - Match the exact numbering and style of `docs/demo/sequence/scenario.md` (`1.`, `2.`, ..., `N.`), plain technical prose following `.agents/rules/anti-ai-writing.md` (zero AI clichés, zero backticks cluttering prose).
    - Always generate both XML and `.md` from the same ordered `RAW_STEPS` structure in Python so step numbers never drift.
@@ -78,9 +81,8 @@ Visual Paradigm CE 17.2 omits rectangle outlines if `<Line>` has no `<Stroke />`
 
 ### 4.3 CombinedFragments (`opt` / `alt`), Spacing & Collision Prevention
 
-- Use **dynamic lifeline spacing** (`_compute_lifelines` in `sequence_diagram_builder.py`):
-  `gap(i-1, i) = max(min_gap, header_clearance, max_self_msg_width_{i-1} + 18, max_1hop_label_width_{i-1,i} + 42)`.
-  This guarantees zero collisions across header captions, Self Message labels, and adjacent 1-hop endpoint labels (`call POST /applications/:id/withdraw`, `return HTTP 200 MatchResponse`).
+- Use **compact lifeline spacing (`98-148 px` / `2.6-3.9 cm` max center-to-center)**: compute `_compute_lifelines(min_gap=98, max_gap=148)` strictly from header widths so even a `35`-lifeline Server diagram stays readable (~`4100-4400 px` wide) without `6-8 cm` gaps between components.
+- Keep 1-hop labels concise (`POST /applications`, `GET my-applications`, `POST remind HR`, `POST withdraw`, `POST /cv/match`) while putting full URLs in the Vietnamese scenario markdown; allow Self Message labels (`Caption Width` = full single-line width, no manual `\n`) to extend cleanly across adjacent inactive dashed lifelines instead of inflating column spacing.
 - Enforce `FRAG_PAD_TOP = 64`, `ALT_DIV_PAD = 52`, `FRAG_PAD_BOT = 22` and `left_pad = 125` on internal mid-diagram fragments so `[Guard]` labels sit clearly in open whitespace above arrows and outside vertical bars.
 - Place `<Message>` models inside `<ModelRelationshipContainer Name="relationships"><ModelChildren><ModelRelationshipContainer Name="Message"><ModelChildren>`, referenced by `<Idref>` inside `<InteractionOperand><Messages>`.
 

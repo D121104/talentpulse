@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X,
@@ -18,6 +18,14 @@ import { paymentApi } from '../../lib/paymentApi';
 
 import { WaitingPaymentInfo } from './PaymentWaitingModal';
 
+const VAT_TAX_CODE_REGEX = /^\d{10}(-\d{3})?$/;
+
+interface VatDefaultInfo {
+  companyName?: string;
+  taxCode?: string;
+  address?: string;
+}
+
 interface PremiumCheckoutModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -31,6 +39,7 @@ interface PremiumCheckoutModalProps {
   } | null;
   userEmail?: string;
   userName?: string;
+  defaultVatInfo?: VatDefaultInfo;
   onPaymentCreated?: (paymentInfo: WaitingPaymentInfo) => void;
 }
 
@@ -38,6 +47,7 @@ export const PremiumCheckoutModal: React.FC<PremiumCheckoutModalProps> = ({
   isOpen,
   onClose,
   planInfo,
+  defaultVatInfo,
   onPaymentCreated,
 }) => {
   const { accessToken } = useAuth();
@@ -47,9 +57,53 @@ export const PremiumCheckoutModal: React.FC<PremiumCheckoutModalProps> = ({
   const [companyTaxCode, setCompanyTaxCode] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [companyAddress, setCompanyAddress] = useState('');
+  const [vatErrors, setVatErrors] = useState<{
+    companyTaxCode?: string;
+    companyName?: string;
+  }>({});
+  const [isLoadingVatDefaults, setIsLoadingVatDefaults] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
+  const defaultCompanyName = defaultVatInfo?.companyName;
+  const defaultTaxCode = defaultVatInfo?.taxCode;
+  const defaultAddress = defaultVatInfo?.address;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setVatErrors({});
+    setIsProcessing(false);
+    if (defaultCompanyName || defaultTaxCode || defaultAddress) {
+      setCompanyName((prev) => prev || defaultCompanyName || '');
+      setCompanyTaxCode((prev) => prev || defaultTaxCode || '');
+      setCompanyAddress((prev) => prev || defaultAddress || '');
+    }
+  }, [isOpen, defaultCompanyName, defaultTaxCode, defaultAddress]);
+
   if (!isOpen || !planInfo) return null;
+
+  const handleToggleVat = async (checked: boolean) => {
+    setNeedVatInvoice(checked);
+    if (!checked) {
+      setVatErrors({});
+      return;
+    }
+
+    const needsFetch =
+      (!companyName.trim() || !companyTaxCode.trim()) && accessToken;
+    if (needsFetch) {
+      setIsLoadingVatDefaults(true);
+      try {
+        const defaults = await paymentApi.getVatDefaults(accessToken);
+        setCompanyName((prev) => prev.trim() || defaults.companyName || '');
+        setCompanyTaxCode((prev) => prev.trim() || defaults.taxCode || '');
+        setCompanyAddress((prev) => prev.trim() || defaults.address || '');
+      } catch {
+        // Silent fallback: user can fill fields manually
+      } finally {
+        setIsLoadingVatDefaults(false);
+      }
+    }
+  };
 
   const isHr = planInfo.planType === 'HR_PREMIUM';
   const discountPercent =
@@ -76,10 +130,31 @@ export const PremiumCheckoutModal: React.FC<PremiumCheckoutModalProps> = ({
     }
 
     if (needVatInvoice) {
-      if (!companyTaxCode.trim() || !companyName.trim()) {
-        toastError('Vui lòng nhập Mã số thuế và Tên công ty để xuất hóa đơn VAT.');
+      const nextErrors: { companyTaxCode?: string; companyName?: string } = {};
+      const trimmedTaxCode = companyTaxCode.trim();
+      const trimmedCompanyName = companyName.trim();
+
+      if (!trimmedTaxCode) {
+        nextErrors.companyTaxCode = 'Vui lòng nhập Mã số thuế doanh nghiệp.';
+      } else if (!VAT_TAX_CODE_REGEX.test(trimmedTaxCode)) {
+        nextErrors.companyTaxCode =
+          'Mã số thuế phải gồm 10 chữ số (hoặc 10-3 số, VD: 0101234567).';
+      }
+
+      if (!trimmedCompanyName) {
+        nextErrors.companyName = 'Vui lòng nhập Tên công ty / doanh nghiệp.';
+      }
+
+      if (nextErrors.companyTaxCode || nextErrors.companyName) {
+        setVatErrors(nextErrors);
+        toastError(
+          nextErrors.companyTaxCode ||
+            nextErrors.companyName ||
+            'Thông tin hóa đơn VAT chưa hợp lệ.',
+        );
         return;
       }
+      setVatErrors({});
     }
 
     try {
@@ -243,13 +318,19 @@ export const PremiumCheckoutModal: React.FC<PremiumCheckoutModalProps> = ({
               <input
                 type="checkbox"
                 checked={needVatInvoice}
-                onChange={(e) => setNeedVatInvoice(e.target.checked)}
+                onChange={(e) => void handleToggleVat(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary cursor-pointer"
               />
             </label>
 
             {needVatInvoice && (
               <div className="mt-3.5 space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                {isLoadingVatDefaults && (
+                  <p className="text-[11px] text-primary flex items-center gap-1.5">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <span>Đang tải thông tin doanh nghiệp...</span>
+                  </p>
+                )}
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
                     Mã số thuế doanh nghiệp *
@@ -257,10 +338,27 @@ export const PremiumCheckoutModal: React.FC<PremiumCheckoutModalProps> = ({
                   <input
                     type="text"
                     value={companyTaxCode}
-                    onChange={(e) => setCompanyTaxCode(e.target.value)}
-                    placeholder="VD: 0101234567"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary"
+                    onChange={(e) => {
+                      setCompanyTaxCode(e.target.value);
+                      if (vatErrors.companyTaxCode) {
+                        setVatErrors((prev) => ({
+                          ...prev,
+                          companyTaxCode: undefined,
+                        }));
+                      }
+                    }}
+                    placeholder="VD: 0101234567 hoặc 0101234567-001"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 ${
+                      vatErrors.companyTaxCode
+                        ? 'border-rose-400 focus:ring-rose-500'
+                        : 'border-slate-200 dark:border-slate-700 focus:ring-primary'
+                    }`}
                   />
+                  {vatErrors.companyTaxCode && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      {vatErrors.companyTaxCode}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
@@ -269,10 +367,27 @@ export const PremiumCheckoutModal: React.FC<PremiumCheckoutModalProps> = ({
                   <input
                     type="text"
                     value={companyName}
-                    onChange={(e) => setCompanyName(e.target.value)}
+                    onChange={(e) => {
+                      setCompanyName(e.target.value);
+                      if (vatErrors.companyName) {
+                        setVatErrors((prev) => ({
+                          ...prev,
+                          companyName: undefined,
+                        }));
+                      }
+                    }}
                     placeholder="VD: CÔNG TY CỔ PHẦN CÔNG NGHỆ TALENTPULSE"
-                    className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary"
+                    className={`w-full rounded-xl border bg-white dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 ${
+                      vatErrors.companyName
+                        ? 'border-rose-400 focus:ring-rose-500'
+                        : 'border-slate-200 dark:border-slate-700 focus:ring-primary'
+                    }`}
                   />
+                  {vatErrors.companyName && (
+                    <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      {vatErrors.companyName}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">

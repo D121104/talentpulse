@@ -16,6 +16,7 @@ import { HrDashboardStats } from '../../../lib/employerApi';
 import { useAuth } from '../../../auth/AuthContext';
 import { paymentApi } from '../../../lib/paymentApi';
 import { AdminPackageItem } from '../../../lib/adminApi';
+import { useToast } from '../../../context/ToastContext';
 
 interface HrPremiumTabProps {
   statsData: HrDashboardStats | null;
@@ -25,12 +26,15 @@ interface HrPremiumTabProps {
 
 export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
   statsData,
+  onRefreshStats,
 }) => {
   const { user } = useAuth();
+  const { error: toastError } = useToast();
   const [selectedPlanInfo, setSelectedPlanInfo] = useState<any | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [waitingPayment, setWaitingPayment] = useState<WaitingPaymentInfo | null>(null);
   const [annualHrPkg, setAnnualHrPkg] = useState<AdminPackageItem | null>(null);
+  const [isLoadingEnterprisePkg, setIsLoadingEnterprisePkg] = useState(false);
 
   useEffect(() => {
     paymentApi
@@ -50,6 +54,39 @@ export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
   const handleSelectPlan = (planInfo: any) => {
     setSelectedPlanInfo(planInfo);
     setIsCheckoutOpen(true);
+  };
+
+  const handleSelectEnterpriseAnnual = async () => {
+    let pkg = annualHrPkg;
+    if (!pkg) {
+      setIsLoadingEnterprisePkg(true);
+      try {
+        const pkgs = await paymentApi.getPublicPackages();
+        pkg =
+          pkgs.find(
+            (p) => p.planType === 'HR_PREMIUM' && p.billingCycle === 'annual',
+          ) || null;
+        if (pkg) setAnnualHrPkg(pkg);
+      } catch {
+        pkg = null;
+      } finally {
+        setIsLoadingEnterprisePkg(false);
+      }
+    }
+
+    if (!pkg?._id) {
+      toastError('Chưa tải được thông tin gói HR Premium Enterprise. Vui lòng thử lại.');
+      return;
+    }
+
+    handleSelectPlan({
+      packageId: pkg._id,
+      planType: 'HR_PREMIUM',
+      billingCycle: 'annual',
+      price: Number(pkg.price),
+      originalPrice: Number(pkg.originalPrice ?? pkg.price),
+      title: pkg.name || 'HR Premium Enterprise (1 Năm)',
+    });
   };
 
   return (
@@ -158,21 +195,12 @@ export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
 
         <button
           type="button"
-          onClick={() =>
-            handleSelectPlan({
-              planType: 'HR_PREMIUM',
-              billingCycle: 'annual',
-              price: annualHrPkg ? annualHrPkg.price : 2390000,
-              originalPrice: annualHrPkg
-                ? annualHrPkg.originalPrice ?? annualHrPkg.price
-                : 3588000,
-              title: annualHrPkg ? annualHrPkg.name : 'HR Premium Enterprise (1 Năm)',
-            })
-          }
-          className="flex items-center gap-2 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 px-6 py-3 text-xs font-black shadow-lg transition active:scale-95 cursor-pointer shrink-0"
+          disabled={isLoadingEnterprisePkg}
+          onClick={() => void handleSelectEnterpriseAnnual()}
+          className="flex items-center gap-2 rounded-2xl bg-white hover:bg-slate-100 text-slate-900 px-6 py-3 text-xs font-black shadow-lg transition active:scale-95 cursor-pointer shrink-0 disabled:opacity-60"
         >
           <Headphones className="h-4 w-4 text-primary" />
-          <span>Liên Hệ Tư Vấn 1-1</span>
+          <span>{isLoadingEnterprisePkg ? 'Đang tải gói...' : 'Liên Hệ Tư Vấn 1-1'}</span>
         </button>
       </div>
 
@@ -183,6 +211,11 @@ export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
         planInfo={selectedPlanInfo}
         userEmail={user?.email}
         userName={user?.name}
+        defaultVatInfo={{
+          companyName: statsData?.company?.name || user?.company?.name,
+          taxCode: statsData?.company?.taxCode,
+          address: statsData?.company?.address,
+        }}
         onPaymentCreated={(info) => {
           setWaitingPayment(info);
         }}
@@ -193,6 +226,7 @@ export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
         isOpen={!!waitingPayment}
         onClose={() => setWaitingPayment(null)}
         paymentInfo={waitingPayment}
+        onPaymentSuccess={onRefreshStats}
       />
     </div>
   );
