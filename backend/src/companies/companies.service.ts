@@ -113,7 +113,19 @@ export class CompaniesService {
       .createQueryBuilder('company')
       .where('company.isDeleted = :isDeleted', { isDeleted: false });
 
-    if (filter.name) {
+    if (qs?.status === 'ACTIVE') {
+      queryBuilder.andWhere('company.isActive = true');
+    } else if (qs?.status === 'INACTIVE') {
+      queryBuilder.andWhere('company.isActive = false');
+    }
+
+    const search = typeof qs?.search === 'string' ? qs.search.trim() : '';
+    if (search) {
+      queryBuilder.andWhere(
+        '(company.name ILIKE :search OR company.taxCode ILIKE :search OR company.address ILIKE :search)',
+        { search: `%${search}%` },
+      );
+    } else if (filter.name) {
       queryBuilder.andWhere('company.name ILIKE :name', {
         name: `%${filter.name}%`,
       });

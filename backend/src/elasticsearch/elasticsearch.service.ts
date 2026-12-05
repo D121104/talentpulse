@@ -356,115 +356,101 @@ export class ElasticsearchService implements OnModuleInit {
     };
   }
 
-  /**
-   * Truy vấn danh sách việc làm phổ biến/tốt nhất cho Landing Page
-   * Áp dụng Additive Scoring & Hot Boost có kiểm soát
-   */
-  async searchLandingPopularJobs(options: {
-    candidateSkills?: string[];
-    size?: number;
-  }): Promise<{ jobs: any[]; total: number; isPersonalized: boolean }> {
-    const { candidateSkills = [], size = 45 } = options;
-    const nowMs = Date.now();
-    const nowIso = new Date(nowMs).toISOString();
+  private buildActiveHotQuery(nowIso: string, boost: number): any {
+    const base = this.buildActiveHotFilter(nowIso);
+    return {
+      bool: {
+        ...base.bool,
+        boost,
+      },
+    };
+  }
 
+  private buildLandingPopularQuery(
+    nowIso: string,
+    candidateSkills: string[],
+  ): { query: any; isPersonalized: boolean } {
     const normalizedCandidateSkills = candidateSkills
       .map((s) => s.trim().toLowerCase())
       .filter(Boolean);
     const isPersonalized = normalizedCandidateSkills.length > 0;
-
-    // Active filters (canonical active jobs + active company + date window)
     const filterConditions = this.buildActiveJobFilters(nowIso);
 
-    let query: any;
-
     if (isPersonalized) {
-      // 1. Personalized Mode with Candidate Skills:
-      // Relevance Score = Skill exact match (6.0) + Title text match (3.0) + Description text match (1.0)
-      // + Controlled Hot Boost (2.5) + Freshness decay
       const candidateSkillsString = candidateCandidateSkillsToQuery(
         normalizedCandidateSkills,
       );
-
-      query = {
-        function_score: {
-          query: {
-            bool: {
-              filter: filterConditions,
-              should: [
-                // 1. Exact token matching on normalized skills keyword
-                {
-                  terms: {
-                    skills: normalizedCandidateSkills,
-                    boost: 6.0,
-                  },
-                },
-                // 2. Fulltext match in job title
-                {
-                  match: {
-                    name: {
-                      query: candidateSkillsString,
-                      boost: 3.0,
+      return {
+        isPersonalized: true,
+        query: {
+          function_score: {
+            query: {
+              bool: {
+                filter: filterConditions,
+                should: [
+                  {
+                    terms: {
+                      skills: normalizedCandidateSkills,
+                      boost: 6.0,
                     },
                   },
-                },
-                // 3. Match in description
-                {
-                  match: {
-                    description: {
-                      query: candidateSkillsString,
-                      boost: 1.0,
+                  {
+                    match: {
+                      name: {
+                        query: candidateSkillsString,
+                        boost: 3.0,
+                      },
                     },
                   },
-                },
-                // 4. Hot Job Bonus (additive bonus 2.5 - Hot only boosts jobs, doesn't override relevance)
-                {
-                  ...this.buildActiveHotFilter(nowIso),
-                  boost: 2.5,
-                },
-                // 5. Featured bonus
-                {
-                  term: {
-                    isFeatured: {
-                      value: true,
-                      boost: 1.0,
+                  {
+                    match: {
+                      description: {
+                        query: candidateSkillsString,
+                        boost: 1.0,
+                      },
                     },
                   },
-                },
-              ],
-              minimum_should_match: 1,
-            },
-          },
-          functions: [
-            // Freshness decay (within 14 days)
-            {
-              gauss: {
-                createdAt: {
-                  origin: 'now',
-                  scale: '14d',
-                  decay: 0.5,
-                },
+                  this.buildActiveHotQuery(nowIso, 2.5),
+                  {
+                    term: {
+                      isFeatured: {
+                        value: true,
+                        boost: 1.0,
+                      },
+                    },
+                  },
+                ],
+                minimum_should_match: 1,
               },
-              weight: 0.8,
             },
-          ],
-          score_mode: 'sum',
-          boost_mode: 'sum',
+            functions: [
+              {
+                gauss: {
+                  createdAt: {
+                    origin: 'now',
+                    scale: '14d',
+                    decay: 0.5,
+                  },
+                },
+                weight: 0.8,
+              },
+            ],
+            score_mode: 'sum',
+            boost_mode: 'sum',
+          },
         },
       };
-    } else {
-      // 2. Guest / Non-personalized Mode:
-      // Priority: Active HOT jobs (boost 4.0) + Featured (boost 2.0) + Freshness decay + createdAt DESC
-      query = {
+    }
+
+    return {
+      isPersonalized: false,
+      query: {
         function_score: {
           query: {
             bool: {
               filter: filterConditions,
               should: [
-                {
-                  ...this.buildActiveHotFilter(nowIso),
-                  boost: 4.0,
-                },
+                this.buildActiveHotQuery(nowIso, 4.0),
                 {
                   term: {
                     isFeatured: {
@@ -499,10 +485,27 @@ export class ElasticsearchService implements OnModuleInit {
           score_mode: 'sum',
           boost_mode: 'sum',
         },
-      };
-    }
+      },
+    };
+  }
 
-    try {
+  /**
+   * Truy vấn danh sách việc làm phổ biến/tốt nhất cho Landing Page
+   * Áp dụng Additive Scoring & Hot Boost có kiểm soát
+   */
+  async searchLandingPopularJobs(options: {
+    candidateSkills?: string[];
+    size?: number;
+  }): Promise<{ jobs: any[]; total: number; isPersonalized: boolean }> {
+    const { candidateSkills = [], size = 45 } = options;
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    const runSearch = async (skills: string[]) => {
+      const { query, isPersonalized } = this.buildLandingPopularQuery(
+        nowIso,
+        skills,
+      );
       const response = await this.client.search({
         index: TALENTPULSE_JOBS_INDEX,
         size,
@@ -514,20 +517,24 @@ export class ElasticsearchService implements OnModuleInit {
           ],
         },
       });
-
       const hits = response.hits?.hits || [];
       const total =
         typeof response.hits?.total === 'number'
           ? response.hits.total
           : (response.hits?.total as any)?.value || hits.length;
-
-      const jobs = hits.map((hit) => this.normalizeEsHit(hit, nowMs));
-
       return {
-        jobs,
+        jobs: hits.map((hit) => this.normalizeEsHit(hit, nowMs)),
         total,
         isPersonalized,
       };
+    };
+
+    try {
+      const primary = await runSearch(candidateSkills);
+      if (primary.isPersonalized && primary.jobs.length === 0) {
+        return await runSearch([]);
+      }
+      return primary;
     } catch (err) {
       this.logger.error(`Error querying Elasticsearch: ${err.message}`);
       return { jobs: [], total: 0, isPersonalized: false };

@@ -31,7 +31,55 @@ export type CreatePackageInput = Partial<AdminPackageItem> & {
   chatbotDailyLimit: number | null;
 };
 
-export type UpdatePackageInput = Partial<AdminPackageItem>;
+export type UpdatePackageInput = Omit<
+  Partial<AdminPackageItem>,
+  'description' | 'originalPrice' | 'badge'
+> & {
+  description?: string | null;
+  originalPrice?: number | null;
+  badge?: string | null;
+};
+
+export interface AdminPaginationMeta {
+  current: number;
+  pageSize: number;
+  pages: number;
+  total: number;
+}
+
+export interface AdminPaginatedResponse<T> {
+  meta: AdminPaginationMeta;
+  result: T[];
+}
+
+/** Normalize either paginated `{ meta, result }` or legacy array API responses. */
+function normalizePaginated<T>(
+  res: any,
+  fallbackCurrent = 1,
+  fallbackPageSize = 15,
+): AdminPaginatedResponse<T> {
+  if (Array.isArray(res)) {
+    return {
+      meta: {
+        current: fallbackCurrent,
+        pageSize: res.length || fallbackPageSize,
+        pages: 1,
+        total: res.length,
+      },
+      result: res,
+    };
+  }
+  const result: T[] = Array.isArray(res?.result) ? res.result : [];
+  const rawMeta = res?.meta || {};
+  const total = Number(rawMeta.total ?? result.length) || 0;
+  const pageSize = Number(rawMeta.pageSize ?? fallbackPageSize) || fallbackPageSize;
+  const current = Number(rawMeta.current ?? fallbackCurrent) || 1;
+  const pages = Number(rawMeta.pages ?? Math.max(1, Math.ceil(total / pageSize))) || 1;
+  return {
+    meta: { current, pageSize, pages, total },
+    result,
+  };
+}
 
 export interface AdminTransactionItem {
   _id: string;
@@ -100,7 +148,6 @@ export interface AdminCompanyItem {
     coordinates?: [number, number];
   } | string | null;
   website?: string | null;
-  isVerified: boolean;
   isActive: boolean;
   jobCount?: number;
   createdAt?: string;
@@ -127,8 +174,6 @@ export interface AdminJobItem {
 export interface AdminSkillItem {
   _id: string;
   name: string;
-  category?: string;
-  description?: string;
   createdAt: string;
 }
 
@@ -153,6 +198,9 @@ export interface AdminDashboardOverviewStats {
     totalRevenue: number;
     todayRevenue: number;
     paidOrdersCount: number;
+    totalOrdersCount?: number;
+    pendingOrdersCount?: number;
+    failedOrExpiredCount?: number;
     activeSubscriptions: number;
   };
   pendingHrApprovals: Array<{
@@ -215,7 +263,7 @@ export const adminApi = {
   getTransactions: async (
     accessToken: string,
     params: { current?: number; pageSize?: number; status?: string; planType?: string; search?: string } = {},
-  ): Promise<AdminTransactionItem[]> => {
+  ): Promise<AdminPaginatedResponse<AdminTransactionItem>> => {
     const qs = new URLSearchParams();
     if (params.current) qs.append('current', String(params.current));
     if (params.pageSize) qs.append('pageSize', String(params.pageSize));
@@ -226,13 +274,13 @@ export const adminApi = {
     const res = await apiRequest<any>(`/payments/admin/transactions?${qs.toString()}`, {
       accessToken,
     });
-    return Array.isArray(res) ? res : res?.result ?? [];
+    return normalizePaginated<AdminTransactionItem>(res, params.current, params.pageSize);
   },
 
   getSubscriptions: async (
     accessToken: string,
     params: { current?: number; pageSize?: number; role?: string; status?: string; search?: string } = {},
-  ): Promise<AdminSubscriptionItem[]> => {
+  ): Promise<AdminPaginatedResponse<AdminSubscriptionItem>> => {
     const qs = new URLSearchParams();
     if (params.current) qs.append('current', String(params.current));
     if (params.pageSize) qs.append('pageSize', String(params.pageSize));
@@ -243,21 +291,22 @@ export const adminApi = {
     const res = await apiRequest<any>(`/payments/admin/subscriptions?${qs.toString()}`, {
       accessToken,
     });
-    return Array.isArray(res) ? res : res?.result ?? [];
+    return normalizePaginated<AdminSubscriptionItem>(res, params.current, params.pageSize);
   },
 
-  extendSubscription: (accessToken: string, userId: string, days: number, note?: string, packageId?: string) => {
+  extendSubscription: (accessToken: string, userId: string, days: number, packageId?: string) => {
+    const body: { days: number; packageId?: string } = { days };
+    if (packageId) body.packageId = packageId;
     return apiRequest<{ message: string }>(`/payments/admin/subscriptions/${userId}/extend`, {
       method: 'POST',
-      body: { days, note, packageId },
+      body,
       accessToken,
     });
   },
 
-  cancelSubscription: (accessToken: string, userId: string, reason?: string) => {
+  cancelSubscription: (accessToken: string, userId: string) => {
     return apiRequest<{ message: string }>(`/payments/admin/subscriptions/${userId}/cancel`, {
       method: 'POST',
-      body: { reason },
       accessToken,
     });
   },
@@ -265,18 +314,25 @@ export const adminApi = {
   // 4. Users Moderation
   getUsers: async (
     accessToken: string,
-    params: { current?: number; pageSize?: number; role?: string; search?: string } = {},
-  ): Promise<AdminUserItem[]> => {
+    params: {
+      current?: number;
+      pageSize?: number;
+      role?: string;
+      pendingHr?: boolean;
+      search?: string;
+    } = {},
+  ): Promise<AdminPaginatedResponse<AdminUserItem>> => {
     const qs = new URLSearchParams();
     if (params.current) qs.append('current', String(params.current));
     if (params.pageSize) qs.append('pageSize', String(params.pageSize));
     if (params.role) qs.append('role', params.role);
-    if (params.search) qs.append('name', params.search);
+    if (params.pendingHr) qs.append('pendingHr', 'true');
+    if (params.search) qs.append('search', params.search);
 
     const res = await apiRequest<any>(`/users?${qs.toString()}`, {
       accessToken,
     });
-    return Array.isArray(res) ? res : res?.result ?? [];
+    return normalizePaginated<AdminUserItem>(res, params.current, params.pageSize);
   },
 
   getPendingHrs: (accessToken: string) => {
@@ -317,25 +373,18 @@ export const adminApi = {
   // 5. Companies Moderation
   getCompanies: async (
     accessToken: string,
-    params: { current?: number; pageSize?: number; name?: string } = {},
-  ): Promise<AdminCompanyItem[]> => {
+    params: { current?: number; pageSize?: number; search?: string; status?: string } = {},
+  ): Promise<AdminPaginatedResponse<AdminCompanyItem>> => {
     const qs = new URLSearchParams();
     if (params.current) qs.append('current', String(params.current));
     if (params.pageSize) qs.append('pageSize', String(params.pageSize));
-    if (params.name) qs.append('name', params.name);
+    if (params.search) qs.append('search', params.search);
+    if (params.status) qs.append('status', params.status);
 
     const res = await apiRequest<any>(`/companies/by-admin/all?${qs.toString()}`, {
       accessToken,
     });
-    return Array.isArray(res) ? res : res?.result ?? [];
-  },
-
-  verifyCompany: (accessToken: string, companyId: string, isVerified?: boolean) => {
-    return apiRequest<any>(`/companies/verify/${companyId}`, {
-      method: 'POST',
-      body: { isVerified },
-      accessToken,
-    });
+    return normalizePaginated<AdminCompanyItem>(res, params.current, params.pageSize);
   },
 
   toggleCompanyActive: (accessToken: string, companyId: string) => {
@@ -348,18 +397,25 @@ export const adminApi = {
   // 6. Jobs Moderation
   getJobs: async (
     accessToken: string,
-    params: { current?: number; pageSize?: number; name?: string; companyId?: string } = {},
-  ): Promise<AdminJobItem[]> => {
+    params: {
+      current?: number;
+      pageSize?: number;
+      search?: string;
+      status?: string;
+      companyId?: string;
+    } = {},
+  ): Promise<AdminPaginatedResponse<AdminJobItem>> => {
     const qs = new URLSearchParams();
     if (params.current) qs.append('current', String(params.current));
     if (params.pageSize) qs.append('pageSize', String(params.pageSize));
-    if (params.name) qs.append('name', params.name);
+    if (params.search) qs.append('search', params.search);
+    if (params.status) qs.append('status', params.status);
     if (params.companyId) qs.append('companyId', params.companyId);
 
-    const res = await apiRequest<any>(`/jobs?${qs.toString()}`, {
+    const res = await apiRequest<any>(`/admin/jobs?${qs.toString()}`, {
       accessToken,
     });
-    return Array.isArray(res) ? res : res?.result ?? [];
+    return normalizePaginated<AdminJobItem>(res, params.current, params.pageSize);
   },
 
   toggleJobActive: (accessToken: string, jobId: string) => {
@@ -372,23 +428,23 @@ export const adminApi = {
   // 7. Skills Management
   getSkills: async (
     params: { current?: number; pageSize?: number; name?: string } = {},
-  ): Promise<AdminSkillItem[]> => {
+  ): Promise<AdminPaginatedResponse<AdminSkillItem>> => {
     const qs = new URLSearchParams();
     if (params.current) qs.append('current', String(params.current));
     if (params.pageSize) qs.append('pageSize', String(params.pageSize));
     if (params.name) qs.append('name', params.name);
 
     const res = await apiRequest<any>(`/skills?${qs.toString()}`);
-    return Array.isArray(res) ? res : res?.result ?? [];
+    return normalizePaginated<AdminSkillItem>(res, params.current, params.pageSize);
   },
 
   createSkill: (
     accessToken: string,
-    data: { name: string; category?: string; description?: string },
+    data: { name: string },
   ) => {
     return apiRequest<any>('/skills', {
       method: 'POST',
-      body: data,
+      body: { name: data.name },
       accessToken,
     });
   },
@@ -396,11 +452,11 @@ export const adminApi = {
   updateSkill: (
     accessToken: string,
     id: string,
-    data: { name?: string; category?: string; description?: string },
+    data: { name?: string },
   ) => {
     return apiRequest<any>(`/skills/${id}`, {
       method: 'PATCH',
-      body: data,
+      body: { name: data.name },
       accessToken,
     });
   },

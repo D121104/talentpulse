@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Briefcase,
@@ -13,6 +13,7 @@ import {
   Flame,
   Layers,
   Loader2,
+  MapPin,
   MessageSquare,
   Search,
   Send,
@@ -39,6 +40,13 @@ import {
   type InterviewRoundItem,
   type ApplicationStatusType,
 } from '../../lib/employerApi';
+import { getNotificationSocket } from '../../lib/socket';
+import {
+  buildGoogleMapsUrl,
+  evaluateClientRoomJoinReadiness,
+  formatVietnamShortDateTime,
+  isExternalMeetingUrl,
+} from '../../lib/interviewScheduleHelpers';
 
 export interface AppliedJobItem {
   _id: string;
@@ -47,6 +55,7 @@ export interface AppliedJobItem {
   withdrawnAt?: string;
   withdrawReason?: string;
   coverLetter?: string;
+  aiRankingConsentGranted?: boolean | null;
   createdAt: string;
   updatedAt?: string;
   matchScore?: number;
@@ -130,10 +139,12 @@ const FILTER_TABS: TabConfig[] = [
 export default function AppliedJobsPage() {
   const { user, accessToken } = useAuth();
   const { success, error, info } = useToast();
+  const navigate = useNavigate();
 
   const [applications, setApplications] = useState<AppliedJobItem[]>([]);
   const [interviews, setInterviews] = useState<InterviewRoundItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [joiningRoundId, setJoiningRoundId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<StatusFilter>('ALL');
 
   // Expanded accordions for detailed application history
@@ -157,6 +168,16 @@ export default function AppliedJobsPage() {
   const [isSubmittingDecline, setIsSubmittingDecline] = useState(false);
   const [isConfirmingRoundId, setIsConfirmingRoundId] = useState<string | null>(null);
 
+  const fetchInterviews = useCallback(async () => {
+    if (!accessToken) return;
+    try {
+      const ivList = await employerApi.getInterviews({}, accessToken);
+      setInterviews(Array.isArray(ivList) ? ivList : []);
+    } catch {
+      // Ignore secondary interview fetch errors
+    }
+  }, [accessToken]);
+
   // Load user applications, interviews, and CV counts
   useEffect(() => {
     if (!accessToken) {
@@ -177,12 +198,7 @@ export default function AppliedJobsPage() {
         setApplications(list);
 
         // 1b. Fetch candidate interviews
-        try {
-          const ivList = await employerApi.getInterviews({}, accessToken);
-          setInterviews(Array.isArray(ivList) ? ivList : []);
-        } catch {
-          // Ignore secondary interview fetch errors
-        }
+        await fetchInterviews();
 
         // 2. Fetch CVs count for candidate widget
         try {
@@ -203,7 +219,31 @@ export default function AppliedJobsPage() {
     };
 
     void fetchData();
-  }, [accessToken, error]);
+  }, [accessToken, error, fetchInterviews]);
+
+  // Realtime WebSocket sync: refresh interviews immediately on create / reschedule / invite / end
+  useEffect(() => {
+    if (!user?._id || !accessToken) return;
+    const socket = getNotificationSocket(user._id);
+
+    const handleInterviewSync = () => {
+      void fetchInterviews();
+    };
+
+    const handleNotificationSync = (notif: any) => {
+      if (notif?.type === 'INTERVIEW' || notif?.targetType === 'INTERVIEW') {
+        void fetchInterviews();
+      }
+    };
+
+    socket.on('interview:updated', handleInterviewSync);
+    socket.on('notification', handleNotificationSync);
+
+    return () => {
+      socket.off('interview:updated', handleInterviewSync);
+      socket.off('notification', handleNotificationSync);
+    };
+  }, [user?._id, accessToken, fetchInterviews]);
 
   // Toggle detail accordion for an application
   const toggleAccordion = (id: string) => {
@@ -233,24 +273,57 @@ export default function AppliedJobsPage() {
     }
   };
 
-  // Candidate confirms interview
+  // Candidate confirms interview (does NOT create/open room immediately — opens at scheduled time)
   const handleConfirmInterview = async (roundId: string) => {
     if (!accessToken) return;
     try {
       setIsConfirmingRoundId(roundId);
-      await employerApi.confirmInterview(
+      const updated = await employerApi.confirmInterview(
         roundId,
         { action: 'CONFIRM' },
         accessToken,
       );
       setInterviews((prev) =>
-        prev.map((iv) => (iv._id === roundId ? { ...iv, status: 'CONFIRMED' } : iv)),
+        prev.map((iv) =>
+          iv._id === roundId
+            ? updated && updated._id
+              ? updated
+              : { ...iv, status: 'CONFIRMED' }
+            : iv,
+        ),
       );
-      success('Đã xác nhận tham gia phỏng vấn', 'Lịch phỏng vấn đã được kích hoạt thành công.');
+      success(
+        'Đã xác nhận tham gia phỏng vấn',
+        'Lịch phỏng vấn đã được ghi nhận. Phòng phỏng vấn sẽ mở đúng khung giờ đã hẹn.',
+      );
     } catch (err: any) {
       error('Xác nhận thất bại', err?.message || 'Không thể xác nhận lịch phỏng vấn');
     } finally {
       setIsConfirmingRoundId(null);
+    }
+  };
+
+  // Validate room readiness strictly with server before entering video room
+  const handleJoinInterviewRoom = async (iv: InterviewRoundItem) => {
+    if (!accessToken) return;
+    const clientCheck = evaluateClientRoomJoinReadiness(iv);
+    if (!clientCheck.ready) {
+      error('Chưa thể vào phòng phỏng vấn', clientCheck.message);
+      return;
+    }
+
+    try {
+      setJoiningRoundId(iv._id);
+      await employerApi.getInterviewRoom(iv.roomId, accessToken);
+      navigate(`/interview-room/${iv.roomId}`);
+    } catch (err: any) {
+      error(
+        'Chưa thể vào phòng phỏng vấn',
+        err?.message || 'Phòng phỏng vấn chưa mở hoặc không khả dụng lúc này.',
+      );
+      void fetchInterviews();
+    } finally {
+      setJoiningRoundId(null);
     }
   };
 
@@ -601,6 +674,30 @@ export default function AppliedJobsPage() {
                               <span>Độ phù hợp AI: {app.matchScore}% • CV đạt chuẩn tuyển dụng</span>
                             </div>
                           )}
+
+                          {/* Read-only AI consent status checkbox */}
+                          <div className="mt-2.5">
+                            <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/50 dark:text-slate-300 cursor-not-allowed select-none">
+                              <input
+                                type="checkbox"
+                                checked={Boolean(app.aiRankingConsentGranted)}
+                                disabled
+                                readOnly
+                                aria-label={`Cho phép AI chấm điểm cho đơn ứng tuyển ${jobName}`}
+                                className="h-3.5 w-3.5 rounded border-slate-300 text-primary accent-primary disabled:opacity-80 cursor-not-allowed dark:border-slate-600"
+                              />
+                              <span className="font-semibold">Cho phép AI chấm điểm</span>
+                              <span
+                                className={`text-[11px] font-medium ${
+                                  app.aiRankingConsentGranted
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-slate-500 dark:text-slate-400'
+                                }`}
+                              >
+                                {app.aiRankingConsentGranted ? '(Đã bật)' : '(Không bật)'}
+                              </span>
+                            </label>
+                          </div>
                         </div>
                       </div>
 
@@ -721,12 +818,19 @@ export default function AppliedJobsPage() {
                           {interviews
                             .filter((iv) => iv.applicationId === app._id || (iv.application as any)?._id === app._id)
                             .map((iv) => {
-                              const isPending = iv.status === 'PENDING_CONFIRMATION';
+                              const isPending =
+                                iv.status === 'PENDING_CONFIRMATION' ||
+                                iv.status === 'RESCHEDULED';
                               const isConfirmed = iv.status === 'CONFIRMED';
                               const isInProgress = iv.status === 'IN_PROGRESS';
-                              const isCompleted = iv.status === 'COMPLETED';
+                              const isCompleted = iv.status === 'COMPLETED' || iv.status === 'NO_SHOW';
                               const isDeclined = iv.status === 'DECLINED';
                               const isCancelled = iv.status === 'CANCELLED';
+                              const roomReadiness = evaluateClientRoomJoinReadiness(iv);
+                              const usesExternalLink =
+                                iv.isOnline && isExternalMeetingUrl(iv.meetingLink);
+                              const hrNote = iv.notes || iv.description;
+                              const hrFeedback = iv.interviewerFeedback || iv.feedback;
 
                               return (
                                 <div
@@ -747,9 +851,9 @@ export default function AppliedJobsPage() {
                                       <span className={`flex h-8 w-8 items-center justify-center rounded-lg ${
                                         iv.isOnline
                                           ? 'bg-primary/10 text-primary dark:bg-primary/20'
-                                          : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                          : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
                                       }`}>
-                                        {iv.isOnline ? <Video className="h-4 w-4" /> : <Building2 className="h-4 w-4" />}
+                                        {iv.isOnline ? <Video className="h-4 w-4" /> : <MapPin className="h-4 w-4" />}
                                       </span>
                                       <div>
                                         <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
@@ -757,7 +861,11 @@ export default function AppliedJobsPage() {
                                         </h4>
                                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                           {iv.roundNumber ? `Vòng ${iv.roundNumber} • ` : ''}
-                                          {iv.isOnline ? 'Phỏng vấn trực tuyến (WebRTC Video HD)' : 'Phỏng vấn trực tiếp'} • {iv.durationMinutes} phút
+                                          {iv.isOnline
+                                            ? usesExternalLink
+                                              ? 'Phỏng vấn trực tuyến (Liên kết họp ngoài)'
+                                              : 'Phỏng vấn trực tuyến (WebRTC Video HD)'
+                                            : 'Phỏng vấn trực tiếp'} • {iv.durationMinutes} phút
                                         </p>
                                       </div>
                                     </div>
@@ -790,15 +898,28 @@ export default function AppliedJobsPage() {
                                       <span>Thời gian: <strong className="text-slate-900 dark:text-white">{formatDateTime(iv.scheduledAt)} - {formatDateTime(iv.scheduledEndAt)}</strong></span>
                                     </div>
                                     <div className="flex items-center gap-1.5">
-                                      <Building2 className="h-3.5 w-3.5 text-slate-400" />
-                                      <span>Địa điểm: <strong className="text-slate-900 dark:text-white">{iv.isOnline ? 'Phòng họp trực tuyến TalentPulse' : (iv.location || 'Văn phòng công ty')}</strong></span>
+                                      {iv.isOnline ? (
+                                        <Building2 className="h-3.5 w-3.5 text-slate-400" />
+                                      ) : (
+                                        <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                                      )}
+                                      <span>
+                                        Địa điểm:{' '}
+                                        <strong className="text-slate-900 dark:text-white">
+                                          {iv.isOnline
+                                            ? usesExternalLink
+                                              ? 'Liên kết họp trực tuyến'
+                                              : 'Phòng họp trực tuyến TalentPulse'
+                                            : iv.location || 'Văn phòng công ty'}
+                                        </strong>
+                                      </span>
                                     </div>
                                   </div>
 
-                                  {iv.description && (
+                                  {hrNote && (
                                     <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-900/50 rounded-lg p-2 border border-slate-100 dark:border-slate-800">
                                       <span className="font-semibold text-slate-800 dark:text-slate-200">Ghi chú từ NTD: </span>
-                                      {iv.description}
+                                      {hrNote}
                                     </p>
                                   )}
 
@@ -838,40 +959,122 @@ export default function AppliedJobsPage() {
                                       </>
                                     )}
 
-                                    {(isConfirmed || isInProgress) && iv.isOnline && (
+                                    {(isConfirmed || isInProgress) && iv.isOnline && usesExternalLink && (
                                       <div className="w-full flex flex-wrap items-center justify-between gap-2">
                                         <p className="text-xs text-slate-600 dark:text-slate-300">
-                                          {isInProgress || iv.inviteSentAt
-                                            ? 'Phòng họp trực tuyến đã sẵn sàng. Bạn có thể tham gia ngay bây giờ.'
-                                            : 'Phòng họp trực tuyến sẽ mở khi đến giờ hẹn hoặc khi NTD gửi lời mời.'}
+                                          {roomReadiness.ready
+                                            ? 'Cuộc họp trực tuyến đang trong khung giờ hẹn. Nhấn để mở liên kết họp.'
+                                            : `Đã xác nhận lịch. Cuộc họp bắt đầu lúc ${formatVietnamShortDateTime(iv.scheduledAt)}.`}
                                         </p>
-                                        <Link
-                                          to={`/interview-room/${iv.roomId}`}
-                                          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer active:scale-95 ${
-                                            isInProgress || iv.inviteSentAt
+                                        <a
+                                          href={iv.meetingLink}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer ${
+                                            roomReadiness.ready
                                               ? 'bg-primary hover:bg-primary-dark shadow-primary/20'
-                                              : 'bg-primary/80 hover:bg-primary'
+                                              : 'bg-slate-600 hover:bg-slate-700'
                                           }`}
                                         >
-                                          <Video className="h-4 w-4" />
-                                          <span>Vào phòng phỏng vấn</span>
-                                        </Link>
+                                          <ExternalLink className="h-4 w-4" />
+                                          <span>Mở cuộc họp trực tuyến</span>
+                                        </a>
                                       </div>
+                                    )}
+
+                                    {(isConfirmed || isInProgress) && iv.isOnline && !usesExternalLink && (
+                                      <div className="w-full flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-xs text-slate-600 dark:text-slate-300">
+                                          {roomReadiness.ready
+                                            ? 'Phòng họp trực tuyến đang mở trong khung giờ hẹn. Bạn có thể tham gia ngay.'
+                                            : `Đã xác nhận lịch. Phòng họp chỉ mở đúng vào lúc ${formatVietnamShortDateTime(iv.scheduledAt)}.`}
+                                        </p>
+                                        <button
+                                          type="button"
+                                          onClick={() => void handleJoinInterviewRoom(iv)}
+                                          disabled={joiningRoundId === iv._id}
+                                          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold text-white shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50 ${
+                                            roomReadiness.ready
+                                              ? 'bg-primary hover:bg-primary-dark shadow-primary/20'
+                                              : 'bg-slate-600 hover:bg-slate-700'
+                                          }`}
+                                        >
+                                          {joiningRoundId === iv._id ? (
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                          ) : (
+                                            <Video className="h-4 w-4" />
+                                          )}
+                                          <span>Vào phòng phỏng vấn</span>
+                                        </button>
+                                      </div>
+                                    )}
+
+                                    {(isConfirmed || isInProgress) && !iv.isOnline && (
+                                      <div className="w-full flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white/80 p-2.5 dark:border-emerald-800/60 dark:bg-slate-900/60">
+                                        <div className="text-xs text-slate-700 dark:text-slate-300 space-y-0.5">
+                                          <p className="font-bold text-emerald-800 dark:text-emerald-300">
+                                            Xác nhận phỏng vấn trực tiếp
+                                          </p>
+                                          <p>
+                                            Vui lòng có mặt đúng lúc{' '}
+                                            <strong>{formatVietnamShortDateTime(iv.scheduledAt)}</strong> tại{' '}
+                                            <strong>{iv.location || 'Văn phòng công ty'}</strong>.
+                                          </p>
+                                        </div>
+                                        {iv.location && (
+                                          <a
+                                            href={buildGoogleMapsUrl(iv.location)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200 cursor-pointer shrink-0"
+                                          >
+                                            <MapPin className="h-3.5 w-3.5" />
+                                            <span>Xem bản đồ Google Maps</span>
+                                            <ExternalLink className="h-3 w-3" />
+                                          </a>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {isDeclined && (
+                                      <p className="text-xs text-rose-700 dark:text-rose-300 font-medium">
+                                        Bạn đã từ chối khung giờ này. Nếu nhà tuyển dụng đổi lịch, lịch hẹn mới sẽ hiển thị tại đây để bạn xác nhận lại.
+                                      </p>
                                     )}
 
                                     {isCompleted && (
                                       <div className="w-full text-xs text-slate-600 dark:text-slate-400">
-                                        <span>Kết quả phỏng vấn: </span>
-                                        <strong className={
-                                          iv.result === 'PASSED'
-                                            ? 'text-emerald-600 font-bold'
-                                            : iv.result === 'FAILED'
-                                            ? 'text-rose-600 font-bold'
-                                            : 'text-slate-700 font-bold'
-                                        }>
-                                          {iv.result === 'PASSED' ? 'Đạt yêu cầu' : iv.result === 'FAILED' ? 'Chưa đạt yêu cầu' : 'Đang chờ cập nhật'}
-                                        </strong>
-                                        {iv.feedback && <p className="mt-1 text-slate-500">{iv.feedback}</p>}
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span>Kết quả phỏng vấn: </span>
+                                          <strong className={
+                                            iv.result === 'PASSED'
+                                              ? 'text-emerald-600 font-bold'
+                                              : iv.result === 'FAILED'
+                                              ? 'text-rose-600 font-bold'
+                                              : iv.result === 'ON_HOLD'
+                                              ? 'text-amber-600 font-bold'
+                                              : 'text-slate-700 font-bold dark:text-slate-300'
+                                          }>
+                                            {iv.result === 'PASSED'
+                                              ? 'Đạt yêu cầu'
+                                              : iv.result === 'FAILED'
+                                              ? 'Chưa đạt yêu cầu'
+                                              : iv.result === 'ON_HOLD'
+                                              ? 'Đang cân nhắc thêm'
+                                              : 'Đang chờ cập nhật'}
+                                          </strong>
+                                          {iv.score !== undefined && iv.score !== null && (
+                                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                                              Điểm: {iv.score}/100
+                                            </span>
+                                          )}
+                                        </div>
+                                        {hrFeedback && (
+                                          <p className="mt-1.5 rounded-lg bg-white/70 p-2 text-slate-600 border border-slate-100 dark:bg-slate-900/50 dark:border-slate-800 dark:text-slate-300">
+                                            <span className="font-semibold text-slate-800 dark:text-slate-200">Nhận xét của NTD: </span>
+                                            {hrFeedback}
+                                          </p>
+                                        )}
                                       </div>
                                     )}
                                   </div>

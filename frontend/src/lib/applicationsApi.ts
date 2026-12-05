@@ -5,6 +5,7 @@ export interface CreateApplicationInput {
   jobId: string;
   companyId: string;
   coverLetter?: string;
+  aiRankingConsent?: boolean;
 }
 
 export interface WithdrawApplicationInput {

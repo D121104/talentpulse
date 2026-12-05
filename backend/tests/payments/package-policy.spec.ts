@@ -56,6 +56,7 @@ describe('subscription business invariants', () => {
         null,
         null,
         null,
+        null,
       );
       await expect(
         service.updatePackage('free', { chatbotDailyLimit: limit }, admin),
@@ -78,6 +79,7 @@ describe('subscription business invariants', () => {
         null,
         null,
         repo as any,
+        null,
         null,
         null,
         null,
@@ -154,11 +156,12 @@ describe('subscription business invariants', () => {
         { findOne: async () => null } as any,
         null,
         null,
+        null,
         { deleteValue: async () => undefined } as any,
         { emitPaymentStatusChanged: () => undefined } as any,
         null,
         { transaction: async (fn) => fn(manager) } as any,
-        null,
+        { add: jest.fn(async () => ({})) } as any,
       );
       const result = service.handleWebhook({
         code: '00',
@@ -184,4 +187,40 @@ describe('subscription business invariants', () => {
       }
     },
   );
+
+  it('seeds Free daily chatbot quota (10/day), Candidate Premium unlimited (null), and HR disabled (0)', async () => {
+    const saved: any[] = [];
+    const repo = {
+      count: jest.fn(async () => 0),
+      findOne: jest.fn(async () => null),
+      create: jest.fn((pkg) => ({ ...pkg })),
+      save: jest.fn(async (pkg) => {
+        saved.push(pkg);
+        return pkg;
+      }),
+    };
+    const service = new PaymentsService(
+      null,
+      null,
+      repo as any,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+    );
+
+    await service.seedDefaultPackagesIfEmpty();
+
+    const byCode = new Map(saved.map((item) => [item.code, item]));
+    expect(byCode.get('FREE_DEFAULT')?.chatbotDailyLimit).toBe(10);
+    expect(byCode.get('CANDIDATE_MONTHLY')?.chatbotDailyLimit).toBeNull();
+    expect(byCode.get('CANDIDATE_SEMI_ANNUAL')?.chatbotDailyLimit).toBeNull();
+    expect(byCode.get('CANDIDATE_ANNUAL')?.chatbotDailyLimit).toBeNull();
+    expect(byCode.get('HR_MONTHLY')?.chatbotDailyLimit).toBe(0);
+    expect(byCode.get('HR_SEMI_ANNUAL')?.chatbotDailyLimit).toBe(0);
+    expect(byCode.get('HR_ANNUAL')?.chatbotDailyLimit).toBe(0);
+  });
 });

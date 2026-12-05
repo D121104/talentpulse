@@ -548,9 +548,9 @@ export class PaymentsService implements OnModuleInit {
     }
 
     const backendPort = this.configService.get<string>('PORT', '8000');
-    const frontendUrl = (
-      this.configService.get<string>('URL_FRONTEND', 'http://localhost:5173')
-    ).replace(/\/$/, '');
+    const frontendUrl = this.configService
+      .get<string>('URL_FRONTEND', 'http://localhost:5173')
+      .replace(/\/$/, '');
 
     // Callbacks
     const returnUrl = `http://localhost:${backendPort}/api/v1/payments/verify/${orderCode}`;
@@ -868,15 +868,13 @@ export class PaymentsService implements OnModuleInit {
           removeOnComplete: true,
         });
       } else if (this.mailService) {
-        this.mailService
-          .sendPremiumSuccessEmail(emailPayload)
-          .catch((err) => {
-            this.logger.warn(
-              `Direct premium email delivery failed for #${orderCode}: ${
-                err?.message || err
-              }`,
-            );
-          });
+        this.mailService.sendPremiumSuccessEmail(emailPayload).catch((err) => {
+          this.logger.warn(
+            `Direct premium email delivery failed for #${orderCode}: ${
+              err?.message || err
+            }`,
+          );
+        });
       }
     }
   }
@@ -1112,9 +1110,9 @@ export class PaymentsService implements OnModuleInit {
     }
 
     const finalStatus = await this.syncOrderFromPayos(order);
-    const frontendUrl = (
-      this.configService.get<string>('URL_FRONTEND', 'http://localhost:5173')
-    ).replace(/\/$/, '');
+    const frontendUrl = this.configService
+      .get<string>('URL_FRONTEND', 'http://localhost:5173')
+      .replace(/\/$/, '');
 
     const historyPath = this.buildHistoryRedirectPath(order.user?.role);
     const separator = historyPath.includes('?') ? '&' : '?';
@@ -1342,18 +1340,19 @@ export class PaymentsService implements OnModuleInit {
         planType: PremiumPlan.CANDIDATE_PREMIUM,
         billingCycle: PaymentBillingCycle.MONTHLY,
         name: 'Candidate Premium (1 Tháng)',
-        description: 'Bứt phá sự nghiệp & tiếp cận NTD hàng đầu',
+        description:
+          'Tối ưu hồ sơ và nâng cao khả năng tiếp cận nhà tuyển dụng',
         price: 49000,
         originalPrice: 49000,
         durationDays: 30,
         chatbotDailyLimit: null,
         badge: null,
         features: [
-          'Không giới hạn tạo và tải CV chất lượng cao',
-          'Đẩy Top hồ sơ 24h mỗi ngày',
-          'Xem danh sách NTD đã ghé thăm hồ sơ',
-          'Huy hiệu Candidate Premium VIP nổi bật',
-          'AI Career Assistant theo hạn mức của gói',
+          'Tạo không giới hạn CV trực tuyến (gỡ giới hạn 3–6 CV)',
+          'Mở khóa mẫu CV Cao Cấp và xuất PDF không watermark',
+          'Đẩy Top hồ sơ 1 lần/ngày (giữ vị trí ưu tiên 24 giờ)',
+          'Tìm việc theo bản đồ GPS & xem số người ứng tuyển không giới hạn',
+          'AI Career Assistant: Không giới hạn tin nhắn trong thời hạn Premium',
         ],
         hotJobLimit: 0,
         candidateSearchLimit: 0,
@@ -1365,17 +1364,17 @@ export class PaymentsService implements OnModuleInit {
         planType: PremiumPlan.CANDIDATE_PREMIUM,
         billingCycle: PaymentBillingCycle.SEMI_ANNUAL,
         name: 'Candidate Premium (6 Tháng)',
-        description: 'Tiết kiệm 15% - Lựa chọn hoàn hảo cho lộ trình đổi việc',
+        description: 'Tiết kiệm 15% với thời hạn sử dụng dài hơn trong 6 tháng',
         price: 249000,
         originalPrice: 294000,
         durationDays: 180,
         chatbotDailyLimit: null,
         badge: 'Tiết kiệm 15%',
         features: [
-          'Toàn bộ quyền lợi gói Tháng',
-          'Đẩy Top hồ sơ mỗi ngày',
-          'Ưu tiên kết nối với chuyên viên tuyển dụng',
-          'AI Career Assistant theo hạn mức của gói',
+          'Tạo không giới hạn CV trực tuyến & mẫu CV Cao Cấp không watermark',
+          'Đẩy Top hồ sơ 1 lần/ngày (giữ vị trí ưu tiên 24 giờ)',
+          'Tìm việc theo bản đồ GPS & xem số người ứng tuyển không giới hạn',
+          'AI Career Assistant: Không giới hạn tin nhắn trong thời hạn Premium',
         ],
         hotJobLimit: 0,
         candidateSearchLimit: 0,
@@ -1387,17 +1386,17 @@ export class PaymentsService implements OnModuleInit {
         planType: PremiumPlan.CANDIDATE_PREMIUM,
         billingCycle: PaymentBillingCycle.ANNUAL,
         name: 'Candidate Premium (1 Năm)',
-        description: 'Gói trọn gói 12 tháng - Tiết kiệm 32%',
+        description: 'Gói 12 tháng tiết kiệm 32% tối ưu chi phí cả năm',
         price: 399000,
         originalPrice: 588000,
         durationDays: 365,
         chatbotDailyLimit: null,
-        badge: 'Khuyên Dùng - Phổ Biến Nhất',
+        badge: 'Phổ biến nhất',
         features: [
-          'Toàn bộ quyền lợi gói 6 Tháng',
-          'Đẩy Top hồ sơ 365 ngày',
-          'Tối ưu CV bởi chuyên gia AI',
-          'AI Career Assistant theo hạn mức của gói',
+          'Tạo không giới hạn CV trực tuyến & mẫu CV Cao Cấp không watermark',
+          'Đẩy Top hồ sơ 1 lần/ngày trong 365 ngày',
+          'Tìm việc theo bản đồ GPS & xem số người ứng tuyển không giới hạn',
+          'AI Career Assistant: Không giới hạn tin nhắn trong thời hạn Premium',
         ],
         hotJobLimit: 0,
         candidateSearchLimit: 0,
@@ -1408,19 +1407,18 @@ export class PaymentsService implements OnModuleInit {
         code: 'HR_MONTHLY',
         planType: PremiumPlan.HR_PREMIUM,
         billingCycle: PaymentBillingCycle.MONTHLY,
-        name: 'HR Premium Enterprise (1 Tháng)',
-        description: 'Tuyển dụng không giới hạn & AI Sourcing',
+        name: 'HR Premium (1 Tháng)',
+        description: 'Đăng tin không giới hạn và tìm kiếm ứng viên nâng cao',
         price: 299000,
         originalPrice: 299000,
         durationDays: 30,
         chatbotDailyLimit: 0,
         badge: null,
         features: [
-          'Đăng tin tuyển dụng không giới hạn',
-          'Gắn nhãn HOT JOB cho 3 vị trí',
-          'Mở khóa tìm kiếm hồ sơ ứng viên nâng cao (50 CV/ngày)',
-          'Huy hiệu Nhà tuyển dụng Uy tín Premium',
-          'AI Matching phân tích độ phù hợp ứng viên',
+          'Đăng tin tuyển dụng không giới hạn tin đang hoạt động',
+          'Đẩy HOT tối đa 3 tin tuyển dụng cùng lúc (24 giờ/lượt)',
+          'Mở khóa 50 lượt xem liên hệ & tải CV ứng viên/ngày',
+          'Bộ lọc tìm kiếm ứng viên nâng cao & phân tích AI chi tiết',
         ],
         hotJobLimit: 3,
         candidateSearchLimit: 50,
@@ -1431,19 +1429,18 @@ export class PaymentsService implements OnModuleInit {
         code: 'HR_SEMI_ANNUAL',
         planType: PremiumPlan.HR_PREMIUM,
         billingCycle: PaymentBillingCycle.SEMI_ANNUAL,
-        name: 'HR Premium Enterprise (6 Tháng)',
-        description: 'Tiết kiệm 17% chi phí tuyển dụng cho doanh nghiệp',
+        name: 'HR Premium (6 Tháng)',
+        description: 'Tiết kiệm 17% với hạn mức đẩy HOT và mở khóa CV lớn hơn',
         price: 1490000,
         originalPrice: 1794000,
         durationDays: 180,
         chatbotDailyLimit: 0,
         badge: 'Tiết kiệm 17%',
         features: [
-          'Đăng tin tuyển dụng không giới hạn',
-          'Gắn nhãn HOT JOB cho 5 vị trí',
-          'Mở khóa tìm kiếm 100 CV ứng viên/ngày',
-          'Ưu tiên hiển thị tin tuyển dụng đầu trang tìm kiếm',
-          'AI Matching phân tích độ phù hợp ứng viên',
+          'Đăng tin tuyển dụng không giới hạn tin đang hoạt động',
+          'Đẩy HOT tối đa 5 tin tuyển dụng cùng lúc (24 giờ/lượt)',
+          'Mở khóa 100 lượt xem liên hệ & tải CV ứng viên/ngày',
+          'Bộ lọc tìm kiếm ứng viên nâng cao & phân tích AI chi tiết',
         ],
         hotJobLimit: 5,
         candidateSearchLimit: 100,
@@ -1454,20 +1451,19 @@ export class PaymentsService implements OnModuleInit {
         code: 'HR_ANNUAL',
         planType: PremiumPlan.HR_PREMIUM,
         billingCycle: PaymentBillingCycle.ANNUAL,
-        name: 'HR Premium Enterprise (1 Năm)',
+        name: 'HR Premium (1 Năm)',
         description:
-          'Giải pháp tuyển dụng toàn diện 365 ngày cho doanh nghiệp bứt phá',
+          'Giải pháp 12 tháng cho doanh nghiệp tuyển dụng thường xuyên',
         price: 2390000,
         originalPrice: 3588000,
         durationDays: 365,
         chatbotDailyLimit: 0,
-        badge: 'Lựa Chọn Hàng Đầu Của HR Pro',
+        badge: 'Phổ biến nhất',
         features: [
-          'Đăng tin tuyển dụng không giới hạn 365 ngày',
-          'Gắn nhãn HOT JOB cho 10 vị trí',
-          'Không giới hạn mở khóa tìm kiếm CV ứng viên',
-          'Tài khoản chuyên biệt chăm sóc 24/7',
-          'AI Sourcing & Matching hỗ trợ tuyển dụng',
+          'Đăng tin tuyển dụng không giới hạn suốt 365 ngày',
+          'Đẩy HOT tối đa 10 tin tuyển dụng cùng lúc (24 giờ/lượt)',
+          'Không giới hạn lượt mở khóa liên hệ & tải CV ứng viên/ngày',
+          'Bộ lọc tìm kiếm ứng viên nâng cao & phân tích AI chi tiết',
         ],
         hotJobLimit: 10,
         candidateSearchLimit: 999999,
@@ -1505,6 +1501,47 @@ export class PaymentsService implements OnModuleInit {
     });
   }
 
+  private async ensureUniqueActivePackageSlot(
+    planType: PremiumPlan,
+    billingCycle: PaymentBillingCycle,
+    excludeId?: string,
+  ): Promise<void> {
+    if (planType === PremiumPlan.FREE) return;
+    const activeInSlot = await this.packageRepo.findOne({
+      where: {
+        planType,
+        billingCycle,
+        isActive: true,
+        isDeleted: false,
+      },
+    });
+    if (activeInSlot && activeInSlot._id !== excludeId) {
+      throw new BadRequestException(
+        `Đã có gói "${activeInSlot.name}" đang kích hoạt cho chu kỳ này. Vui lòng tắt gói cũ trước khi kích hoạt gói mới.`,
+      );
+    }
+  }
+
+  private async ensureUniquePackageCode(
+    code: string,
+    excludeId?: string,
+  ): Promise<void> {
+    const existing = await this.packageRepo.findOne({
+      where: { code },
+      withDeleted: true,
+    });
+    if (existing && existing._id !== excludeId) {
+      if (existing.isDeleted) {
+        throw new BadRequestException(
+          `Mã gói "${code}" đã từng được dùng cho một gói đã xóa trước đây. Vui lòng chọn mã gói khác để không ảnh hưởng lịch sử giao dịch.`,
+        );
+      }
+      throw new BadRequestException(
+        `Mã gói "${code}" đã tồn tại trong hệ thống.`,
+      );
+    }
+  }
+
   /**
    * Tạo gói Premium mới (Admin)
    */
@@ -1518,17 +1555,15 @@ export class PaymentsService implements OnModuleInit {
     ) {
       throw new BadRequestException('Free policy already exists');
     }
-    const code =
+    const code = (
       dto.code?.trim() ||
-      `${dto.planType}_${dto.billingCycle}_${Date.now()}`.toUpperCase();
+      `${dto.planType}_${dto.billingCycle}_${Date.now()}`
+    ).toUpperCase();
 
-    const existing = await this.packageRepo.findOne({
-      where: { code, isDeleted: false },
-    });
-    if (existing) {
-      throw new BadRequestException(
-        `Mã gói "${code}" đã tồn tại trong hệ thống.`,
-      );
+    await this.ensureUniquePackageCode(code);
+
+    if (dto.isActive !== false) {
+      await this.ensureUniqueActivePackageSlot(dto.planType, dto.billingCycle);
     }
 
     const pkg = this.packageRepo.create({
@@ -1572,18 +1607,21 @@ export class PaymentsService implements OnModuleInit {
       code?.trim().toUpperCase() === 'FREE_DEFAULT'
     )
       throw new BadRequestException('Reserved package code');
+
+    if (pkg.code !== 'FREE_DEFAULT' && updateData.isActive === true) {
+      await this.ensureUniqueActivePackageSlot(
+        pkg.planType,
+        pkg.billingCycle,
+        pkg._id,
+      );
+    }
+
     Object.assign(pkg, updateData);
 
-    if (code && code.trim() && code.trim() !== pkg.code) {
-      const existing = await this.packageRepo.findOne({
-        where: { code: code.trim(), isDeleted: false },
-      });
-      if (existing && existing._id !== id) {
-        throw new BadRequestException(
-          `Mã gói "${code}" đã tồn tại trong hệ thống.`,
-        );
-      }
-      pkg.code = code.trim();
+    if (code && code.trim() && code.trim().toUpperCase() !== pkg.code) {
+      const normalizedCode = code.trim().toUpperCase();
+      await this.ensureUniquePackageCode(normalizedCode, id);
+      pkg.code = normalizedCode;
     }
 
     pkg.updatedBy = {
@@ -1607,6 +1645,13 @@ export class PaymentsService implements OnModuleInit {
 
     if (pkg.code === 'FREE_DEFAULT')
       throw new BadRequestException('Free policy cannot be deactivated');
+    if (!pkg.isActive) {
+      await this.ensureUniqueActivePackageSlot(
+        pkg.planType,
+        pkg.billingCycle,
+        pkg._id,
+      );
+    }
     pkg.isActive = !pkg.isActive;
     pkg.updatedBy = {
       _id: admin._id,
@@ -1829,13 +1874,29 @@ export class PaymentsService implements OnModuleInit {
     user.premiumPackageId = null as any;
     await this.userRepo.save(user);
 
-    if (user.company) {
-      await this.dataSource
-        .getRepository('companies')
-        .update(user.company._id, {
-          isPremium: false,
-          premiumExpiresAt: new Date(),
-        });
+    if (user.company?._id) {
+      const companyId = user.company._id;
+      const otherActiveHrCount = await this.userRepo
+        .createQueryBuilder('u')
+        .where("u.company->>'_id' = :companyId", { companyId })
+        .andWhere('u._id != :userId', { userId })
+        .andWhere('u.role = :role', { role: Role.HR })
+        .andWhere('u.isDeleted = false')
+        .andWhere('u.isPremium = true')
+        .andWhere(
+          '(u.premiumExpiresAt IS NULL OR u.premiumExpiresAt > :now)',
+          { now: new Date() },
+        )
+        .getCount();
+
+      if (otherActiveHrCount === 0) {
+        await this.dataSource
+          .getRepository('companies')
+          .update(companyId, {
+            isPremium: false,
+            premiumExpiresAt: new Date(),
+          });
+      }
     }
 
     this.logger.log(

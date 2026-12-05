@@ -1014,10 +1014,13 @@ export default function JobDetailPage() {
           applicantStatus?.weeklyQuotaRemaining !== undefined
             ? applicantStatus.weeklyQuotaRemaining
             : user?.isPremium || user?.role === 'ADMIN'
-            ? 5
+            ? 999999
             : 0
         }
-        quotaMax={applicantStatus?.weeklyQuotaMax ?? 5}
+        quotaMax={
+          applicantStatus?.weeklyQuotaMax ??
+          (user?.isPremium || user?.role === 'ADMIN' ? 999999 : 0)
+        }
         quotaUsed={applicantStatus?.weeklyQuotaUsed ?? 0}
         nextResetDate={applicantStatus?.nextResetDate}
         onConfirmUnlock={handleConfirmUnlockApplicantCount}

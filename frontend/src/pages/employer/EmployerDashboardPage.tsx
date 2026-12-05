@@ -103,11 +103,13 @@ export default function EmployerDashboardPage() {
   const [isLoadingJobDetail, setIsLoadingJobDetail] = useState(false);
   const [isSubmittingJob, setIsSubmittingJob] = useState(false);
 
-  // Extra sub-routing state for candidate filters
+  // Extra sub-routing state for candidate filters & interview scheduling intent
   const [tabExtraData, setTabExtraData] = useState<{
     filterJobId?: string | null;
     openAiRank?: boolean;
     selectedApplicationId?: string | null;
+    scheduleApplicationId?: string | null;
+    openScheduleModal?: boolean;
   }>({});
 
   // Sync active tab when URL changes
@@ -730,6 +732,14 @@ export default function EmployerDashboardPage() {
                     company={statsData?.company ?? null}
                     hasCompany={statsData?.hasCompany ?? false}
                     accessToken={accessToken || ''}
+                    scheduleApplicationId={tabExtraData.scheduleApplicationId}
+                    openScheduleModal={tabExtraData.openScheduleModal}
+                    onScheduleIntentConsumed={() =>
+                      setTabExtraData((prev) => ({
+                        ...prev,
+                        openScheduleModal: false,
+                      }))
+                    }
                     onNavigateTab={handleNavigateTab}
                   />
                 )}

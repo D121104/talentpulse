@@ -15,12 +15,27 @@ export class SkillsService {
   ) {}
 
   async create(createSkillDto: CreateSkillDto, user: IUser) {
-    const normalizedName = createSkillDto.name.toUpperCase();
+    const normalizedName = createSkillDto.name.trim().toUpperCase();
     const isExist = await this.skillRepo.findOne({
       where: { name: normalizedName },
+      withDeleted: true,
     });
     if (isExist) {
-      throw new BadRequestException('Skill already exists');
+      if (!isExist.isDeleted && !isExist.deletedAt) {
+        throw new BadRequestException('Kỹ năng này đã tồn tại trong từ điển');
+      }
+      await this.skillRepo.restore(isExist._id);
+      await this.skillRepo.update(isExist._id, {
+        name: normalizedName,
+        isDeleted: false,
+        deletedAt: null as any,
+        deletedBy: null as any,
+        updatedBy: {
+          _id: user._id,
+          email: user.email,
+        },
+      });
+      return this.skillRepo.findOne({ where: { _id: isExist._id } });
     }
 
     const newSkill = this.skillRepo.create({
@@ -104,7 +119,15 @@ export class SkillsService {
     }
 
     if (updateSkillDto.name) {
-      updateSkillDto.name = updateSkillDto.name.toUpperCase();
+      const normalizedName = updateSkillDto.name.trim().toUpperCase();
+      const duplicate = await this.skillRepo.findOne({
+        where: { name: normalizedName },
+        withDeleted: true,
+      });
+      if (duplicate && duplicate._id !== id) {
+        throw new BadRequestException('Tên kỹ năng này đã tồn tại trong hệ thống');
+      }
+      updateSkillDto.name = normalizedName;
     }
 
     return await this.skillRepo.update(id, {

@@ -142,6 +142,56 @@ export class AdminService {
     };
   }
 
+  /**
+   * Lấy danh sách toàn bộ tin tuyển dụng chưa xóa mềm cho Admin (bao gồm cả tin đang ẩn/hết hạn)
+   */
+  async getJobs(qs: any) {
+    const rawPage = parseInt(qs?.current, 10);
+    const rawLimit = parseInt(qs?.pageSize, 10);
+    const current = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
+    const pageSize =
+      Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 100) : 15;
+    const skip = (current - 1) * pageSize;
+
+    const qb = this.jobRepo
+      .createQueryBuilder('job')
+      .where('job.isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere('job.deletedAt IS NULL');
+
+    if (qs?.companyId) {
+      qb.andWhere("job.company->>'_id' = :companyId", {
+        companyId: String(qs.companyId).trim(),
+      });
+    }
+
+    if (qs?.status === 'ACTIVE') {
+      qb.andWhere('job.isActive = true');
+    } else if (qs?.status === 'INACTIVE') {
+      qb.andWhere('job.isActive = false');
+    }
+
+    const search = typeof qs?.search === 'string' ? qs.search.trim() : '';
+    if (search) {
+      qb.andWhere(
+        "(job.name ILIKE :search OR job.company->>'name' ILIKE :search OR CAST(job.location AS TEXT) ILIKE :search)",
+        { search: `%${search}%` },
+      );
+    }
+
+    qb.orderBy('job.createdAt', 'DESC');
+    const [result, total] = await qb.skip(skip).take(pageSize).getManyAndCount();
+
+    return {
+      meta: {
+        current,
+        pageSize,
+        pages: Math.max(1, Math.ceil(total / pageSize)),
+        total,
+      },
+      result,
+    };
+  }
+
   private async syncJobIndices(job: Job): Promise<void> {
     if (this.jobIndexingService) {
       await this.jobIndexingService.enqueue(job._id).catch(() => undefined);
@@ -190,29 +240,72 @@ export class AdminService {
       throw new NotFoundException('Không tìm thấy doanh nghiệp');
     }
     company.isActive = !company.isActive;
+    // Triggers JobIndexingSubscriber.afterUpdate once for all jobs of this company.
     const savedCompany = await this.companyRepo.save(company);
 
     const companyJobs = await this.jobRepo
       .createQueryBuilder('job')
+      .select(['job._id', 'job.company'])
       .where("job.company->>'_id' = :companyId", { companyId: id })
       .andWhere('job.isDeleted = false')
       .getMany();
 
-    for (const job of companyJobs) {
-      const updatedSnapshot = {
-        ...(job.company || ({} as any)),
-        _id: savedCompany._id,
-        name: savedCompany.name,
-        logo: savedCompany.logo,
-        isActive: savedCompany.isActive,
-      };
-      job.company = updatedSnapshot;
-      await this.jobRepo.update(job._id, { company: updatedSnapshot });
-      await this.syncJobIndices(job);
+    if (companyJobs.length > 0) {
+      await Promise.all(
+        companyJobs.map((job) => {
+          const updatedSnapshot = {
+            ...(job.company || ({} as any)),
+            _id: savedCompany._id,
+            name: savedCompany.name,
+            logo: savedCompany.logo,
+            isActive: savedCompany.isActive,
+          };
+          job.company = updatedSnapshot;
+          return this.jobRepo.update(job._id, { company: updatedSnapshot });
+        }),
+      );
+
+      await this.dispatchCompanyJobsEsSync(companyJobs);
     }
 
-    await this.redisService?.invalidateCompaniesCache();
-    await this.redisService?.invalidateJobsCache();
+    await Promise.all([
+      this.redisService?.invalidateCompaniesCache(),
+      this.redisService?.invalidateJobsCache(),
+    ]);
     return savedCompany;
+  }
+
+  private async dispatchCompanyJobsEsSync(jobs: Job[]): Promise<void> {
+    const queueOpts = {
+      attempts: 3,
+      backoff: { type: 'exponential', delay: 2000 },
+      removeOnComplete: true,
+    };
+
+    try {
+      const queue = this.jobSyncQueue;
+      const es = this.elasticsearchService;
+      if (queue) {
+        if (typeof queue.addBulk === 'function') {
+          await queue.addBulk(
+            jobs.map((job) => ({
+              name: 'sync-job',
+              data: { jobId: job._id },
+              opts: queueOpts,
+            })),
+          );
+        } else {
+          await Promise.all(
+            jobs.map((job) =>
+              queue.add('sync-job', { jobId: job._id }, queueOpts),
+            ),
+          );
+        }
+      } else if (es) {
+        await Promise.all(jobs.map((job) => es.indexJob(job)));
+      }
+    } catch {
+      // Non-blocking sync dispatch
+    }
   }
 }

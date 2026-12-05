@@ -26,6 +26,7 @@ import {
 import { CVParseStatus } from 'src/usercvs/cv-parse-status';
 import { createHash } from 'crypto';
 import {
+  APPLICATION_AI_RANKING_CONSENT_SOURCE,
   APPLICATION_AI_RANKING_POLICY_TEXT,
   getApplicationAiRankingConsentPolicy,
 } from 'src/applications/application-ai-consent.policy';
@@ -329,7 +330,7 @@ describe('ApplicationsService.create AI ranking consent fencing', () => {
         granted: true,
         consentVersion: policy.consentVersion,
         policyHash: policy.policyHash,
-        source: 'application_submission_policy',
+        source: APPLICATION_AI_RANKING_CONSENT_SOURCE,
         occurredAt: createdApplication.aiRankingConsentAt,
       }),
     );
@@ -351,8 +352,51 @@ describe('ApplicationsService.create AI ranking consent fencing', () => {
     expect(harness.applicationRepo.create).not.toHaveBeenCalled();
   });
 
-  it.each([undefined, true, false])(
-    'authorizes only the submitted application when legacy consent is %s',
+  it('authorizes only the submitted application when aiRankingConsent is true', async () => {
+    const harness = createHarness();
+    const dto = {
+      cvId: ids.cv,
+      jobId: ids.job,
+      companyId: ids.company,
+      aiRankingConsent: true,
+    };
+
+    const result = await harness.service.create(dto as any, user);
+
+    expect(result._id).toBe(ids.application);
+    expect(harness.transactionApplicationRepo.save).toHaveBeenCalledTimes(1);
+    expect(harness.queueCVProcessing).toHaveBeenCalledWith(ids.application);
+    const snapshot = harness.applicationRepo.create.mock.results[0].value;
+    expect(snapshot).toEqual(
+      expect.objectContaining({
+        cvId: ids.cv,
+        jobId: ids.job,
+        companyId: ids.company,
+        aiRankingConsentGranted: true,
+        aiRankingConsentVersion: expect.any(String),
+        aiRankingConsentPolicyHash: expect.stringMatching(/^[a-f0-9]{64}$/),
+        aiRankingConsentAt: expect.any(Date),
+      }),
+    );
+    expect(harness.consentEventRepo.save).toHaveBeenCalledWith({
+      applicationId: ids.application,
+      userId: ids.user,
+      granted: true,
+      consentVersion: snapshot.aiRankingConsentVersion,
+      policyHash: snapshot.aiRankingConsentPolicyHash,
+      source: APPLICATION_AI_RANKING_CONSENT_SOURCE,
+      occurredAt: snapshot.aiRankingConsentAt,
+    });
+    expect(harness.transactionApplicationRepo.save).toHaveBeenCalledWith(
+      snapshot,
+    );
+    expect(harness.cv).not.toHaveProperty('aiRankingConsentGranted');
+    expect(harness.applicationRepo.update).not.toHaveBeenCalled();
+    expect(harness.companyRepo.findOne).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, false])(
+    'records non-consent and skips AI queueing when aiRankingConsent is %s',
     async (aiRankingConsent) => {
       const harness = createHarness();
       const dto = {
@@ -366,41 +410,38 @@ describe('ApplicationsService.create AI ranking consent fencing', () => {
 
       expect(result._id).toBe(ids.application);
       expect(harness.transactionApplicationRepo.save).toHaveBeenCalledTimes(1);
-      expect(harness.queueCVProcessing).toHaveBeenCalledWith(ids.application);
+      expect(harness.queueCVProcessing).not.toHaveBeenCalled();
       const snapshot = harness.applicationRepo.create.mock.results[0].value;
       expect(snapshot).toEqual(
         expect.objectContaining({
           cvId: ids.cv,
           jobId: ids.job,
           companyId: ids.company,
-          aiRankingConsentGranted: true,
-          aiRankingConsentVersion: expect.any(String),
-          aiRankingConsentPolicyHash: expect.stringMatching(/^[a-f0-9]{64}$/),
-          aiRankingConsentAt: expect.any(Date),
+          aiRankingConsentGranted: false,
+          aiRankingConsentVersion: null,
+          aiRankingConsentPolicyHash: null,
+          aiRankingConsentAt: null,
         }),
       );
       expect(harness.consentEventRepo.save).toHaveBeenCalledWith({
         applicationId: ids.application,
         userId: ids.user,
-        granted: true,
-        consentVersion: snapshot.aiRankingConsentVersion,
-        policyHash: snapshot.aiRankingConsentPolicyHash,
-        source: 'application_submission_policy',
-        occurredAt: snapshot.aiRankingConsentAt,
+        granted: false,
+        consentVersion: null,
+        policyHash: null,
+        source: APPLICATION_AI_RANKING_CONSENT_SOURCE,
+        occurredAt: expect.any(Date),
       });
       expect(harness.transactionApplicationRepo.save).toHaveBeenCalledWith(
         snapshot,
       );
-      expect(harness.cv).not.toHaveProperty('aiRankingConsentGranted');
-      expect(harness.applicationRepo.update).not.toHaveBeenCalled();
-      expect(harness.companyRepo.findOne).not.toHaveBeenCalled();
     },
   );
 
-  it('binds new submissions to the disclosed policy, not legacy configured checkbox metadata', () => {
+  it('binds consented submissions to the opt-in policy text and version', () => {
     expect(getApplicationAiRankingConsentPolicy()).toEqual({
       purpose: 'application_ai_ranking',
-      consentVersion: 'application-ai-ranking-submission-v2',
+      consentVersion: 'application-ai-ranking-opt-in-v3',
       policyHash: createHash('sha256')
         .update(APPLICATION_AI_RANKING_POLICY_TEXT, 'utf8')
         .digest('hex'),
@@ -419,7 +460,12 @@ describe('ApplicationsService.create AI ranking consent fencing', () => {
   it('preserves withdrawal and removes only the withdrawn application matching result', async () => {
     const harness = createHarness();
     await harness.service.create(
-      { cvId: ids.cv, jobId: ids.job, companyId: ids.company },
+      {
+        cvId: ids.cv,
+        jobId: ids.job,
+        companyId: ids.company,
+        aiRankingConsent: true,
+      },
       user,
     );
     harness.queueCVProcessing.mockClear();

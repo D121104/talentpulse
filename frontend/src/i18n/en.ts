@@ -1,6 +1,8 @@
 export const en = {
   jobApplication: {
-    aiDisclosure: 'By submitting, you authorize the employer to use AI to analyze and evaluate your selected CV for this job only. This does not authorize platform-wide CV searches, processing for other jobs, or use of your data to train AI. Withdrawing removes the application and its AI matching results and prevents further matching for that application. An AI request already in progress may finish, but its result will not be retained for the withdrawn application.',
+    aiConsentLabel: 'Allow AI to analyze and score my CV for this job',
+    aiDisclosure: 'When checked, you authorize the employer to use AI to analyze and evaluate your selected CV for this job only. This does not authorize platform-wide CV searches, processing for other jobs, or use of your data to train AI. If unchecked, your application is still submitted normally without AI scoring. Withdrawing removes the application and its AI matching results.',
+    aiOptOutNotice: 'AI scoring is turned off. Your application will still be sent to the employer normally.',
     withdraw: 'Withdraw application',
     withdrawing: 'Withdrawing…',
     withdrawConfirm: 'Withdraw this application? Withdrawing removes the application and its AI matching results and prevents further matching for that application. An AI request already in progress may finish, but its result will not be retained for the withdrawn application.',
@@ -594,6 +596,7 @@ export const en = {
       aiScoreStatus: {
         COMPLETED: 'Completed', PENDING: 'Pending', PROCESSING: 'Processing', FAILED: 'Failed',
         MISSING: 'Not scored', STALE: 'Outdated', UNAVAILABLE: 'Unavailable',
+        NO_CONSENT: 'AI disabled',
       },
       colCandidate: 'Candidate',
       colJob: 'Target Job',

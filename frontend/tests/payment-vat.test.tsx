@@ -139,6 +139,10 @@ describe('Payment & VAT Frontend Flow', () => {
       />,
     );
 
+    expect(screen.getByText('1 Năm')).toBeTruthy();
+    expect(screen.getByText('Tiết kiệm 33%')).toBeTruthy();
+    expect(screen.getByText('HR Enterprise')).toBeTruthy();
+
     const vatCheckbox = screen.getByRole('checkbox');
     fireEvent.click(vatCheckbox);
 

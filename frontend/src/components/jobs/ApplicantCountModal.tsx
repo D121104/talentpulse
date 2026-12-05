@@ -58,8 +58,9 @@ export const ApplicantCountModal = ({
   };
 
   const isGuest = !user;
-  const isOutOfQuota = isPremium && quotaRemaining <= 0;
-  const canUnlock = isPremium && quotaRemaining > 0;
+  const isUnlimited = quotaMax >= 999999;
+  const isOutOfQuota = isPremium && !isUnlimited && quotaRemaining <= 0;
+  const canUnlock = isPremium && (isUnlimited || quotaRemaining > 0);
 
   return (
     <AnimatePresence>
@@ -109,7 +110,7 @@ export const ApplicantCountModal = ({
                   <span className="font-semibold text-amber-600 dark:text-amber-400">
                     Candidate Premium
                   </span>{' '}
-                  (tối đa 5 việc/tuần).
+                  (xem không giới hạn số lượng việc làm).
                 </p>
 
                 <div className="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 text-left space-y-1.5">
@@ -177,38 +178,57 @@ export const ApplicantCountModal = ({
                 </div>
 
                 {/* Quota Card */}
-                <div className="mt-3 p-3 rounded-xl bg-primary/5 dark:bg-primary/10 border border-primary/20 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-slate-600 dark:text-slate-400 font-medium">
-                      Hạn mức tuần:
-                    </span>
-                    <span className="font-bold text-primary dark:text-primary-light">
-                      Còn {quotaRemaining} / {quotaMax} lượt{' '}
-                      {quotaUsed > 0 && (
-                        <span className="font-normal text-slate-400 text-[11px]">
-                          (đã dùng {quotaUsed})
-                        </span>
-                      )}
-                    </span>
+                {isUnlimited ? (
+                  <div className="mt-3 p-3 rounded-xl bg-primary/5 dark:bg-primary/10 border border-primary/20 space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 dark:text-slate-400 font-medium">
+                        Quyền lợi Candidate Premium:
+                      </span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        Không giới hạn lượt xem
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Mở khóa để xem ngay số lượng ứng viên đã nộp hồ sơ cho công việc này.
+                    </p>
                   </div>
+                ) : (
+                  <div className="mt-3 p-3 rounded-xl bg-primary/5 dark:bg-primary/10 border border-primary/20 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-slate-600 dark:text-slate-400 font-medium">
+                        Hạn mức tuần:
+                      </span>
+                      <span className="font-bold text-primary dark:text-primary-light">
+                        Còn {quotaRemaining} / {quotaMax} lượt{' '}
+                        {quotaUsed > 0 && (
+                          <span className="font-normal text-slate-400 text-[11px]">
+                            (đã dùng {quotaUsed})
+                          </span>
+                        )}
+                      </span>
+                    </div>
 
-                  {/* Progress bar */}
-                  <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-primary to-emerald-500 rounded-full transition-all duration-300"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.max(0, ((quotaMax - quotaRemaining) / quotaMax) * 100),
-                        )}%`,
-                      }}
-                    />
+                    {/* Progress bar */}
+                    <div className="w-full bg-slate-200 dark:bg-slate-700 h-1.5 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-primary to-emerald-500 rounded-full transition-all duration-300"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(
+                              0,
+                              quotaMax > 0 ? ((quotaMax - quotaRemaining) / quotaMax) * 100 : 0,
+                            ),
+                          )}%`,
+                        }}
+                      />
+                    </div>
+
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Tiêu tốn <strong>1 lượt</strong> (mở khóa xong xem lại thoải mái trong tuần).
+                    </p>
                   </div>
-
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    ⚡ Tiêu tốn <strong>1 lượt</strong> (mở khóa xong xem lại thoải mái trong tuần).
-                  </p>
-                </div>
+                )}
 
                 {/* Actions */}
                 <div className="mt-4 flex gap-2.5">
@@ -234,7 +254,7 @@ export const ApplicantCountModal = ({
                     ) : (
                       <>
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span>Xem ngay (1 lượt)</span>
+                        <span>{isUnlimited ? 'Mở khóa xem ngay' : 'Xem ngay (1 lượt)'}</span>
                       </>
                     )}
                   </button>

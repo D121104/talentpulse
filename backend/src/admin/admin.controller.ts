@@ -1,4 +1,4 @@
-import { Controller, Get, Patch, Param, UseGuards } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Query, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RolesGuard } from '../guards/roles.guard';
 import { Roles, Role, ResponseMessage } from '../decorator/customize';
@@ -14,6 +14,12 @@ export class AdminController {
   @ResponseMessage('Lấy thông tin thống kê Dashboard Admin thành công')
   getDashboardStats() {
     return this.adminService.getDashboardStats();
+  }
+
+  @Get('jobs')
+  @ResponseMessage('Lấy danh sách tin tuyển dụng cho Admin thành công')
+  getJobs(@Query() qs: any) {
+    return this.adminService.getJobs(qs);
   }
 
   @Patch('jobs/:id/toggle-active')

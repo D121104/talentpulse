@@ -26,6 +26,7 @@ import PaymentVerifyPage from './pages/payment/PaymentVerifyPage';
 import JobSearchPage from './pages/jobs/JobSearchPage';
 import JobDetailPage from './pages/jobs/JobDetailPage';
 import SavedJobsPage from './pages/jobs/SavedJobsPage';
+import MatchingJobsPage from './pages/jobs/MatchingJobsPage';
 import AppliedJobsPage from './pages/candidate/AppliedJobsPage';
 import CompanyListPage from './pages/companies/CompanyListPage';
 import CompanyDetailPage from './pages/companies/CompanyDetailPage';
@@ -103,7 +104,9 @@ function App() {
                   </Route>
                   <Route element={<ProtectedRoute allowedRoles={['USER', 'ADMIN']} />}>
                     <Route path="/my-cv" element={<MyCVPage />} />
-                     <Route path="/career-profile" element={<CareerProfilePage />} />
+                    <Route path="/matching-jobs" element={<MatchingJobsPage />} />
+                    <Route path="/jobs/recommended" element={<Navigate to="/matching-jobs" replace />} />
+                    <Route path="/career-profile" element={<CareerProfilePage />} />
                     <Route path="/mycv" element={<Navigate to="/my-cv" replace />} />
                     <Route path="/cv/my-cv" element={<Navigate to="/my-cv" replace />} />
                     <Route path="/cv/mycv" element={<Navigate to="/my-cv" replace />} />

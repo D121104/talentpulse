@@ -1,6 +1,8 @@
 export const vi = {
   jobApplication: {
-    aiDisclosure: 'Khi nộp đơn, bạn cho phép nhà tuyển dụng dùng AI để phân tích và đánh giá CV đã chọn cho riêng công việc này. Việc này không cho phép tìm kiếm CV toàn hệ thống, xử lý cho công việc khác hoặc dùng dữ liệu để huấn luyện AI. Khi hủy đơn, đơn ứng tuyển và kết quả đánh giá AI của đơn sẽ được xóa, và hệ thống sẽ không tiếp tục đánh giá CV cho đơn đó. Yêu cầu AI đang chạy có thể hoàn tất, nhưng kết quả sẽ không được lưu cho đơn đã hủy.',
+    aiConsentLabel: 'Cho phép AI phân tích và chấm điểm CV cho công việc này',
+    aiDisclosure: 'Khi chọn mục này, nhà tuyển dụng được dùng AI để phân tích và đánh giá CV đã chọn cho riêng công việc này. Việc này không cho phép tìm kiếm CV toàn hệ thống, xử lý cho công việc khác hoặc dùng dữ liệu để huấn luyện AI. Nếu bỏ chọn, hồ sơ vẫn được gửi bình thường và không qua bước chấm điểm AI. Khi hủy đơn, đơn ứng tuyển và kết quả đánh giá AI của đơn sẽ được xóa.',
+    aiOptOutNotice: 'Bạn đang tắt chấm điểm AI. Hồ sơ vẫn được gửi tới nhà tuyển dụng như bình thường.',
     withdraw: 'Hủy đơn ứng tuyển',
     withdrawing: 'Đang hủy đơn…',
     withdrawConfirm: 'Hủy đơn ứng tuyển này? Khi hủy đơn, đơn ứng tuyển và kết quả đánh giá AI của đơn sẽ được xóa, và hệ thống sẽ không tiếp tục đánh giá CV cho đơn đó. Yêu cầu AI đang chạy có thể hoàn tất, nhưng kết quả sẽ không được lưu cho đơn đã hủy.',
@@ -593,6 +595,7 @@ export const vi = {
       aiScoreStatus: {
         COMPLETED: 'Đã chấm điểm', PENDING: 'Đang chờ', PROCESSING: 'Đang xử lý', FAILED: 'Thất bại',
         MISSING: 'Chưa có điểm', STALE: 'Điểm đã cũ', UNAVAILABLE: 'Không khả dụng',
+        NO_CONSENT: 'Không bật AI',
       },
       colCandidate: 'Ứng viên',
       colJob: 'Vị trí nộp',
