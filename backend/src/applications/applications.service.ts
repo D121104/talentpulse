@@ -69,10 +69,14 @@ import { Job } from 'src/jobs/entities/job.entity';
 import {
   ICandidateMatchResult,
   IAIRankingResponse,
+  INoConsentCandidateItem,
 } from 'src/ai-matching/dto/ai-match-result.dto';
 import { CreateNotificationDto } from 'src/notifications/dto/create-notification.dto';
 import { ApplicationAiConsentEvent } from './entities/application-ai-consent-event.entity';
-import { getApplicationAiRankingConsentPolicy } from './application-ai-consent.policy';
+import {
+  APPLICATION_AI_RANKING_CONSENT_SOURCE,
+  getApplicationAiRankingConsentPolicy,
+} from './application-ai-consent.policy';
 import { AiCvConsentsService } from 'src/ai-consents/ai-cv-consents.service';
 import {
   AiCvConsentScope,
@@ -205,12 +209,17 @@ export class ApplicationsService implements OnModuleInit {
       },
     });
 
+    const aiConsentGranted = createApplicationDto.aiRankingConsent === true;
     const policy = getApplicationAiRankingConsentPolicy();
     const submittedAt = new Date();
-    application.aiRankingConsentGranted = true;
-    application.aiRankingConsentVersion = policy.consentVersion;
-    application.aiRankingConsentPolicyHash = policy.policyHash;
-    application.aiRankingConsentAt = submittedAt;
+    application.aiRankingConsentGranted = aiConsentGranted;
+    application.aiRankingConsentVersion = aiConsentGranted
+      ? policy.consentVersion
+      : null;
+    application.aiRankingConsentPolicyHash = aiConsentGranted
+      ? policy.policyHash
+      : null;
+    application.aiRankingConsentAt = aiConsentGranted ? submittedAt : null;
 
     const savedApplication = await this.dataSource.transaction(
       async (manager) => {
@@ -223,10 +232,10 @@ export class ApplicationsService implements OnModuleInit {
           consentEventRepo.create({
             applicationId: saved._id,
             userId: user._id,
-            granted: true,
-            consentVersion: policy.consentVersion,
-            policyHash: policy.policyHash,
-            source: 'application_submission_policy',
+            granted: aiConsentGranted,
+            consentVersion: aiConsentGranted ? policy.consentVersion : null,
+            policyHash: aiConsentGranted ? policy.policyHash : null,
+            source: APPLICATION_AI_RANKING_CONSENT_SOURCE,
             occurredAt: submittedAt,
           }),
         );
@@ -234,16 +243,18 @@ export class ApplicationsService implements OnModuleInit {
       },
     );
 
-    // Queue only opaque IDs and version/hash consent fences. The worker reloads
-    // all CV, application and job content from canonical PostgreSQL records.
-    try {
-      await this.cvProcessingService.enqueueEligibleApplication(
-        savedApplication._id,
-      );
-    } catch {
-      this.logger.warn(
-        `Failed to queue CV processing for application ${savedApplication._id}`,
-      );
+    // Queue only opaque IDs and version/hash consent fences when consented. The
+    // worker reloads all CV, application and job content from PostgreSQL.
+    if (aiConsentGranted) {
+      try {
+        await this.cvProcessingService.enqueueEligibleApplication(
+          savedApplication._id,
+        );
+      } catch {
+        this.logger.warn(
+          `Failed to queue CV processing for application ${savedApplication._id}`,
+        );
+      }
     }
 
     const applicationInDb = await this.applicationRepo.findOne({
@@ -1094,6 +1105,8 @@ export class ApplicationsService implements OnModuleInit {
         jobName: job.name,
         totalApplications: 0,
         rankedCandidates: [],
+        noConsentCount: 0,
+        noConsentCandidates: [],
         processedAt: new Date().toISOString(),
       };
     }
@@ -1108,11 +1121,14 @@ export class ApplicationsService implements OnModuleInit {
       throw new NotFoundException('Công ty của công việc không tồn tại');
     }
     const currentJobSourceVersion = getJobSourceVersion(job, canonicalCompany);
-    const rankedResults = await this.cvProcessingService.getRankedCandidates(
-      jobId,
-      topN,
-      currentJobSourceVersion,
-    );
+    const [rankedResults, noConsentApps] = await Promise.all([
+      this.cvProcessingService.getRankedCandidates(
+        jobId,
+        topN,
+        currentJobSourceVersion,
+      ),
+      this.findUnconsentedApplicationsForJob(jobId),
+    ]);
 
     const candidateResults: ICandidateMatchResult[] = rankedResults.map(
       (result) => {
@@ -1159,6 +1175,29 @@ export class ApplicationsService implements OnModuleInit {
       },
     );
 
+    const noConsentCandidates: INoConsentCandidateItem[] = noConsentApps.map(
+      (app) => {
+        const onlineFields = app.onlineCv
+          ? extractOnlineCvStructuredFields(app.onlineCv)
+          : null;
+        return {
+          applicationId: app._id,
+          candidateId: app.user?._id || app.userId || '',
+          candidateName: app.user?.name || 'Ẩn danh',
+          candidateEmail: app.user?.email || '',
+          candidateAvatar: app.user?.avatar,
+          cvId: app.cv?._id || app.onlineCv?._id || app.cvId || '',
+          ...(app.onlineCvId ? { onlineCvId: app.onlineCvId } : {}),
+          cvTitle: app.cv?.title || onlineFields?.title || 'CV',
+          cvUrl: app.cv?.url || app.onlineCv?.pdfUrl || '',
+          applicationStatus: app.status || ApplicationStatus.PENDING,
+          appliedAt: app.createdAt
+            ? new Date(app.createdAt).toISOString()
+            : new Date().toISOString(),
+        };
+      },
+    );
+
     const processingStatus = await this.cvProcessingService.getProcessingStatus(
       jobId,
     );
@@ -1168,9 +1207,37 @@ export class ApplicationsService implements OnModuleInit {
       jobName: job.name,
       totalApplications,
       rankedCandidates: candidateResults,
+      noConsentCount: noConsentCandidates.length,
+      noConsentCandidates,
       processedAt: new Date().toISOString(),
       processingStatus,
     };
+  }
+
+  private async findUnconsentedApplicationsForJob(
+    jobId: string,
+  ): Promise<Application[]> {
+    if (typeof this.applicationRepo?.createQueryBuilder !== 'function') {
+      return [];
+    }
+    return this.applicationRepo
+      .createQueryBuilder('app')
+      .leftJoinAndSelect('app.user', 'user')
+      .leftJoinAndSelect('app.cv', 'cv')
+      .leftJoinAndSelect('app.onlineCv', 'onlineCv')
+      .where('app.jobId = :jobId', { jobId })
+      .andWhere('app.isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere('app.deletedAt IS NULL')
+      .andWhere('app.status != :withdrawn', {
+        withdrawn: ApplicationStatus.WITHDRAWN,
+      })
+      .andWhere(
+        '(app.aiRankingConsentGranted IS NULL OR app.aiRankingConsentGranted = false)',
+      )
+      .andWhere('user.isDeleted = false')
+      .andWhere('user.deletedAt IS NULL')
+      .orderBy('app.createdAt', 'DESC')
+      .getMany();
   }
 
   async getMatchAnalysis(

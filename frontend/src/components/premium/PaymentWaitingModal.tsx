@@ -31,21 +31,25 @@ interface PaymentWaitingModalProps {
   isOpen: boolean;
   onClose: () => void;
   paymentInfo: WaitingPaymentInfo | null;
+  onPaymentSuccess?: () => void | Promise<void>;
 }
 
 export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
   isOpen,
   onClose,
   paymentInfo,
+  onPaymentSuccess,
 }) => {
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, refreshSession } = useAuth();
   const navigate = useNavigate();
   const [currentStatus, setCurrentStatus] = useState<PaymentStatus>('PENDING');
 
   // Track whether the countdown has actually started ticking (totalSeconds > 0 observed)
   // to prevent false expiry on first render before hook processes valid expiresAt
   const hasStartedCountdown = useRef(false);
+  const hasSyncedPaidRef = useRef(false);
 
+  const orderCode = paymentInfo?.orderCode;
   const { formatted, isExpired, totalSeconds } = useCountdown(
     paymentInfo?.expiresAt
   );
@@ -57,12 +61,41 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
     }
   }, [totalSeconds]);
 
-  // Reset the ref when modal opens with new payment
+  // Reset refs when modal opens with a new payment
   useEffect(() => {
-    if (isOpen && paymentInfo) {
+    if (isOpen && orderCode) {
       hasStartedCountdown.current = false;
+      hasSyncedPaidRef.current = false;
     }
-  }, [isOpen, paymentInfo?.orderCode]);
+  }, [isOpen, orderCode]);
+
+  // Fallback polling every 4s while PENDING in case webhook or Socket.IO lags
+  useEffect(() => {
+    if (!isOpen || !orderCode || !accessToken || currentStatus !== 'PENDING') {
+      return;
+    }
+
+    const timer = window.setInterval(async () => {
+      try {
+        const res = await paymentApi.getOrderStatus(accessToken, orderCode);
+        if (res?.order?.status && res.order.status !== 'PENDING') {
+          setCurrentStatus(res.order.status);
+        }
+      } catch {
+        // Ignore transient poll errors while waiting
+      }
+    }, 4000);
+
+    return () => window.clearInterval(timer);
+  }, [isOpen, orderCode, accessToken, currentStatus]);
+
+  // Refresh auth profile and dashboard stats automatically as soon as PAID is confirmed
+  useEffect(() => {
+    if (currentStatus !== 'PAID' || hasSyncedPaidRef.current) return;
+    hasSyncedPaidRef.current = true;
+    void refreshSession().catch(() => null);
+    void onPaymentSuccess?.();
+  }, [currentStatus, refreshSession, onPaymentSuccess]);
 
   // Total TTL assumption: 15 minutes (900 seconds) for circle progress percentage
   const totalDuration = 900;
@@ -73,7 +106,7 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
 
   // Listen to socket status updates
   useEffect(() => {
-    if (!isOpen || !paymentInfo || !user?._id) return;
+    if (!isOpen || !orderCode || !user?._id) return;
 
     setCurrentStatus('PENDING');
 
@@ -94,7 +127,7 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
         orderCode: number;
         status: PaymentStatus;
       }) => {
-        if (payload.orderCode === paymentInfo.orderCode) {
+        if (payload.orderCode === orderCode) {
           setCurrentStatus(payload.status);
         }
       };
@@ -108,24 +141,24 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
     } catch (err) {
       console.warn('Socket connection warning in PaymentWaitingModal:', err);
     }
-  }, [isOpen, paymentInfo?.orderCode, user?._id]);
+  }, [isOpen, orderCode, user?._id]);
 
   // Immediately expire and cancel on PayOS gateway when countdown hits 00:00
   // Guard: only fire if the countdown has actually been running (hasStartedCountdown)
   useEffect(() => {
-    if (!isOpen || !paymentInfo || currentStatus !== 'PENDING') return;
+    if (!isOpen || !orderCode || currentStatus !== 'PENDING') return;
 
     if (isExpired && hasStartedCountdown.current) {
       setCurrentStatus('EXPIRED');
       if (accessToken) {
         paymentApi
-          .expirePaymentOrder(accessToken, paymentInfo.orderCode)
+          .expirePaymentOrder(accessToken, orderCode)
           .catch((err) => {
             console.warn('Failed to notify backend of order expiry:', err);
           });
       }
     }
-  }, [isExpired, isOpen, paymentInfo?.orderCode, currentStatus, accessToken]);
+  }, [isExpired, isOpen, orderCode, currentStatus, accessToken]);
 
   if (!isOpen || !paymentInfo) return null;
 
@@ -144,15 +177,16 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
   const handleGoToHistory = () => {
     onClose();
     if (user?.role === 'HR') {
-      navigate('/dashboard?tab=payment-history');
+      navigate('/dashboard?tab=payments');
     } else {
       navigate('/payment-history');
     }
   };
 
-  const handleCompleteAndReload = () => {
+  const handleCompleteAndReload = async () => {
+    await refreshSession().catch(() => null);
+    await onPaymentSuccess?.();
     onClose();
-    window.location.reload();
   };
 
   return createPortal(
@@ -164,37 +198,39 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
       />
 
       {/* Modal Container */}
-      <div className="relative z-10 w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200/80 dark:border-slate-800 animate-in zoom-in-95 duration-200">
+      <div className="relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 animate-in zoom-in-95 duration-200">
         {/* Top Header */}
-        <div className="relative bg-gradient-to-r from-slate-900 via-primary-dark to-primary p-6 text-white overflow-hidden">
+        <div className="relative shrink-0 overflow-hidden border-b border-white/10 bg-gradient-to-br from-slate-900 via-[#0f2454] to-primary-dark px-5 py-4 text-white sm:px-6 sm:py-5">
           <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/10 blur-xl" />
 
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-md border border-white/20">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/15 backdrop-blur-md">
                 {isSuccess ? (
                   <Sparkles className="h-5 w-5 text-emerald-300" />
                 ) : (
                   <Crown className="h-5 w-5 text-amber-400" />
                 )}
               </div>
-              <div>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
-                  {isSuccess ? 'Giao Dịch Thành Công' : 'Cổng Thanh Toán PayOS 24/7'}
+              <div className="min-w-0">
+                <span className="block truncate text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                  {isSuccess ? 'Giao dịch thành công' : 'Cổng thanh toán PayOS 24/7'}
                 </span>
-                <h3 className="text-lg font-black text-white leading-tight">
+                <h3 className="mt-0.5 text-base sm:text-lg font-extrabold leading-snug text-white">
                   {isSuccess
-                    ? 'Kích Hoạt Gói Premium Thành Công!'
+                    ? 'Kích hoạt gói Premium thành công'
                     : isFailedOrExpired
-                    ? 'Đơn Hàng Đã Kết Thúc'
-                    : 'Đang Chờ Bạn Thanh Toán...'}
+                    ? 'Đơn hàng đã kết thúc'
+                    : 'Đang chờ bạn thanh toán'}
                 </h3>
               </div>
             </div>
 
             <button
+              type="button"
               onClick={onClose}
-              className="rounded-full p-2 text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              aria-label="Đóng cửa sổ"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-slate-300 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
               title="Đóng cửa sổ"
             >
               <X className="h-5 w-5" />
@@ -203,38 +239,35 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="p-6 sm:p-8 space-y-6 text-center">
+        <div className="flex-1 space-y-6 overflow-y-auto p-5 text-center sm:p-7">
           {/* ========================================================================= */}
           {/* STATE 1: SUCCESS STATE                                                    */}
           {/* ========================================================================= */}
           {isSuccess ? (
-            <div className="space-y-5 py-4 animate-in zoom-in-90 duration-300">
-              <div className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-emerald-500/10 dark:bg-emerald-500/20 border-2 border-emerald-500 shadow-xl shadow-emerald-500/20">
-                <CheckCircle2 className="h-12 w-12 text-emerald-500 animate-bounce" />
-                <span className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500 text-white text-[10px] font-bold">
-                  ✓
-                </span>
+            <div className="space-y-5 py-3 animate-in zoom-in-95 duration-200">
+              <div className="relative mx-auto flex h-20 w-20 items-center justify-center rounded-full border-2 border-emerald-500 bg-emerald-500/10 shadow-xl shadow-emerald-500/20 dark:bg-emerald-500/20">
+                <CheckCircle2 className="h-10 w-10 text-emerald-500" />
               </div>
 
               <div className="space-y-1.5">
-                <h4 className="text-xl font-black text-slate-900 dark:text-white">
-                  Thanh Toán Hoàn Tất!
+                <h4 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                  Thanh toán hoàn tất
                 </h4>
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-sm mx-auto">
-                  Tài khoản của bạn đã được nâng cấp lên <strong>{paymentInfo.planTitle}</strong>. Chúc bạn có trải nghiệm tuyệt vời!
+                <p className="mx-auto max-w-sm text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  Tài khoản của bạn đã được nâng cấp lên <strong>{paymentInfo.planTitle}</strong>.
                 </p>
               </div>
 
               {/* Order Info Card */}
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 border border-slate-200/80 dark:border-slate-700/60 text-xs space-y-2 text-left">
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Mã đơn hàng:</span>
-                  <span className="font-bold font-mono text-slate-900 dark:text-white">
+              <div className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50 p-4 text-left text-xs tabular-nums dark:border-slate-700/60 dark:bg-slate-800/60">
+                <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-400">
+                  <span>Mã đơn hàng</span>
+                  <span className="font-mono font-bold text-slate-900 dark:text-white">
                     #{paymentInfo.orderCode}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Số tiền:</span>
+                <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-400">
+                  <span>Số tiền</span>
                   <span className="font-bold text-emerald-600 dark:text-emerald-400">
                     {paymentInfo.amount.toLocaleString('vi-VN')} đ
                   </span>
@@ -353,22 +386,22 @@ export const PaymentWaitingModal: React.FC<PaymentWaitingModalProps> = ({
               </div>
 
               {/* Order Quick Details */}
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 border border-slate-200/80 dark:border-slate-700/60 text-xs space-y-2 text-left">
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Gói dịch vụ:</span>
-                  <span className="font-bold text-slate-900 dark:text-white">
+              <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50 p-4 text-left text-xs tabular-nums dark:border-slate-700/60 dark:bg-slate-800/60">
+                <div className="flex items-start justify-between gap-3 text-slate-600 dark:text-slate-400">
+                  <span className="shrink-0">Gói dịch vụ</span>
+                  <span className="text-right font-bold text-slate-900 dark:text-white">
                     {paymentInfo.planTitle}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Mã đơn hàng:</span>
-                  <span className="font-mono font-bold text-primary dark:text-primary-light">
+                <div className="flex items-center justify-between gap-3 text-slate-600 dark:text-slate-400">
+                  <span className="shrink-0">Mã đơn hàng</span>
+                  <span className="font-mono font-bold text-primary dark:text-blue-400">
                     #{paymentInfo.orderCode}
                   </span>
                 </div>
-                <div className="flex justify-between text-slate-600 dark:text-slate-400 border-t border-slate-200/60 dark:border-slate-700/60 pt-2 font-bold">
-                  <span>Số tiền:</span>
-                  <span className="text-slate-900 dark:text-white text-sm">
+                <div className="flex items-baseline justify-between gap-3 border-t border-slate-200/60 pt-2.5 font-bold text-slate-600 dark:border-slate-700/60 dark:text-slate-400">
+                  <span>Số tiền</span>
+                  <span className="text-sm font-black text-slate-900 dark:text-white">
                     {paymentInfo.amount.toLocaleString('vi-VN')} đ
                   </span>
                 </div>

@@ -35,6 +35,7 @@ import {
   type ApplicationItem,
   type ApplicationStatusType,
   type AIRankedCandidate,
+  type NoConsentCandidateItem,
   type HrJobItem,
   type CompanyInfo,
 } from '../../../lib/employerApi';
@@ -43,7 +44,11 @@ import { CompanyRequiredGate } from '../components/CompanyRequiredGate';
 import { formatDate, formatDateTime } from '../../../lib/dateUtils';
 import { applicationCsv } from '../../../lib/applicationCsv';
 import { userApi } from '../../../lib/userApi';
-import { analysisComponent, analysisPercent } from '../../../lib/hrMatchingAnalysis';
+import {
+  analysisComponent,
+  analysisPercent,
+  resolveApplicationAiScoreStatus,
+} from '../../../lib/hrMatchingAnalysis';
 
 const TERMINAL_STATUSES = new Set<ApplicationStatusType>([
   'SUITABLE',
@@ -160,10 +165,14 @@ const isPreviewableUrl = (url?: string) =>
 const getApplicationAiPercent = (score?: ApplicationItem['aiScore']) =>
   score?.status === 'COMPLETED' ? analysisPercent(score.overallScore) : null;
 
-const getApplicationAiBadgeMeta = (score?: ApplicationItem['aiScore']) => {
+const getApplicationAiBadgeMeta = (
+  app: Pick<ApplicationItem, 'aiScore' | 'aiRankingConsentGranted'>,
+) => {
+  const score = app.aiScore;
+  const displayStatus = resolveApplicationAiScoreStatus(app);
   const percentText = getApplicationAiPercent(score);
-  if (score?.status === 'COMPLETED' && percentText !== null) {
-    const pct = Math.round((score.overallScore || 0) * 100);
+  if (displayStatus === 'COMPLETED' && percentText !== null) {
+    const pct = Math.round((score?.overallScore || 0) * 100);
     if (pct >= 75) {
       return {
         label: `AI ${percentText}`,
@@ -191,7 +200,15 @@ const getApplicationAiBadgeMeta = (score?: ApplicationItem['aiScore']) => {
     };
   }
 
-  switch (score?.status) {
+  switch (displayStatus) {
+    case 'NO_CONSENT':
+      return {
+        label: 'Không bật AI',
+        percentText: null,
+        className:
+          'border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+        title: 'Ứng viên không cho phép AI chấm điểm hồ sơ này khi nộp đơn',
+      };
     case 'PENDING':
     case 'PROCESSING':
       return {
@@ -233,7 +250,7 @@ const getApplicationAiBadgeMeta = (score?: ApplicationItem['aiScore']) => {
         className:
           'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400',
         title:
-          'Chỉ hiển thị điểm AI khi tin còn mở, ứng viên đồng ý AI matching khi nộp đơn và hồ sơ chưa kết thúc/phỏng vấn',
+          'Điểm AI chỉ hiển thị khi hồ sơ đang ở trạng thái Chờ xử lý, Đã xem, Cân nhắc hoặc Phù hợp và dữ liệu CV còn hợp lệ',
       };
   }
 };
@@ -302,6 +319,8 @@ export function CandidateManagementTab({
     jobName: string;
     totalApplications: number;
     rankedCandidates: AIRankedCandidate[];
+    noConsentCount?: number;
+    noConsentCandidates?: NoConsentCandidateItem[];
     processingStatus?: {
       total: number;
       completed: number;
@@ -313,6 +332,7 @@ export function CandidateManagementTab({
     processedAt: string;
   } | null>(null);
   const [isLoadingAiRank, setIsLoadingAiRank] = useState(false);
+  const [isNoConsentExpanded, setIsNoConsentExpanded] = useState(false);
 
   useEffect(() => {
     rankingRequest.current?.abort();
@@ -320,6 +340,7 @@ export function CandidateManagementTab({
     setAiRankingJobId('');
     setIsAiRankModalOpen(false);
     setIsLoadingAiRank(false);
+    setIsNoConsentExpanded(false);
     return () => { rankingRequest.current?.abort(); };
   }, [accessToken, company?._id, hasCompany, locale]);
 
@@ -328,6 +349,7 @@ export function CandidateManagementTab({
     setAiRankingData(null);
     setAiRankingJobId('');
     setIsAiRankModalOpen(false);
+    setIsNoConsentExpanded(false);
   };
 
   // Interview & Email Modal
@@ -565,6 +587,7 @@ export function CandidateManagementTab({
     rankingRequest.current = controller;
     setAiRankingJobId(jobId);
     setAiRankingData(null);
+    setIsNoConsentExpanded(false);
     setIsLoadingAiRank(true);
     setIsAiRankModalOpen(true);
     try {
@@ -589,7 +612,9 @@ export function CandidateManagementTab({
     void handleOpenAiRanking(targetJobId);
   };
 
-  const handleOpenRankedCandidateDetail = async (candidate: AIRankedCandidate) => {
+  const handleOpenRankedCandidateDetail = async (
+    candidate: Pick<NoConsentCandidateItem, 'applicationId'> & { matchScore?: number },
+  ) => {
     const existing = applications.find((item) => item._id === candidate.applicationId);
     if (existing) {
       closeRanking();
@@ -599,8 +624,15 @@ export function CandidateManagementTab({
     if (!accessToken || !candidate.applicationId) return;
     try {
       const fetched = await employerApi.getApplicationDetail(candidate.applicationId, accessToken);
+      const hydrated: ApplicationItem =
+        typeof candidate.matchScore === 'number' && !fetched.aiScore
+          ? {
+              ...fetched,
+              aiScore: { status: 'COMPLETED', overallScore: candidate.matchScore },
+            }
+          : fetched;
       closeRanking();
-      void handleViewCv(fetched);
+      void handleViewCv(hydrated);
     } catch (err: any) {
       error(err?.message || 'Không thể tải chi tiết hồ sơ ứng viên');
     }
@@ -853,7 +885,7 @@ export function CandidateManagementTab({
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredApps.map((app) => {
-                  const aiBadge = getApplicationAiBadgeMeta(app.aiScore);
+                  const aiBadge = getApplicationAiBadgeMeta(app);
                   const jobTitle = app.jobId?.name || 'Tin tuyển dụng đã xóa';
                   const isJobDeleted = Boolean(app.jobId?.isDeleted || !app.jobId?.name);
                   return (
@@ -998,7 +1030,7 @@ export function CandidateManagementTab({
                         </h3>
                         {renderStatusBadge(viewingApp.status)}
                         {(() => {
-                          const detailAiBadge = getApplicationAiBadgeMeta(viewingApp.aiScore);
+                          const detailAiBadge = getApplicationAiBadgeMeta(viewingApp);
                           return (
                             <span
                               title={detailAiBadge.title}
@@ -1124,7 +1156,9 @@ export function CandidateManagementTab({
 
                     {/* AI Matching Summary Card */}
                     {(() => {
-                      const aiBadge = getApplicationAiBadgeMeta(viewingApp.aiScore);
+                      const aiBadge = getApplicationAiBadgeMeta(viewingApp);
+                      const isNoConsent =
+                        resolveApplicationAiScoreStatus(viewingApp) === 'NO_CONSENT';
                       return (
                         <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-4 dark:border-indigo-900/50 dark:bg-indigo-950/20 space-y-2.5">
                           <div className="flex items-center justify-between gap-2">
@@ -1152,7 +1186,11 @@ export function CandidateManagementTab({
                               className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline cursor-pointer"
                             >
                               <Sparkles className="h-3.5 w-3.5" />
-                              <span>Mở bảng AI Xếp hạng & phân tích chi tiết của vị trí này</span>
+                              <span>
+                                {isNoConsent
+                                  ? 'Xem bảng AI Xếp hạng của vị trí này (các ứng viên bật AI)'
+                                  : 'Mở bảng AI Xếp hạng & phân tích chi tiết của vị trí này'}
+                              </span>
                             </button>
                           )}
                         </div>
@@ -1352,6 +1390,23 @@ export function CandidateManagementTab({
                         <span>{t('employer.candidatesTab.btnInviteInterview')}</span>
                       </button>
                     )}
+                    {viewingApp.status === 'INTERVIEWING' && onNavigateTab && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const appId = viewingApp._id;
+                          setViewingApp(null);
+                          onNavigateTab('calendar', {
+                            scheduleApplicationId: appId,
+                            openScheduleModal: true,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-primary bg-primary/10 px-3.5 py-2 text-xs font-bold text-primary hover:bg-primary/20 transition cursor-pointer"
+                      >
+                        <Calendar className="h-4 w-4" />
+                        <span>Lên lịch phỏng vấn ngay</span>
+                      </button>
+                    )}
                   </div>
 
                   <button
@@ -1453,6 +1508,11 @@ export function CandidateManagementTab({
                           <span>
                             Đã chấm AI: <strong className="text-emerald-600 dark:text-emerald-400">{aiRankingData.processingStatus.completed}</strong>
                           </span>
+                          {(aiRankingData.noConsentCount ?? 0) > 0 && (
+                            <span className="rounded-md bg-slate-200/80 px-2 py-0.5 font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                              Không bật AI: {aiRankingData.noConsentCount}
+                            </span>
+                          )}
                           {(aiRankingData.processingStatus.processing + aiRankingData.processingStatus.pending) > 0 && (
                             <span className="rounded-md bg-blue-50 px-2 py-0.5 font-semibold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                               Đang xử lý: {aiRankingData.processingStatus.processing + aiRankingData.processingStatus.pending}
@@ -1654,13 +1714,83 @@ export function CandidateManagementTab({
                             (aiRankingData?.processingStatus?.pending || 0) >
                           0
                         ? 'Hệ thống đang phân tích và chấm điểm AI cho các hồ sơ'
+                        : (aiRankingData?.noConsentCount ?? 0) > 0 &&
+                            aiRankingData?.noConsentCount === aiRankingData?.totalApplications
+                        ? 'Tất cả ứng viên chưa bật quyền chấm điểm AI'
                         : 'Chưa có ứng viên nào có điểm AI khả dụng cho tin này'}
                     </p>
                     <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
                       {aiRankingData?.totalApplications === 0
                         ? 'Khi có ứng viên nộp hồ sơ vào vị trí này, kết quả chấm điểm AI sẽ tự động xuất hiện.'
+                        : (aiRankingData?.noConsentCount ?? 0) > 0 &&
+                            aiRankingData?.noConsentCount === aiRankingData?.totalApplications
+                        ? 'Ứng viên đã chọn không cho phép AI chấm điểm khi nộp hồ sơ. Bạn có thể mở xem hồ sơ thủ công ở mục bên dưới hoặc trong bảng Quản lý ứng viên.'
                         : 'Chỉ các hồ sơ có sự đồng ý chấm điểm AI từ ứng viên, đang ở trạng thái Chờ xử lý / Đã xem / Cân nhắc / Phù hợp và tin chưa chỉnh sửa sau khi chấm mới xuất hiện trong bảng xếp hạng.'}
                     </p>
+                  </div>
+                )}
+
+                {!isLoadingAiRank && (aiRankingData?.noConsentCandidates?.length ?? 0) > 0 && (
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/30">
+                    <button
+                      type="button"
+                      aria-expanded={isNoConsentExpanded}
+                      onClick={() => setIsNoConsentExpanded((prev) => !prev)}
+                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-xs font-bold text-slate-700 hover:text-slate-900 dark:text-slate-200 dark:hover:text-white cursor-pointer"
+                    >
+                      <span>
+                        Ứng viên không bật AI chấm điểm ({aiRankingData?.noConsentCandidates?.length ?? 0})
+                      </span>
+                      {isNoConsentExpanded ? (
+                        <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" />
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+                      )}
+                    </button>
+                    {isNoConsentExpanded && (
+                      <div className="divide-y divide-slate-200/80 border-t border-slate-200/80 px-4 py-2 max-h-56 overflow-y-auto dark:divide-slate-700/70 dark:border-slate-700/70">
+                        {aiRankingData?.noConsentCandidates?.map((candidate) => (
+                          <div
+                            key={candidate.applicationId}
+                            className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                  {candidate.candidateName}
+                                </span>
+                                <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-300">
+                                  {getStatusMeta(candidate.applicationStatus as ApplicationStatusType).label}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                {candidate.candidateEmail} &bull; Nộp lúc {formatDateTime(candidate.appliedAt)}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => void handleOpenRankedCandidateDetail(candidate)}
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:border-primary hover:text-primary transition dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                              >
+                                Xem hồ sơ
+                              </button>
+                              {candidate.cvUrl && isPreviewableUrl(candidate.cvUrl) && (
+                                <a
+                                  href={candidate.cvUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="rounded-lg bg-primary/10 p-1.5 text-primary hover:bg-primary hover:text-white transition"
+                                  title={t('employer.candidatesTab.modalCvDownload')}
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </motion.div>
@@ -1787,13 +1917,17 @@ export function CandidateManagementTab({
                     <button
                       type="button"
                       onClick={() => {
+                        const appId = interviewApp._id;
                         setIsInterviewModalOpen(false);
-                        onNavigateTab('calendar');
+                        onNavigateTab('calendar', {
+                          scheduleApplicationId: appId,
+                          openScheduleModal: true,
+                        });
                       }}
                       className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline cursor-pointer"
                     >
                       <Calendar className="h-4 w-4" />
-                      <span>Mở Lịch phỏng vấn</span>
+                      <span>Lên lịch phỏng vấn ngay</span>
                     </button>
                   )}
 

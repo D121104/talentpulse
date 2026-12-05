@@ -9,6 +9,8 @@ import { Company } from 'src/companies/entities/company.entity';
 import { Application } from 'src/applications/entities/application.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
 import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
+import { CandidateCareerProfile } from 'src/candidate-career-profile/entities/candidate-career-profile.entity';
+import { Subscriber } from 'src/subscribers/entities/subscriber.entity';
 import { RedisModule } from 'src/redis/redis.module';
 import { UsersModule } from 'src/users/users.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
@@ -27,6 +29,8 @@ import { JwtModule } from '@nestjs/jwt';
       Application,
       UserCV,
       OnlineCV,
+      CandidateCareerProfile,
+      Subscriber,
     ]),
     BullModule.registerQueue({
       name: 'job-sync-es',

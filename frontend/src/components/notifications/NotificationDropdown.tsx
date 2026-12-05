@@ -217,8 +217,11 @@ export function NotificationDropdown() {
         return (
           typeUpper === 'RESUME' ||
           typeUpper === 'APPLICATION' ||
+          typeUpper === 'INTERVIEW' ||
           targetTypeUpper === 'APPLICATION' ||
+          targetTypeUpper === 'INTERVIEW' ||
           titleLower.includes('ứng tuyển') ||
+          titleLower.includes('phỏng vấn') ||
           titleLower.includes('hồ sơ') ||
           titleLower.includes('cv')
         );
@@ -321,7 +324,7 @@ export function NotificationDropdown() {
       titleLower.includes('kết quả');
 
     if (user?.role !== 'HR' && isApplicationOrInterview) {
-      if (item.data?.roomId) {
+      if (item.data?.roomId && item.data?.allowDirectRoomJoin) {
         navigate(`/interview-room/${item.data.roomId}`);
         return;
       }

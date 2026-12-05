@@ -47,6 +47,13 @@ export class PaymentsController {
   }
 
   @UseGuards(JwtAuthGuard)
+  @Get('vat-defaults')
+  @ResponseMessage('Lấy thông tin xuất hóa đơn VAT mặc định thành công')
+  getVatDefaults(@UserDec() user: IUser) {
+    return this.paymentsService.getVatDefaults(user._id);
+  }
+
+  @UseGuards(JwtAuthGuard)
   @Post('create-order')
   @ResponseMessage('Tạo đơn hàng thanh toán thành công')
   createPaymentOrder(
@@ -54,6 +61,31 @@ export class PaymentsController {
     @Body() dto: CreatePaymentOrderDto,
   ) {
     return this.paymentsService.createPaymentOrder(user._id, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('orders/:orderCode/status')
+  @ResponseMessage('Đồng bộ trạng thái đơn hàng thành công')
+  getOrderStatus(
+    @UserDec() user: IUser,
+    @Param('orderCode', ParseIntPipe) orderCode: number,
+  ) {
+    return this.paymentsService.getOrderStatusForUser(orderCode, user._id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':orderCode/confirm-mock')
+  @ResponseMessage('Xác nhận thanh toán demo thành công')
+  confirmMockPayment(
+    @UserDec() user: IUser,
+    @Param('orderCode', ParseIntPipe) orderCode: number,
+    @Body() body?: { outcome?: 'success' | 'cancelled' },
+  ) {
+    return this.paymentsService.confirmMockPayment(
+      orderCode,
+      user._id,
+      body?.outcome === 'cancelled' ? 'cancelled' : 'success',
+    );
   }
 
   @Public()

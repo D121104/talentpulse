@@ -3,142 +3,226 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Xác nhận đăng ký Premium thành công - TalentPulse</title>
+  <title>Xác nhận thanh toán {{planTitle}} - TalentPulse</title>
 </head>
-<body style="margin: 0; padding: 0; font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; color: #1e293b; -webkit-font-smoothing: antialiased;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #f1f5f9; padding: 32px 16px;">
+<body style="margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; background-color: #F1F5F9; color: #0F172A; -webkit-font-smoothing: antialiased;">
+  <!-- Hidden preheader for email inbox summary -->
+  <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; mso-hide: all;">
+    Đơn hàng #{{orderCode}} ({{planTitle}} - {{formattedAmount}} VND) đã thanh toán thành công.{{#if vatInvoiceRequested}} Kèm thông tin xuất hóa đơn VAT cho {{vatCompanyName}} (MST: {{vatTaxCode}}).{{/if}}
+  </div>
+
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #F1F5F9; padding: 32px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 600px; background-color: #ffffff; border-radius: 24px; overflow: hidden; box-shadow: 0 12px 36px rgba(15, 23, 42, 0.1); border: 1px solid #e2e8f0;">
-          
-          <!-- Brand Header Banner -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 620px; background-color: #FFFFFF; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); border: 1px solid #E2E8F0;">
+
+          <!-- Header -->
           <tr>
-            <td style="background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 50%, #2563eb 100%); padding: 36px 32px; text-align: left; position: relative;">
+            <td style="background: linear-gradient(135deg, #0F172A 0%, #1E3A8A 55%, #2563EB 100%); background-color: #1E3A8A; padding: 28px 32px;">
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                 <tr>
                   <td align="left" style="vertical-align: middle;">
-                    <div style="display: inline-flex; align-items: center; gap: 8px;">
-                      <span style="display: inline-block; width: 38px; height: 38px; line-height: 38px; background: #ffffff; color: #2563eb; border-radius: 12px; text-align: center; font-weight: 900; font-size: 22px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">T</span>
-                      <span style="font-size: 26px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px; margin-left: 10px; vertical-align: middle;">TalentPulse</span>
-                    </div>
+                    <table role="presentation" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td style="width: 36px; height: 36px; background-color: #FFFFFF; color: #2563EB; border-radius: 10px; text-align: center; vertical-align: middle; font-weight: 800; font-size: 19px; line-height: 36px;">
+                          T
+                        </td>
+                        <td style="padding-left: 12px; vertical-align: middle;">
+                          <span style="font-size: 21px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.02em;">TalentPulse</span>
+                        </td>
+                      </tr>
+                    </table>
                   </td>
                   <td align="right" style="vertical-align: middle;">
-                    <span style="background: rgba(255, 255, 255, 0.15); color: #fbbf24; padding: 6px 14px; border-radius: 9999px; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; border: 1px solid rgba(251, 191, 36, 0.4);">
-                      👑 {{planName}}
+                    <span style="display: inline-block; background-color: rgba(255, 255, 255, 0.14); color: #FDE68A; padding: 6px 12px; border-radius: 9999px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid rgba(253, 230, 138, 0.35);">
+                      {{planName}}
                     </span>
                   </td>
                 </tr>
               </table>
             </td>
           </tr>
-          
-          <!-- Main Content Body -->
+
+          <!-- Main Body -->
           <tr>
-            <td style="padding: 40px 32px 32px;">
-              
-              <!-- Celebration Header -->
-              <div style="text-align: center; margin-bottom: 28px;">
-                <div style="display: inline-block; width: 64px; height: 64px; line-height: 64px; background: #ecfdf5; border: 2px solid #10b981; border-radius: 50%; text-align: center; font-size: 32px; margin-bottom: 16px;">
-                  ✨
-                </div>
-                <h2 style="color: #0f172a; margin: 0 0 8px; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">
-                  Thanh Toán Thành Công!
-                </h2>
-                <p style="color: #64748b; font-size: 15px; margin: 0;">
-                  Chúc mừng bạn đã mở khóa trọn bộ đặc quyền cao cấp trên hệ sinh thái TalentPulse
+            <td style="padding: 32px;">
+
+              <!-- Confirmation Header -->
+              <div style="margin-bottom: 24px;">
+                <span style="display: inline-block; background-color: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;">
+                  Thanh toán thành công
+                </span>
+                <h1 style="color: #0F172A; margin: 12px 0 8px; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.3;">
+                  Xác nhận kích hoạt gói {{planTitle}}
+                </h1>
+                <p style="color: #475569; font-size: 14px; line-height: 1.6; margin: 0;">
+                  Xin chào <strong style="color: #0F172A;">{{userName}}</strong>, thanh toán cho đơn hàng <strong style="color: #2563EB; font-family: monospace;">#{{orderCode}}</strong> đã được ghi nhận lúc {{paidAtText}}. Gói dịch vụ của bạn đang hoạt động với thời hạn đến <strong style="color: #047857;">{{expiryDate}}</strong>.
                 </p>
               </div>
 
-              <!-- Greeting -->
-              <p style="color: #0f172a; font-size: 16px; line-height: 1.6; margin: 0 0 16px;">
-                Xin chào <strong style="color: #2563eb;">{{userName}}</strong>,
-              </p>
-
-              <p style="color: #334155; font-size: 15px; line-height: 1.7; margin: 0 0 24px;">
-                TalentPulse xin trân trọng cảm ơn bạn đã tin tưởng và nâng cấp tài khoản lên gói <strong>{{planTitle}}</strong>. Gói dịch vụ của bạn đã được kích hoạt tự động với đầy đủ quyền lợi VIP.
-              </p>
-
-              <!-- Order Receipt Details Box -->
-              <div style="background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 24px; margin: 0 0 28px;">
-                <h3 style="color: #0f172a; font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 16px; border-bottom: 1px dashed #cbd5e1; padding-bottom: 10px;">
-                  🧾 Chi tiết hóa đơn thanh toán
-                </h3>
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size: 14px; color: #334155; line-height: 2;">
-                  <tr>
-                    <td style="color: #64748b;">Mã đơn hàng:</td>
-                    <td align="right" style="font-weight: 700; color: #0f172a; font-family: monospace; font-size: 15px;">#{{orderCode}}</td>
-                  </tr>
-                  <tr>
-                    <td style="color: #64748b;">Gói dịch vụ:</td>
-                    <td align="right" style="font-weight: 700; color: #2563eb;">{{planTitle}}</td>
-                  </tr>
-                  <tr>
-                    <td style="color: #64748b;">Chu kỳ sử dụng:</td>
-                    <td align="right" style="font-weight: 600;">{{cycleText}} ({{durationDays}} ngày)</td>
-                  </tr>
-                  <tr>
-                    <td style="color: #64748b;">Thời hạn đến:</td>
-                    <td align="right" style="font-weight: 700; color: #16a34a;">{{expiryDate}}</td>
-                  </tr>
-                  {{#if transactionReference}}
-                  <tr>
-                    <td style="color: #64748b;">Mã giao dịch ngân hàng:</td>
-                    <td align="right" style="font-weight: 600; color: #475569;">{{transactionReference}}</td>
-                  </tr>
-                  {{/if}}
-                  <tr>
-                    <td style="border-top: 1px solid #e2e8f0; padding-top: 8px; color: #0f172a; font-weight: 800; font-size: 16px;">Tổng thanh toán:</td>
-                    <td align="right" style="border-top: 1px solid #e2e8f0; padding-top: 8px; color: #2563eb; font-weight: 900; font-size: 18px;">{{formattedAmount}} đ</td>
-                  </tr>
-                </table>
-              </div>
-
-              <!-- Unlocked Perks Highlight -->
-              <div style="background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%); border-left: 4px solid #2563eb; border-radius: 0 16px 16px 0; padding: 20px; margin: 0 0 28px;">
-                <h4 style="color: #1e3a8a; font-size: 15px; font-weight: 800; margin: 0 0 12px;">
-                  🌟 Đặc quyền VIP đã sẵn sàng cho bạn:
-                </h4>
-                <ul style="margin: 0; padding-left: 20px; color: #334155; font-size: 14px; line-height: 1.8;">
-                  {{#if isCandidate}}
-                  <li><strong>Huy hiệu VIP</strong> bảo chứng uy tín trên mọi đơn ứng tuyển</li>
-                  <li><strong>Đẩy Top hồ sơ mỗi ngày</strong> — Tiếp cận nhà tuyển dụng nhanh gấp 5 lần</li>
-                  <li><strong>Mở khóa toàn bộ 50+ mẫu CV Pro</strong> & xuất PDF không giới hạn</li>
-                  <li><strong>AI Chấm điểm CV & Matching</strong> độ tương thích công việc chuẩn xác</li>
-                  {{else}}
-                  <li><strong>Đăng tin tuyển dụng không giới hạn</strong> (dỡ bỏ hạn mức 5 tin/ngày)</li>
-                  <li><strong>Mở khóa 100% thông tin liên hệ</strong> (SĐT & Email) ứng viên tài năng</li>
-                  <li><strong>Huy hiệu Tuyển Gấp / Tin Nổi Bật</strong> tiếp cận gấp 3x ứng viên chất lượng</li>
-                  <li><strong>AI Sourcing & Báo cáo nâng cao</strong> tự động hóa quy trình tuyển dụng</li>
-                  {{/if}}
-                </ul>
-              </div>
-
-              <!-- Call to Action Button -->
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 32px 0 24px;">
+              <!-- Transaction Summary Card -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border: 1px solid #E2E8F0; border-radius: 12px; overflow: hidden; margin-bottom: 20px;">
                 <tr>
-                  <td align="center">
-                    <a href="{{actionUrl}}" target="_blank" style="display: inline-block; background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%); color: #ffffff; text-decoration: none; font-size: 16px; font-weight: 800; padding: 16px 36px; border-radius: 14px; box-shadow: 0 8px 20px rgba(37, 99, 235, 0.35); letter-spacing: 0.2px;">
-                      Trải Nghiệm Đặc Quyền Ngay &rarr;
-                    </a>
+                  <td style="background-color: #F8FAFC; padding: 12px 20px; border-bottom: 1px solid #E2E8F0;">
+                    <span style="color: #0F172A; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">
+                      Chi tiết giao dịch
+                    </span>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 16px 20px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size: 13px; color: #334155;">
+                      <tr>
+                        <td style="padding: 6px 0; color: #64748B;">Mã đơn hàng</td>
+                        <td align="right" style="padding: 6px 0; font-weight: 700; color: #0F172A; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;">#{{orderCode}}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 6px 0; color: #64748B; border-top: 1px solid #F1F5F9;">Gói dịch vụ</td>
+                        <td align="right" style="padding: 6px 0; font-weight: 700; color: #2563EB; border-top: 1px solid #F1F5F9;">{{planTitle}}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 6px 0; color: #64748B; border-top: 1px solid #F1F5F9;">Chu kỳ thanh toán</td>
+                        <td align="right" style="padding: 6px 0; font-weight: 600; color: #0F172A; border-top: 1px solid #F1F5F9;">{{cycleText}} ({{durationDays}} ngày)</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 6px 0; color: #64748B; border-top: 1px solid #F1F5F9;">Thời hạn sử dụng</td>
+                        <td align="right" style="padding: 6px 0; font-weight: 700; color: #047857; border-top: 1px solid #F1F5F9;">{{expiryDate}}</td>
+                      </tr>
+                      {{#if transactionReference}}
+                      <tr>
+                        <td style="padding: 6px 0; color: #64748B; border-top: 1px solid #F1F5F9;">Mã đối soát ngân hàng</td>
+                        <td align="right" style="padding: 6px 0; font-weight: 600; color: #334155; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; border-top: 1px solid #F1F5F9;">{{transactionReference}}</td>
+                      </tr>
+                      {{/if}}
+                      <tr>
+                        <td style="padding: 12px 0 4px; color: #0F172A; font-weight: 700; font-size: 14px; border-top: 1px solid #CBD5E1;">Tổng thanh toán</td>
+                        <td align="right" style="padding: 12px 0 4px; color: #2563EB; font-weight: 800; font-size: 18px; border-top: 1px solid #CBD5E1;">{{formattedAmount}} VND</td>
+                      </tr>
+                    </table>
                   </td>
                 </tr>
               </table>
 
-              <p style="color: #64748b; font-size: 13px; text-align: center; margin: 0 0 8px;">
-                Bạn có thể xem lại lịch sử hóa đơn bất kỳ lúc nào tại mục <strong>Lịch sử thanh toán</strong> trong tài khoản.
-              </p>
+              {{#if vatInvoiceRequested}}
+              <!-- VAT Invoice Card (Rendered when user checked VAT option) -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #EFF6FF; border: 1px solid #BFDBFE; border-left: 4px solid #2563EB; border-radius: 12px; overflow: hidden; margin-bottom: 20px;">
+                <tr>
+                  <td style="padding: 16px 20px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 12px;">
+                      <tr>
+                        <td align="left" style="vertical-align: middle;">
+                          <span style="color: #1E3A8A; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;">
+                            Thông tin hóa đơn tài chính VAT
+                          </span>
+                        </td>
+                        <td align="right" style="vertical-align: middle;">
+                          <span style="display: inline-block; background-color: #DBEAFE; color: #1D4ED8; padding: 3px 8px; border-radius: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em;">
+                            ĐÃ GHI NHẬN YÊU CẦU VAT
+                          </span>
+                        </td>
+                      </tr>
+                    </table>
+
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size: 13px; color: #1E293B;">
+                      <tr>
+                        <td width="38%" style="padding: 5px 8px 5px 0; color: #475569; vertical-align: top;">Tên doanh nghiệp</td>
+                        <td align="right" style="padding: 5px 0; font-weight: 700; color: #0F172A; vertical-align: top;">{{vatCompanyName}}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 5px 8px 5px 0; color: #475569; border-top: 1px dashed #BFDBFE; vertical-align: top;">Mã số thuế</td>
+                        <td align="right" style="padding: 5px 0; font-weight: 700; color: #0F172A; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; border-top: 1px dashed #BFDBFE; vertical-align: top;">{{vatTaxCode}}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 5px 8px 5px 0; color: #475569; border-top: 1px dashed #BFDBFE; vertical-align: top;">Địa chỉ</td>
+                        <td align="right" style="padding: 5px 0; font-weight: 500; color: #1E293B; border-top: 1px dashed #BFDBFE; vertical-align: top;">{{#if vatAddress}}{{vatAddress}}{{else}}Chưa cung cấp địa chỉ{{/if}}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 5px 8px 0 0; color: #475569; border-top: 1px dashed #BFDBFE; vertical-align: top;">Số tiền hóa đơn</td>
+                        <td align="right" style="padding: 5px 0 0; font-weight: 700; color: #1D4ED8; border-top: 1px dashed #BFDBFE; vertical-align: top;">{{formattedAmount}} VND</td>
+                      </tr>
+                    </table>
+
+                    <p style="margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: #475569;">
+                      Bạn có thể mở trực tiếp bản xem trước và in phiếu hóa đơn VAT điện tử cho đơn <strong style="color: #0F172A;">#{{orderCode}}</strong> từ nút bên dưới.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+              {{/if}}
+
+              <!-- Plan Benefits -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 12px; margin-bottom: 24px;">
+                <tr>
+                  <td style="padding: 16px 20px;">
+                    <div style="color: #0F172A; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;">
+                      Quyền lợi đã mở khóa
+                    </div>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size: 13px; color: #334155; line-height: 1.6;">
+                      {{#if isCandidate}}
+                      <tr>
+                        <td style="padding: 3px 0;"><strong style="color: #2563EB;">01.</strong> Huy hiệu Candidate Premium trên hồ sơ ứng tuyển.</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 3px 0;"><strong style="color: #2563EB;">02.</strong> Đẩy top hồ sơ mỗi ngày để tăng khả năng nhà tuyển dụng nhìn thấy.</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 3px 0;"><strong style="color: #2563EB;">03.</strong> Mở khóa toàn bộ mẫu CV Pro và xuất file PDF không gắn watermark.</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 3px 0;"><strong style="color: #2563EB;">04.</strong> Mở hạn mức AI chấm điểm CV và phân tích độ khớp công việc.</td>
+                      </tr>
+                      {{else}}
+                      <tr>
+                        <td style="padding: 3px 0;"><strong style="color: #2563EB;">01.</strong> Gỡ giới hạn 6 tin tuyển dụng đang hoạt động, đăng tin không giới hạn.</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 3px 0;"><strong style="color: #2563EB;">02.</strong> Xem đầy đủ số điện thoại và email liên hệ của ứng viên.</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 3px 0;"><strong style="color: #2563EB;">03.</strong> Gắn nhãn tin nổi bật / tuyển gấp để ưu tiên hiển thị đầu trang.</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 3px 0;"><strong style="color: #2563EB;">04.</strong> Dùng AI đánh giá mức độ phù hợp hồ sơ và quản lý hóa đơn VAT doanh nghiệp.</td>
+                      </tr>
+                      {{/if}}
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <!-- Primary & Invoice CTAs -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin: 24px 0 8px;">
+                <tr>
+                  <td align="center">
+                    <table role="presentation" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td style="padding: 0 6px 8px;">
+                          <a href="{{actionUrl}}" target="_blank" style="display: inline-block; background-color: #2563EB; color: #FFFFFF; text-decoration: none; font-size: 14px; font-weight: 700; padding: 12px 24px; border-radius: 10px;">
+                            Truy cập tài khoản ngay
+                          </a>
+                        </td>
+                        <td style="padding: 0 6px 8px;">
+                          <a href="{{invoiceUrl}}" target="_blank" style="display: inline-block; background-color: #FFFFFF; color: #0F172A; text-decoration: none; font-size: 14px; font-weight: 700; padding: 11px 20px; border-radius: 10px; border: 1px solid #CBD5E1;">
+                            Xem &amp; In hóa đơn (#{{orderCode}})
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
             </td>
           </tr>
-          
-          <!-- Footer Information -->
+
+          <!-- Footer -->
           <tr>
-            <td style="background-color: #f8fafc; padding: 24px 32px; text-align: center; border-top: 1px solid #e2e8f0;">
-              <p style="color: #94a3b8; font-size: 12px; line-height: 1.6; margin: 0 0 8px;">
-                Email này được gửi tự động từ hệ thống thanh toán TalentPulse.<br>
-                Nếu bạn cần hỗ trợ hóa đơn VAT hoặc có bất kỳ câu hỏi nào, vui lòng liên hệ hotline <strong>1900 8888</strong> hoặc phản hồi email này.
+            <td style="background-color: #F8FAFC; padding: 20px 32px; text-align: center; border-top: 1px solid #E2E8F0;">
+              <p style="color: #64748B; font-size: 12px; line-height: 1.6; margin: 0 0 6px;">
+                Email xác nhận thanh toán tự động từ TalentPulse. Nếu bạn cần hỗ trợ đối soát hoặc xuất lại hóa đơn VAT, vui lòng liên hệ tổng đài <strong>1900 8888</strong> hoặc phản hồi trực tiếp email này.
               </p>
-              <p style="color: #cbd5e1; font-size: 11px; margin: 0;">
-                &copy; 2026 TalentPulse Ecosystem. All rights reserved.
+              <p style="color: #94A3B8; font-size: 11px; margin: 0;">
+                &copy; 2026 TalentPulse. All rights reserved.
               </p>
             </td>
           </tr>

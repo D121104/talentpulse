@@ -148,3 +148,14 @@ export function getInterviewRoomSocket(): Socket {
 
   return interviewSocket;
 }
+
+export function disconnectInterviewRoomSocket(): void {
+  if (interviewSocket) {
+    try {
+      interviewSocket.disconnect();
+    } catch {
+      // Ignore disconnect error on teardown
+    }
+    interviewSocket = null;
+  }
+}

@@ -18,13 +18,19 @@ export interface ApplicationStatusEmailJobData {
 export interface PremiumSuccessEmailJobData {
   userEmail: string;
   userName: string;
+  userRole?: string;
   orderCode: number;
   planType: string;
   billingCycle: string;
   durationDays: number;
   amount: number;
   expiryDate: string;
+  paidAt?: string;
   transactionReference?: string;
+  vatInvoiceRequested?: boolean;
+  vatCompanyName?: string | null;
+  vatTaxCode?: string | null;
+  vatAddress?: string | null;
 }
 
 // Bull Queue Worker: processes email delivery asynchronously in background

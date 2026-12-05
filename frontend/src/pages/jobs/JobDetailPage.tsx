@@ -46,7 +46,7 @@ import {
   formatDaysRemaining,
   getCompanyInitial,
 } from '../../lib/jobApi';
-import { apiRequest } from '../../lib/api';
+import { applicationsApi } from '../../lib/applicationsApi';
 
 export default function JobDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -129,9 +129,7 @@ export default function JobDetailPage() {
       // Check if user applied to this job
       if (accessToken) {
         try {
-          const apps = await apiRequest<any[]>('/applications/my-applications', {
-            accessToken,
-          });
+          const apps = await applicationsApi.mine<any>(accessToken);
           if (Array.isArray(apps)) {
             const currentApp = apps.find(
               (a) => (a.job?._id || a.jobId?._id || a.jobId) === jobId,
@@ -1016,10 +1014,13 @@ export default function JobDetailPage() {
           applicantStatus?.weeklyQuotaRemaining !== undefined
             ? applicantStatus.weeklyQuotaRemaining
             : user?.isPremium || user?.role === 'ADMIN'
-            ? 5
+            ? 999999
             : 0
         }
-        quotaMax={applicantStatus?.weeklyQuotaMax ?? 5}
+        quotaMax={
+          applicantStatus?.weeklyQuotaMax ??
+          (user?.isPremium || user?.role === 'ADMIN' ? 999999 : 0)
+        }
         quotaUsed={applicantStatus?.weeklyQuotaUsed ?? 0}
         nextResetDate={applicantStatus?.nextResetDate}
         onConfirmUnlock={handleConfirmUnlockApplicantCount}

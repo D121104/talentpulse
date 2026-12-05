@@ -32,6 +32,16 @@ import { Company } from 'src/companies/entities/company.entity';
 import { Application } from 'src/applications/entities/application.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
 import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
+import { CandidateCareerProfile } from 'src/candidate-career-profile/entities/candidate-career-profile.entity';
+import { Subscriber } from 'src/subscribers/entities/subscriber.entity';
+import { CVParseStatus } from 'src/usercvs/cv-parse-status';
+import {
+  CandidateRecommendationSignals,
+  extractSignalsFromOnlineCv,
+  foldVietnameseText,
+  normalizeSkillKey,
+  scoreJobForCandidate,
+} from './job-recommendation.utils';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import {
   NotificationTargetType,
@@ -173,6 +183,14 @@ export class JobsService {
     @Optional()
     @InjectQueue('job-sync-es')
     private readonly jobSyncQueue?: Queue<JobSyncPayload>,
+
+    @Optional()
+    @InjectRepository(CandidateCareerProfile)
+    private readonly careerProfileRepo?: Repository<CandidateCareerProfile>,
+
+    @Optional()
+    @InjectRepository(Subscriber)
+    private readonly subscriberRepo?: Repository<Subscriber>,
   ) {}
 
   private async enqueueJobSync(
@@ -1105,15 +1123,38 @@ export class JobsService {
     // Query top ranked candidates from Elasticsearch
     const {
       jobs: rawJobs,
-      total,
-      isPersonalized,
+      isPersonalized: esPersonalized,
     } = await this.elasticsearchService.searchLandingPopularJobs({
       candidateSkills,
       size: 45,
     });
 
+    let effectiveJobs = rawJobs;
+    let isPersonalized = esPersonalized;
+
+    // Fallback to canonical PostgreSQL active jobs if Elasticsearch is empty or unreachable
+    if (effectiveJobs.length === 0) {
+      isPersonalized = false;
+      const nowMs = Date.now();
+      const dbJobs = await this.activeJobQueryService
+        .createActiveQuery()
+        .orderBy('job.isHot', 'DESC')
+        .addOrderBy('job.isFeatured', 'DESC')
+        .addOrderBy('job.createdAt', 'DESC')
+        .take(45)
+        .getMany();
+      effectiveJobs = dbJobs.map((job) => ({
+        ...job,
+        isHot: Boolean(
+          job.isHot &&
+            (!job.boostExpiresAt ||
+              new Date(job.boostExpiresAt).getTime() > nowMs),
+        ),
+      }));
+    }
+
     // Apply Backend Company Diversity Algorithm
-    const diverseJobs = applyCompanyDiversity(rawJobs, 2, 3);
+    const diverseJobs = applyCompanyDiversity(effectiveJobs, 2, 3);
     const totalDiverse = diverseJobs.length;
     const totalPages = Math.ceil(totalDiverse / limit) || 1;
     const startIndex = (page - 1) * limit;
@@ -1128,6 +1169,364 @@ export class JobsService {
         isPersonalized,
       },
       result: paginatedJobs,
+    };
+  }
+
+  private async loadApplicantCountsByJobId(): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    try {
+      const qb = this.applicationRepo.createQueryBuilder?.('app');
+      if (!qb) return counts;
+      const rows = await qb
+        .select('app."jobId"', 'jobId')
+        .addSelect('COUNT(*)::int', 'cnt')
+        .where('app."isDeleted" = false')
+        .groupBy('app."jobId"')
+        .getRawMany();
+      for (const row of rows || []) {
+        if (row?.jobId) {
+          counts.set(String(row.jobId), Number(row.cnt) || 0);
+        }
+      }
+    } catch {
+      // Safe fallback when repository mocks omit query builder
+    }
+    return counts;
+  }
+
+  private mergeSkillArrays(sources: Array<string[] | undefined>): string[] {
+    const merged: string[] = [];
+    const seen = new Set<string>();
+    for (const list of sources) {
+      if (!Array.isArray(list)) continue;
+      for (const raw of list) {
+        const trimmed = typeof raw === 'string' ? raw.trim() : '';
+        if (!trimmed) continue;
+        const key = normalizeSkillKey(trimmed);
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        merged.push(trimmed);
+      }
+    }
+    return merged;
+  }
+
+  async getRecommendedJobs(
+    user: IUser,
+    options: {
+      page?: number;
+      limit?: number;
+      cvSource?: string;
+      minScore?: number;
+      location?: string;
+      workingModel?: string;
+      level?: string;
+      excludeApplied?: boolean;
+    } = {},
+  ) {
+    if (!user?._id) {
+      throw new ForbiddenException('Vui lòng đăng nhập để xem việc làm phù hợp.');
+    }
+
+    const page = Math.max(1, Number(options.page) || 1);
+    const limit = Math.max(1, Math.min(50, Number(options.limit) || 12));
+    const excludeApplied = options.excludeApplied !== false;
+
+    const dbUser = await this.usersService
+      .findOne(user._id)
+      .catch(() => null);
+    const isRecommendationEnabled = dbUser?.isJobRecommendation ?? true;
+
+    const [onlineCvs, uploadedCvs, careerProfile, subscriber, userApplications] =
+      await Promise.all([
+        this.onlineCvRepo.find({
+          where: { userId: user._id, isDeleted: false },
+          order: { isPrimary: 'DESC', updatedAt: 'DESC' },
+        }),
+        this.userCvRepo.find({
+          where: { userId: user._id, isDeleted: false },
+          order: { isPrimary: 'DESC', createdAt: 'DESC' },
+        }),
+        this.careerProfileRepo
+          ? this.careerProfileRepo.findOne({ where: { userId: user._id } })
+          : Promise.resolve(null),
+        this.subscriberRepo
+          ? this.subscriberRepo.findOne({
+              where: { userId: user._id, isDeleted: false, isActive: true },
+              relations: ['skills'],
+            })
+          : Promise.resolve(null),
+        this.applicationRepo.find({
+          where: { userId: user._id, isDeleted: false },
+          select: ['jobId'],
+        }),
+      ]);
+
+    const readyUploadedCvs = (uploadedCvs || []).filter(
+      (cv) => cv.parseStatus === CVParseStatus.READY || (cv.skills?.length ?? 0) > 0,
+    );
+
+    const profileSkills = this.mergeSkillArrays([
+      (careerProfile?.skills || []).map((s) => s?.name || ''),
+      (careerProfile?.projects || []).flatMap((p) => p?.technologies || []),
+    ]);
+    const subscriberSkills = (subscriber?.skills || [])
+      .map((s) => s?.name?.trim() || '')
+      .filter(Boolean);
+
+    const cvSources: Array<{
+      key: string;
+      label: string;
+      type: 'auto' | 'online' | 'upload' | 'profile';
+      isPrimary?: boolean;
+      skillsCount: number;
+    }> = [
+      {
+        key: 'auto',
+        label: 'Tổng hợp CV chính & hồ sơ',
+        type: 'auto',
+        skillsCount: 0,
+      },
+    ];
+
+    for (const cv of onlineCvs || []) {
+      const extracted = extractSignalsFromOnlineCv(cv);
+      cvSources.push({
+        key: `online:${cv._id}`,
+        label: `${cv.title || cv.position || 'CV Online'}${cv.isPrimary ? ' (CV chính)' : ''}`,
+        type: 'online',
+        isPrimary: Boolean(cv.isPrimary),
+        skillsCount: extracted.skills.length,
+      });
+    }
+
+    for (const ucv of readyUploadedCvs) {
+      cvSources.push({
+        key: `upload:${ucv._id}`,
+        label: `${ucv.title || 'CV tải lên'}${ucv.isPrimary ? ' (CV chính)' : ''}`,
+        type: 'upload',
+        isPrimary: Boolean(ucv.isPrimary),
+        skillsCount: Array.isArray(ucv.skills) ? ucv.skills.length : 0,
+      });
+    }
+
+    if (careerProfile && (profileSkills.length > 0 || careerProfile.headline)) {
+      cvSources.push({
+        key: 'profile',
+        label: 'Hồ sơ nghề nghiệp TalentPulse',
+        type: 'profile',
+        skillsCount: profileSkills.length,
+      });
+    }
+
+    const requestedSource = options.cvSource || 'auto';
+    let activeSource = 'auto';
+    let activeSourceLabel = 'Tổng hợp CV chính & hồ sơ';
+    let signals: CandidateRecommendationSignals = {
+      skills: [],
+      titles: [],
+      preferredLocation: dbUser?.address || null,
+      expectedSalaryVndMonthly: null,
+    };
+
+    const primaryOnline = onlineCvs?.[0] || null;
+    const primaryUpload = readyUploadedCvs?.[0] || null;
+
+    if (requestedSource.startsWith('online:')) {
+      const targetId = requestedSource.slice('online:'.length);
+      const found = onlineCvs.find((c) => c._id === targetId);
+      if (found) {
+        const ext = extractSignalsFromOnlineCv(found);
+        activeSource = requestedSource;
+        activeSourceLabel = `CV Online: ${found.title || found.position || 'Không tên'}`;
+        signals = {
+          skills: ext.skills,
+          titles: ext.titles,
+          preferredLocation: found.address || dbUser?.address || null,
+          expectedSalaryVndMonthly: found.expectedSalaryVndMonthly ?? null,
+        };
+      }
+    } else if (requestedSource.startsWith('upload:')) {
+      const targetId = requestedSource.slice('upload:'.length);
+      const found = readyUploadedCvs.find((c) => c._id === targetId);
+      if (found) {
+        activeSource = requestedSource;
+        activeSourceLabel = `CV tải lên: ${found.title || 'File CV'}`;
+        signals = {
+          skills: this.mergeSkillArrays([found.skills]),
+          titles: found.title ? [found.title] : [],
+          preferredLocation: dbUser?.address || null,
+          expectedSalaryVndMonthly: null,
+        };
+      }
+    } else if (requestedSource === 'profile' && careerProfile) {
+      activeSource = 'profile';
+      activeSourceLabel = 'Hồ sơ nghề nghiệp TalentPulse';
+      signals = {
+        skills: profileSkills,
+        titles: careerProfile.headline ? [careerProfile.headline] : [],
+        preferredLocation: careerProfile.contact?.address || dbUser?.address || null,
+        expectedSalaryVndMonthly: null,
+      };
+    }
+
+    if (activeSource === 'auto') {
+      const primaryOnlineExt = primaryOnline
+        ? extractSignalsFromOnlineCv(primaryOnline)
+        : { skills: [], titles: [] };
+      const mergedSkills = this.mergeSkillArrays([
+        primaryOnlineExt.skills,
+        primaryUpload?.skills,
+        profileSkills,
+        subscriberSkills,
+      ]);
+      const mergedTitles = Array.from(
+        new Set([
+          ...primaryOnlineExt.titles,
+          ...(primaryUpload?.title ? [primaryUpload.title] : []),
+          ...(careerProfile?.headline ? [careerProfile.headline] : []),
+        ]),
+      );
+
+      signals = {
+        skills: mergedSkills,
+        titles: mergedTitles,
+        preferredLocation:
+          primaryOnline?.address ||
+          careerProfile?.contact?.address ||
+          dbUser?.address ||
+          null,
+        expectedSalaryVndMonthly: primaryOnline?.expectedSalaryVndMonthly ?? null,
+      };
+      cvSources[0].skillsCount = mergedSkills.length;
+    }
+
+    const hasCv = onlineCvs.length > 0 || readyUploadedCvs.length > 0;
+    const hasSubscriber = subscriberSkills.length > 0;
+    const hasProfileData =
+      signals.skills.length > 0 || signals.titles.length > 0;
+    const usePopularFallback = !isRecommendationEnabled || !hasProfileData;
+
+    const appliedJobIds = new Set(
+      (userApplications || []).map((a) => a.jobId).filter(Boolean),
+    );
+
+    const [activeJobs, applicantCounts] = await Promise.all([
+      this.activeJobQueryService
+        .createActiveQuery()
+        .orderBy('job.isHot', 'DESC')
+        .addOrderBy('job.createdAt', 'DESC')
+        .take(250)
+        .getMany(),
+      this.loadApplicantCountsByJobId(),
+    ]);
+
+    const filteredJobs = activeJobs.filter((job) => {
+      if (excludeApplied && appliedJobIds.has(job._id)) {
+        return false;
+      }
+      if (
+        options.location &&
+        options.location !== 'Tất cả địa điểm' &&
+        !foldVietnameseText(job.location || '').includes(
+          foldVietnameseText(options.location),
+        )
+      ) {
+        return false;
+      }
+      if (
+        options.workingModel &&
+        options.workingModel !== 'Tất cả hình thức' &&
+        !foldVietnameseText(job.workingModel || '').includes(
+          foldVietnameseText(options.workingModel),
+        )
+      ) {
+        return false;
+      }
+      if (
+        options.level &&
+        options.level !== 'Tất cả cấp bậc' &&
+        !foldVietnameseText(job.level || '').includes(
+          foldVietnameseText(options.level),
+        )
+      ) {
+        return false;
+      }
+      return true;
+    });
+
+    let scored = filteredJobs.map((job) =>
+      scoreJobForCandidate({
+        job,
+        signals,
+        applicantCount: applicantCounts.get(job._id) || 0,
+        isApplied: appliedJobIds.has(job._id),
+        usePopularFallback,
+      }),
+    );
+
+    if (!usePopularFallback) {
+      if (options.minScore && Number.isFinite(options.minScore) && options.minScore > 0) {
+        scored = scored.filter((item) => item.matchScore >= options.minScore!);
+      }
+      scored.sort((a, b) => {
+        if (b.matchScore !== a.matchScore) return b.matchScore - a.matchScore;
+        if (b.applicantCount !== a.applicantCount) {
+          return b.applicantCount - a.applicantCount;
+        }
+        return (
+          new Date(b.job.createdAt || 0).getTime() -
+          new Date(a.job.createdAt || 0).getTime()
+        );
+      });
+    } else {
+      scored.sort((a, b) => {
+        if (b.applicantCount !== a.applicantCount) {
+          return b.applicantCount - a.applicantCount;
+        }
+        if (Boolean(b.job.isHot) !== Boolean(a.job.isHot)) {
+          return b.job.isHot ? 1 : -1;
+        }
+        return (
+          new Date(b.job.createdAt || 0).getTime() -
+          new Date(a.job.createdAt || 0).getTime()
+        );
+      });
+    }
+
+    const total = scored.length;
+    const totalPages = Math.ceil(total / limit) || 1;
+    const startIndex = (page - 1) * limit;
+    const paginated = scored.slice(startIndex, startIndex + limit).map((item) => ({
+      ...item.job,
+      matchScore: item.matchScore,
+      matchedSkills: item.matchedSkills,
+      missingSkills: item.missingSkills,
+      matchReasons: item.matchReasons,
+      applicantCount: item.applicantCount,
+      isApplied: item.isApplied,
+      recommendationMode: item.recommendationMode,
+    }));
+
+    return {
+      meta: {
+        current: page,
+        pageSize: limit,
+        pages: totalPages,
+        total,
+        recommendationMode: usePopularFallback ? 'POPULAR_FALLBACK' : 'PERSONALIZED',
+        isRecommendationEnabled,
+        hasProfileData,
+        hasCv,
+        hasSubscriber,
+        activeSource,
+        activeSourceLabel,
+        extractedSkills: signals.skills.slice(0, 12),
+        preferredLocation: signals.preferredLocation || null,
+        expectedSalaryVndMonthly: signals.expectedSalaryVndMonthly ?? null,
+        cvSources,
+      },
+      result: paginated,
     };
   }
 

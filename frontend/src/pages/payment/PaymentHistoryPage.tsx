@@ -1,33 +1,36 @@
-import { useState, useEffect, useCallback } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { paymentApi, PaymentOrder, PaymentStatus } from '../../lib/paymentApi';
+import {
+  getCycleLabel,
+  matchesPaymentSearch,
+  paymentApi,
+  PaymentOrder,
+  PaymentStatus,
+} from '../../lib/paymentApi';
 import { getPaymentSocket } from '../../lib/socket';
-import { PaymentCountdownBadge } from '../../components/premium/PaymentCountdownBadge';
 import { formatDateTime, formatDate } from '../../lib/dateUtils';
+import {
+  InvoiceDetailModal,
+  PaymentStatusBadge,
+} from '../../components/premium/InvoiceDetailModal';
 import {
   Receipt,
   Crown,
-  CheckCircle2,
   Clock,
-  XCircle,
-  AlertTriangle,
   ExternalLink,
   Ban,
   RefreshCw,
   Search,
   ArrowRight,
-  Printer,
-  X,
   TrendingUp,
 } from 'lucide-react';
 
 export default function PaymentHistoryPage() {
-  const { user, accessToken } = useAuth();
+  const { user, accessToken, refreshSession } = useAuth();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
   const [searchParams] = useSearchParams();
 
@@ -38,6 +41,7 @@ export default function PaymentHistoryPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOrder, setSelectedOrder] = useState<PaymentOrder | null>(null);
   const [cancellingOrderCode, setCancellingOrderCode] = useState<number | null>(null);
+  const hasAutoOpenedInvoiceRef = useRef(false);
 
   // Fetch orders from API
   const fetchOrders = useCallback(async (showRefreshing = false) => {
@@ -66,7 +70,7 @@ export default function PaymentHistoryPage() {
     fetchOrders();
   }, [fetchOrders]);
 
-  // Handle URL query status (e.g. from PayOS redirect)
+  // Handle URL query status (e.g. from PayOS redirect or email CTA)
   useEffect(() => {
     const statusParam = searchParams.get('status');
     const orderCodeParam = searchParams.get('orderCode');
@@ -74,13 +78,28 @@ export default function PaymentHistoryPage() {
     if (statusParam && orderCodeParam) {
       if (statusParam === 'paid' || statusParam === 'success') {
         toastSuccess(`Đơn hàng #${orderCodeParam} đã thanh toán thành công! Gói Premium đã được kích hoạt.`);
+        void refreshSession().catch(() => null);
       } else if (statusParam === 'cancelled') {
         toastInfo(`Đơn hàng #${orderCodeParam} đã được hủy.`);
       } else if (statusParam === 'expired') {
         toastError(`Đơn hàng #${orderCodeParam} đã hết thời gian thanh toán.`);
       }
     }
-  }, [searchParams, toastSuccess, toastInfo, toastError]);
+  }, [searchParams, toastSuccess, toastInfo, toastError, refreshSession]);
+
+  // Auto-open Invoice Modal when redirected from email or verification (?orderCode=...&openInvoice=true)
+  useEffect(() => {
+    if (isLoading || hasAutoOpenedInvoiceRef.current || orders.length === 0) return;
+    const orderCodeParam = searchParams.get('orderCode');
+    const openInvoiceParam = searchParams.get('openInvoice');
+    if (orderCodeParam && openInvoiceParam === 'true') {
+      const target = orders.find((o) => String(o.orderCode) === orderCodeParam);
+      if (target) {
+        setSelectedOrder(target);
+        hasAutoOpenedInvoiceRef.current = true;
+      }
+    }
+  }, [isLoading, orders, searchParams]);
 
   // Connect Socket.IO for realtime status updates
   useEffect(() => {
@@ -104,19 +123,26 @@ export default function PaymentHistoryPage() {
         status: PaymentStatus;
         message?: string;
       }) => {
+        const nextPaidAt = payload.status === 'PAID' ? new Date().toISOString() : undefined;
         setOrders((prev) => {
           const arr = Array.isArray(prev) ? prev : [];
           return arr.map((o) =>
             o.orderCode === payload.orderCode
-              ? { ...o, status: payload.status, paidAt: payload.status === 'PAID' ? new Date().toISOString() : o.paidAt }
+              ? { ...o, status: payload.status, paidAt: nextPaidAt ?? o.paidAt }
               : o
           );
         });
+        setSelectedOrder((prev) =>
+          prev && prev.orderCode === payload.orderCode
+            ? { ...prev, status: payload.status, paidAt: nextPaidAt ?? prev.paidAt }
+            : prev,
+        );
 
         if (payload.status === 'PAID') {
           toastSuccess(
             payload.message || `Đơn hàng #${payload.orderCode} đã thanh toán thành công!`
           );
+          void refreshSession().catch(() => null);
         } else if (payload.status === 'CANCELLED') {
           toastInfo(`Đơn hàng #${payload.orderCode} đã bị hủy.`);
         } else if (payload.status === 'EXPIRED') {
@@ -133,7 +159,7 @@ export default function PaymentHistoryPage() {
     } catch (err) {
       console.warn('Socket.IO initialization error:', err);
     }
-  }, [user?._id, toastSuccess, toastInfo, toastError]);
+  }, [user?._id, toastSuccess, toastInfo, toastError, refreshSession]);
 
   // Cancel order action
   const handleCancelOrder = async (orderCode: number) => {
@@ -160,17 +186,10 @@ export default function PaymentHistoryPage() {
   // Safe Orders array
   const safeOrders = Array.isArray(orders) ? orders : [];
 
-  // Filtered orders
-  const filteredOrders = safeOrders.filter((o) => {
-    const matchesStatus =
-      statusFilter === 'ALL' || o.status === statusFilter;
-    const matchesSearch =
-      searchQuery === '' ||
-      String(o.orderCode).includes(searchQuery) ||
-      (o.description || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (o.transactionReference || '').toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
-  });
+  // Filtered orders (supports orderCode, description, transactionReference, VAT company & MST)
+  const filteredOrders = safeOrders.filter((o) =>
+    matchesPaymentSearch(o, statusFilter, searchQuery),
+  );
 
   // Calculate KPIs
   const totalPaidAmount = safeOrders
@@ -178,53 +197,6 @@ export default function PaymentHistoryPage() {
     .reduce((sum, o) => sum + Number(o.amount || 0), 0);
   const paidCount = safeOrders.filter((o) => o.status === 'PAID').length;
   const pendingCount = safeOrders.filter((o) => o.status === 'PENDING').length;
-
-  const renderStatusBadge = (status: PaymentStatus, expiresAt?: string | null) => {
-    switch (status) {
-      case 'PAID':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Đã thanh toán
-          </span>
-        );
-      case 'PENDING':
-        return <PaymentCountdownBadge expiresAt={expiresAt} />;
-      case 'CANCELLED':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-500/10 px-3 py-1 text-xs font-bold text-slate-500 dark:text-slate-400 border border-slate-500/20">
-            <XCircle className="h-3.5 w-3.5" />
-            Đã hủy
-          </span>
-        );
-      case 'EXPIRED':
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-3 py-1 text-xs font-bold text-rose-600 dark:text-rose-400 border border-rose-500/20">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Hết hạn
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
-            {status}
-          </span>
-        );
-    }
-  };
-
-  const getCycleLabel = (cycle: string) => {
-    switch (cycle) {
-      case 'monthly':
-        return '1 Tháng';
-      case 'semi_annual':
-        return '6 Tháng';
-      case 'annual':
-        return '1 Năm';
-      default:
-        return cycle;
-    }
-  };
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100">
@@ -364,7 +336,7 @@ export default function PaymentHistoryPage() {
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <input
                 type="text"
-                placeholder="Tìm mã đơn, giao dịch..."
+                placeholder="Tìm mã đơn, giao dịch, MST hoặc công ty..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 pl-10 pr-4 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary"
@@ -465,7 +437,9 @@ export default function PaymentHistoryPage() {
                           </td>
 
                           {/* Status */}
-                          <td className="py-4 px-4">{renderStatusBadge(order.status, order.expiresAt)}</td>
+                          <td className="py-4 px-4">
+                            <PaymentStatusBadge status={order.status} expiresAt={order.expiresAt} />
+                          </td>
 
                           {/* Created Date */}
                           <td className="py-4 px-4 text-slate-500 font-medium">
@@ -518,153 +492,11 @@ export default function PaymentHistoryPage() {
 
       <Footer />
 
-      {/* Invoice Receipt Detail Modal */}
-      {selectedOrder &&
-        createPortal(
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
-            <div
-              className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
-              onClick={() => setSelectedOrder(null)}
-            />
-
-            <div className="relative z-10 w-full max-w-lg overflow-hidden rounded-3xl bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
-              {/* Modal Header */}
-              <div className="bg-gradient-to-r from-slate-900 to-primary p-6 text-white flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 backdrop-blur-md">
-                    <Receipt className="h-5 w-5 text-amber-300" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-black">Chi Tiết Hóa Đơn Điện Tử</h3>
-                    <p className="text-xs text-slate-200">Đơn hàng #{selectedOrder.orderCode}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setSelectedOrder(null)}
-                  className="rounded-full p-2 text-white/70 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {/* Receipt Body */}
-              <div className="p-6 space-y-5 text-xs">
-                {/* Status Header */}
-                <div className="flex items-center justify-between rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-4 border border-slate-200/80 dark:border-slate-700/60">
-                  <div>
-                    <span className="text-slate-400 block text-[10px] uppercase tracking-wider font-bold">
-                      Trạng thái đơn hàng
-                    </span>
-                    <div className="mt-1">
-                      {renderStatusBadge(selectedOrder.status, selectedOrder.expiresAt)}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-slate-400 block text-[10px] uppercase tracking-wider font-bold">
-                      Loại gói
-                    </span>
-                    <span className="font-extrabold text-slate-900 dark:text-white">
-                      {selectedOrder.planType === 'CANDIDATE_PREMIUM'
-                        ? 'Candidate VIP'
-                        : 'HR Enterprise'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Details Breakdown */}
-                <div className="space-y-2.5 border-b border-dashed border-slate-200 dark:border-slate-700/80 pb-4">
-                  <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                    <span>Chu kỳ đăng ký:</span>
-                    <span className="font-bold">
-                      {getCycleLabel(selectedOrder.billingCycle)} ({selectedOrder.durationDays} ngày)
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                    <span>Thời gian khởi tạo:</span>
-                    <span className="font-medium">
-                      {formatDateTime(selectedOrder.createdAt)}
-                    </span>
-                  </div>
-                  {selectedOrder.paidAt && (
-                    <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                      <span>Thời gian thanh toán:</span>
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                        {formatDateTime(selectedOrder.paidAt)}
-                      </span>
-                    </div>
-                  )}
-                  {selectedOrder.transactionReference && (
-                    <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                      <span>Mã đối soát PayOS:</span>
-                      <span className="font-mono font-bold">
-                        {selectedOrder.transactionReference}
-                      </span>
-                    </div>
-                  )}
-                  {selectedOrder.counterAccountName && (
-                    <div className="flex justify-between text-slate-600 dark:text-slate-300">
-                      <span>Tài khoản thanh toán:</span>
-                      <span className="font-medium">
-                        {selectedOrder.counterAccountName} ({selectedOrder.counterAccountBankName})
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {/* VAT Info (if requested) */}
-                {selectedOrder.vatInvoiceRequested && (
-                  <div className="rounded-2xl bg-blue-50/60 dark:bg-blue-950/30 p-4 border border-blue-100 dark:border-blue-900/40 text-xs space-y-1.5">
-                    <span className="font-extrabold text-blue-900 dark:text-blue-300 block">
-                      Thông Tin Xuất Hóa Đơn VAT:
-                    </span>
-                    <p className="text-slate-700 dark:text-slate-300">
-                      <strong>Tên doanh nghiệp:</strong> {selectedOrder.vatCompanyName}
-                    </p>
-                    <p className="text-slate-700 dark:text-slate-300">
-                      <strong>Mã số thuế:</strong> {selectedOrder.vatTaxCode}
-                    </p>
-                    {selectedOrder.vatAddress && (
-                      <p className="text-slate-700 dark:text-slate-300">
-                        <strong>Địa chỉ:</strong> {selectedOrder.vatAddress}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* Total */}
-                <div className="flex justify-between items-center text-sm font-black pt-1">
-                  <span>Tổng tiền đã thanh toán:</span>
-                  <span className="text-xl text-primary dark:text-primary-light">
-                    {Number(selectedOrder.amount).toLocaleString('vi-VN')} đ
-                  </span>
-                </div>
-
-                {/* Modal Actions */}
-                <div className="flex items-center gap-3 pt-3">
-                  <button
-                    onClick={() => window.print()}
-                    className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-slate-100 dark:bg-slate-800 py-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                  >
-                    <Printer className="h-4 w-4" />
-                    <span>In hóa đơn</span>
-                  </button>
-                  {selectedOrder.status === 'PENDING' && selectedOrder.checkoutUrl && (
-                    <a
-                      href={selectedOrder.checkoutUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-xs font-extrabold text-white shadow-md hover:bg-primary-dark transition-colors cursor-pointer"
-                    >
-                      <span>Thanh toán ngay</span>
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>,
-          document.body
-        )}
+      {/* Shared Printable Invoice & VAT Detail Modal */}
+      <InvoiceDetailModal
+        order={selectedOrder}
+        onClose={() => setSelectedOrder(null)}
+      />
     </div>
   );
 }

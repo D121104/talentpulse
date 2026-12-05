@@ -20,7 +20,10 @@ import {
   ApplicationStatus,
 } from 'src/applications/entities/application.entity';
 import { ApplicationAiConsentEvent } from 'src/applications/entities/application-ai-consent-event.entity';
-import { getApplicationAiRankingConsentPolicy } from 'src/applications/application-ai-consent.policy';
+import {
+  APPLICATION_AI_RANKING_CONSENT_SOURCE,
+  getApplicationAiRankingConsentPolicy,
+} from 'src/applications/application-ai-consent.policy';
 import { ApplicationsService } from 'src/applications/applications.service';
 import {
   CVMatchResult,
@@ -603,6 +606,7 @@ integrationDescribe(
           cvId: fixture.parsed._id,
           jobId: fixture.job._id,
           companyId: fixture.company._id,
+          aiRankingConsent: true,
         },
         {
           _id: fixture.user._id,
@@ -633,7 +637,7 @@ integrationDescribe(
           granted: true,
           consentVersion: policy.consentVersion,
           policyHash: policy.policyHash,
-          source: 'application_submission_policy',
+          source: APPLICATION_AI_RANKING_CONSENT_SOURCE,
           occurredAt: application.aiRankingConsentAt,
         }),
       );
@@ -887,6 +891,7 @@ integrationDescribe(
           cvId: onlineCv._id,
           jobId: fixture.job._id,
           companyId: fixture.company._id,
+          aiRankingConsent: true,
         },
         {
           _id: fixture.user._id,
@@ -945,6 +950,55 @@ integrationDescribe(
           [fixture.parsed._id, created._id],
         ),
       ).rejects.toThrow();
+    });
+
+    it('records non-consent and skips CVMatchResult and queue dispatch when aiRankingConsent is false', async () => {
+      const fixture = await seedAndParse();
+      const s = applicationServices(fixture);
+
+      const created = await s.applicationsService.create(
+        {
+          cvId: fixture.parsed._id,
+          jobId: fixture.job._id,
+          companyId: fixture.company._id,
+          aiRankingConsent: false,
+        },
+        {
+          _id: fixture.user._id,
+          email: fixture.user.email,
+          name: fixture.user.name,
+          role: Role.USER,
+        } as any,
+      );
+
+      const savedApp = await s.applicationRepo.findOneByOrFail({
+        _id: created._id,
+      });
+      expect(savedApp).toEqual(
+        expect.objectContaining({
+          status: ApplicationStatus.PENDING,
+          aiRankingConsentGranted: false,
+          aiRankingConsentVersion: null,
+          aiRankingConsentPolicyHash: null,
+          aiRankingConsentAt: null,
+        }),
+      );
+      expect(
+        await s.consentEventRepo.findOneByOrFail({
+          applicationId: savedApp._id,
+        }),
+      ).toEqual(
+        expect.objectContaining({
+          granted: false,
+          consentVersion: null,
+          policyHash: null,
+          source: APPLICATION_AI_RANKING_CONSENT_SOURCE,
+        }),
+      );
+      expect(s.queued.add).not.toHaveBeenCalled();
+      expect(
+        await s.resultRepo.count({ where: { applicationId: savedApp._id } }),
+      ).toBe(0);
     });
   },
 );
