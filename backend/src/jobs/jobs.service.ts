@@ -808,10 +808,6 @@ export class JobsService {
       };
     }
 
-    const descriptionChanged =
-      updateJobDto.description !== undefined &&
-      updateJobDto.description !== currentJob.description;
-
     const effectiveStartDate = updateJobDto.startDate ?? currentJob.startDate;
     const effectiveEndDate = updateJobDto.endDate ?? currentJob.endDate;
     if (
@@ -875,9 +871,11 @@ export class JobsService {
     // Sync to Elasticsearch immediately so updated fields/location reflect on /jobs
     await this.enqueueJobSync(id);
 
-    // Re-process all CVs only when description has changed
-    if (descriptionChanged) {
+    // Any job update changes job.updatedAt -> jobSourceVersion, so re-process existing CV match results
+    try {
       await this.cvProcessingService.reprocessAllCVsForJob(id);
+    } catch {
+      // Keep job update resilient when queue is unavailable
     }
 
     return result;
@@ -1001,6 +999,12 @@ export class JobsService {
     // Sync to Elasticsearch
     await this.enqueueJobSync(job._id);
 
+    try {
+      await this.cvProcessingService.reprocessAllCVsForJob(job._id);
+    } catch {
+      // Keep boost resilient when queue is unavailable
+    }
+
     return {
       message:
         'Đã đẩy TOP tin tuyển dụng thành công (hiệu lực 24 giờ)! Tin của bạn sẽ được ưu tiên xuất hiện tại các vị trí nổi bật.',
@@ -1045,6 +1049,12 @@ export class JobsService {
 
     // Sync to Elasticsearch
     await this.enqueueJobSync(job._id);
+
+    try {
+      await this.cvProcessingService.reprocessAllCVsForJob(job._id);
+    } catch {
+      // Keep unboost resilient when queue is unavailable
+    }
 
     return {
       message:

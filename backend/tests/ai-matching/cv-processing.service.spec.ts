@@ -53,6 +53,11 @@ describe('automatic matching reconciliation', () => {
     await service.reconcileAutomaticMatches();
     expect(query.getMany).toHaveBeenCalledTimes(2);
     expect(query.take).toHaveBeenCalledWith(100);
+    expect(query.leftJoin).toHaveBeenCalledWith(
+      expect.anything(),
+      'result',
+      'result.applicationId = application._id',
+    );
     expect(query.andWhere).toHaveBeenCalledWith('application._id > :cursor', {
       cursor: '00000000-0000-0000-0000-000000000000',
     });
@@ -221,6 +226,81 @@ describe('CVProcessingService queue payloads', () => {
     expect(payload).not.toHaveProperty('candidate');
     expect(payload).not.toHaveProperty('job');
   });
+
+  it('commits the database transaction before dispatching BullMQ jobs and isolates rows per applicationId', async () => {
+    const events: string[] = [];
+    const resultsByApp = new Map<string, any>();
+    const resultRepo = {
+      findOne: jest.fn(async ({ where }: any) => {
+        events.push(`find:${where.applicationId}`);
+        return resultsByApp.get(where.applicationId) ?? null;
+      }),
+      create: jest.fn((value) => value),
+      save: jest.fn(async (value) => {
+        const saved = { _id: `result-${value.applicationId}`, ...value };
+        resultsByApp.set(value.applicationId, saved);
+        return saved;
+      }),
+    };
+    const queue = {
+      add: jest.fn(async () => {
+        events.push('queue.add');
+      }),
+    };
+    Object.assign(resultRepo, {
+      manager: {
+        transaction: async (run: (m: any) => Promise<any>) => {
+          const out = await run({
+            query: jest.fn(),
+            getRepository: () => resultRepo,
+          });
+          events.push('tx.commit');
+          return out;
+        },
+      },
+    });
+    const service = new CVProcessingService(resultRepo as any, queue as any);
+
+    const first = await service.queueCVProcessing({
+      onlineCvId: 'online-cv-shared',
+      userId: 'user-1',
+      applicationId: 'app-1',
+      cvContentVersion: 'v1',
+      contentHash: 'a'.repeat(64),
+      jobId: 'job-shared',
+      jobSourceVersion: 'job-v1',
+      aiRankingConsentGranted: true,
+      aiRankingConsentVersion: 'consent-v1',
+      aiRankingConsentPolicyHash: 'b'.repeat(64),
+      consentIdempotencyKey: 'k1',
+    });
+    const second = await service.queueCVProcessing({
+      onlineCvId: 'online-cv-shared',
+      userId: 'user-1',
+      applicationId: 'app-2',
+      cvContentVersion: 'v1',
+      contentHash: 'a'.repeat(64),
+      jobId: 'job-shared',
+      jobSourceVersion: 'job-v1',
+      aiRankingConsentGranted: true,
+      aiRankingConsentVersion: 'consent-v1',
+      aiRankingConsentPolicyHash: 'b'.repeat(64),
+      consentIdempotencyKey: 'k2',
+    });
+
+    expect(first._id).toBe('result-app-1');
+    expect(second._id).toBe('result-app-2');
+    expect(resultsByApp.get('app-1').applicationId).toBe('app-1');
+    expect(resultsByApp.get('app-2').applicationId).toBe('app-2');
+    expect(events).toEqual([
+      'find:app-1',
+      'tx.commit',
+      'queue.add',
+      'find:app-2',
+      'tx.commit',
+      'queue.add',
+    ]);
+  });
 });
 
 describe('automatic application eligibility', () => {
@@ -331,6 +411,25 @@ describe('automatic application eligibility', () => {
     expect(h.enqueue).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ApplicationStatus.CONSIDERING,
+    ApplicationStatus.INTERVIEWING,
+    ApplicationStatus.SUITABLE,
+    ApplicationStatus.APPROVED,
+  ])('enqueues eligible %s applications', async (status) => {
+    const h = setup();
+    h.app.status = status;
+    await h.service.enqueueEligibleApplication('app');
+    expect(h.enqueue).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not enqueue withdrawn applications', async () => {
+    const h = setup();
+    h.app.status = ApplicationStatus.WITHDRAWN;
+    await h.service.enqueueEligibleApplication('app');
+    expect(h.enqueue).not.toHaveBeenCalled();
+  });
+
   it('allows a canonical Admin creator without a Premium subscription', async () => {
     const h = setup();
     h.creator.role = Role.ADMIN;
@@ -418,7 +517,16 @@ it.each([undefined, 'exact-application'])(
     }
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
       'application.status IN (:...eligibleStatuses)',
-      { eligibleStatuses: ['PENDING', 'REVIEWING', 'CONSIDERING', 'APPROVED'] },
+      {
+        eligibleStatuses: [
+          'PENDING',
+          'REVIEWING',
+          'CONSIDERING',
+          'INTERVIEWING',
+          'SUITABLE',
+          'APPROVED',
+        ],
+      },
     );
     expect(queryBuilder.addOrderBy).toHaveBeenCalledWith('result._id', 'ASC');
   },

@@ -41,6 +41,7 @@ import { ApplicationStateMachine } from './application-state-machine';
 import { CVMatchResult } from 'src/ai-matching/entities/cv-match-result.entity';
 import { ApplicationAiScoreSummary } from './dto/application-ai-score.dto';
 import { IUser } from 'src/users/users.interface';
+import { PremiumPlan } from 'src/users/entities/user.entity';
 import { CreateApplicationDto } from './dto/create-application.dto';
 import {
   UpdateApplicationStatusDto,
@@ -183,6 +184,25 @@ export class ApplicationsService implements OnModuleInit {
     }
     if (companyId !== canonicalCompanyId) {
       throw new BadRequestException('Công ty không khớp với công việc');
+    }
+
+    const existingApps =
+      typeof this.applicationRepo.find === 'function'
+        ? await this.applicationRepo.find({
+            where: {
+              userId: user._id,
+              jobId,
+              isDeleted: false,
+              deletedAt: IsNull(),
+            },
+            order: { createdAt: 'DESC' },
+          })
+        : [];
+    const latestApp = existingApps[0];
+    if (latestApp && latestApp.status !== ApplicationStatus.REJECTED) {
+      throw new BadRequestException(
+        'Bạn đã ứng tuyển công việc này rồi. Chỉ có thể ứng tuyển lại khi hồ sơ trước đó bị từ chối.',
+      );
     }
 
     const application = this.applicationRepo.create({
@@ -616,19 +636,51 @@ export class ApplicationsService implements OnModuleInit {
     };
   }
 
-  // Get user's own applications
+  // Get user's own applications (includes AI match score only for Candidate Premium / Admin)
   async findByUser(user: IUser) {
     const applications = await this.applicationRepo.find({
       where: { userId: user._id, isDeleted: false, deletedAt: IsNull() },
-      relations: ['cv', 'onlineCv', 'company', 'job'],
+      relations: ['cv', 'onlineCv', 'user', 'company', 'job'],
       withDeleted: true,
       order: { createdAt: 'DESC' },
     });
 
-    return applications.map((app) => ({
-      ...app,
-      ...this.formatSafeApplicationRelations(app),
-    }));
+    const scores = await this.loadApplicationScores(applications);
+    const entitlements =
+      typeof this.usersService.getUserEntitlements === 'function'
+        ? await this.usersService.getUserEntitlements(user._id)
+        : null;
+    const canViewAiScore = Boolean(
+      entitlements &&
+        (entitlements.role === Role.ADMIN ||
+          (entitlements.isPremium &&
+            entitlements.premiumPlan === PremiumPlan.CANDIDATE_PREMIUM)),
+    );
+
+    return applications.map((app) => {
+      const scoreSummary = scores.get(app._id);
+      const isCompleted =
+        scoreSummary?.status === 'COMPLETED' &&
+        typeof scoreSummary.overallScore === 'number';
+
+      if (canViewAiScore) {
+        return {
+          ...app,
+          ...this.formatSafeApplicationRelations(app),
+          aiScore: scoreSummary,
+          matchScore: isCompleted
+            ? Math.round((scoreSummary.overallScore as number) * 100)
+            : undefined,
+          aiScoreLocked: false,
+        };
+      }
+
+      return {
+        ...app,
+        ...this.formatSafeApplicationRelations(app),
+        aiScoreLocked: Boolean(app.aiRankingConsentGranted),
+      };
+    });
   }
 
   // Get one application

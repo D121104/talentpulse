@@ -13,6 +13,7 @@ import {
   Flame,
   Layers,
   Loader2,
+  Lock,
   MapPin,
   MessageSquare,
   Search,
@@ -59,6 +60,11 @@ export interface AppliedJobItem {
   createdAt: string;
   updatedAt?: string;
   matchScore?: number;
+  aiScoreLocked?: boolean;
+  aiScore?: {
+    status: string;
+    overallScore: number | null;
+  };
   history?: {
     status: string;
     updatedAt: string;
@@ -667,17 +673,33 @@ export default function AppliedJobsPage() {
                             )}
                           </div>
 
-                          {/* Match Score Badge if available */}
-                          {app.matchScore !== undefined && app.matchScore > 0 && (
-                            <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/70 px-2.5 py-1 text-xs font-semibold text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-300">
-                              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                              <span>Độ phù hợp AI: {app.matchScore}% • CV đạt chuẩn tuyển dụng</span>
-                            </div>
-                          )}
+                          {/* AI Match Score & Consent Row */}
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                            {app.matchScore !== undefined && app.matchScore > 0 ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                <Sparkles className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span>Độ phù hợp AI: <strong>{app.matchScore}%</strong></span>
+                              </span>
+                            ) : (app.aiScore?.status === 'PENDING' || app.aiScore?.status === 'PROCESSING') ? (
+                              <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                                <span>Đang chấm AI</span>
+                              </span>
+                            ) : (app.aiScoreLocked || (!user?.isPremium && Boolean(app.aiRankingConsentGranted))) ? (
+                              <Link
+                                to="/premium"
+                                title="Nâng cấp Candidate Premium để xem điểm AI chấm"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/70 bg-amber-50/80 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100/80 transition-colors dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-900/40"
+                              >
+                                <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                                <span>Xem điểm AI chấm</span>
+                                <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 dark:bg-amber-500/25 dark:text-amber-200">
+                                  Premium
+                                </span>
+                              </Link>
+                            ) : null}
 
-                          {/* Read-only AI consent status checkbox */}
-                          <div className="mt-2.5">
-                            <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1.5 text-xs text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/50 dark:text-slate-300 cursor-not-allowed select-none">
+                            <label className="inline-flex items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/80 px-2.5 py-1 text-xs text-slate-700 dark:border-slate-700/80 dark:bg-slate-800/50 dark:text-slate-300 cursor-not-allowed select-none">
                               <input
                                 type="checkbox"
                                 checked={Boolean(app.aiRankingConsentGranted)}

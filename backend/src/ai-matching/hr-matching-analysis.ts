@@ -4,6 +4,26 @@ import {
   ApplicationStatus,
 } from 'src/applications/entities/application.entity';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
+
+export const ELIGIBLE_AI_MATCH_APPLICATION_STATUSES: readonly ApplicationStatus[] =
+  [
+    ApplicationStatus.PENDING,
+    ApplicationStatus.REVIEWING,
+    ApplicationStatus.CONSIDERING,
+    ApplicationStatus.INTERVIEWING,
+    ApplicationStatus.SUITABLE,
+    ApplicationStatus.APPROVED,
+  ];
+
+const ELIGIBLE_AI_MATCH_STATUS_SET = new Set<ApplicationStatus>(
+  ELIGIBLE_AI_MATCH_APPLICATION_STATUSES,
+);
+
+export function isEligibleAiMatchApplicationStatus(
+  status: ApplicationStatus,
+): boolean {
+  return ELIGIBLE_AI_MATCH_STATUS_SET.has(status);
+}
 import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
 import { hasCurrentMatchingVersions } from './matching-versions';
 import { ApplicationAiScoreSummary } from 'src/applications/dto/application-ai-score.dto';
@@ -162,12 +182,7 @@ export function applicationAiScore(
     !app.aiRankingConsentAt ||
     app.isDeleted ||
     app.deletedAt ||
-    ![
-      ApplicationStatus.PENDING,
-      ApplicationStatus.REVIEWING,
-      ApplicationStatus.CONSIDERING,
-      ApplicationStatus.APPROVED,
-    ].includes(app.status) ||
+    !isEligibleAiMatchApplicationStatus(app.status) ||
     !cvState.eligible ||
     !app.user ||
     app.user._id !== app.userId ||
@@ -186,6 +201,19 @@ export function applicationAiScore(
     result.jobId !== app.jobId
   ) {
     return { status: 'MISSING', overallScore: null };
+  }
+  if (
+    (result.status === 'PENDING' || result.status === 'PROCESSING') &&
+    cvState.currentHash &&
+    app.job &&
+    app.company &&
+    !app.job.isDeleted &&
+    !app.job.deletedAt &&
+    !app.company.isDeleted &&
+    !app.company.deletedAt &&
+    app.companyId === app.job.company?._id
+  ) {
+    return { status: result.status, overallScore: null };
   }
   if (
     !cvState.currentHash ||

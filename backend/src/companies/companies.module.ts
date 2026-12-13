@@ -13,6 +13,7 @@ import { NotificationsModule } from 'src/notifications/notifications.module';
 import { ActiveJobsModule } from 'src/active-jobs/active-jobs.module';
 import { JobIndexingModule } from 'src/job-indexing/job-indexing.module';
 import { ElasticsearchModule } from 'src/elasticsearch/elasticsearch.module';
+import { AIMatchingModule } from 'src/ai-matching/ai-matching.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { ElasticsearchModule } from 'src/elasticsearch/elasticsearch.module';
     ActiveJobsModule,
     JobIndexingModule,
     ElasticsearchModule,
+    AIMatchingModule,
   ],
   controllers: [CompaniesController],
   providers: [CompaniesService],

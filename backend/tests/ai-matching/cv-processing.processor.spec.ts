@@ -714,4 +714,49 @@ describe('CVProcessingProcessor', () => {
       }),
     );
   });
+
+  it.each([
+    [ApplicationStatus.INTERVIEWING, true],
+    [ApplicationStatus.SUITABLE, true],
+    [ApplicationStatus.REJECTED, false],
+    [ApplicationStatus.WITHDRAWN, false],
+  ])(
+    'evaluates eligibility for application status %s -> eligible=%s',
+    async (status, shouldProcess) => {
+      const setupResult = setup();
+      const records = canonicalRecords();
+      records.application.status = status;
+      setupResult.resultRepo.findOne.mockResolvedValue(records.result);
+      setupResult.cvRepo.findOne.mockResolvedValue(records.cv);
+      setupResult.jobRepo.findOne.mockResolvedValue(records.job);
+      setupResult.companyRepo.findOne.mockResolvedValue(records.company);
+      setupResult.applicationRepo.findOne.mockResolvedValue(
+        records.application,
+      );
+      setupResult.aiServiceClient.matchCv.mockResolvedValue({
+        overall_score: 0.77,
+        matched_skills: ['TypeScript'],
+        missing_required_skills: [],
+        strengths: [],
+        gaps: [],
+        explanation: 'matched',
+        scoring_version: 'cv-job-match-v3',
+        semantic_component_version: 'v1',
+        degraded: false,
+        components: {},
+      });
+
+      const outcome = await setupResult.processor.handleProcessCV({
+        data,
+        attemptsMade: 0,
+      } as any);
+      if (shouldProcess) {
+        expect(outcome).toEqual({ success: true, matchScore: 0.77 });
+        expect(setupResult.aiServiceClient.matchCv).toHaveBeenCalledTimes(1);
+      } else {
+        expect(outcome).toEqual({ success: false, stale: true });
+        expect(setupResult.aiServiceClient.matchCv).not.toHaveBeenCalled();
+      }
+    },
+  );
 });
