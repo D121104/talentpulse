@@ -636,9 +636,9 @@ export const en = {
       aiMatchedSkills: 'Matched Skills',
     },
     searchCvTab: {
-      jobContext: 'Job for stored CV match score (optional)',
-      noJobContext: 'No job selected — browse without scores',
-      scoreScope: 'Scores are stored results for this exact CV and job, available only through an authorized application. Selecting a job does not run AI or grant permission.',
+      jobContext: 'Filter by job & view stored CV match score (optional)',
+      noJobContext: 'No job selected — browse all profiles',
+      scoreScope: 'Selecting a job filters and prioritizes profiles matching its skills or role; stored AI scores appear only for authorized applications without running new AI analysis.',
       jobsLoading: 'Loading jobs…',
       jobsFailed: 'Could not load jobs. You can still search without a job.',
       storedScore: 'Stored CV–job score: {{job}}',

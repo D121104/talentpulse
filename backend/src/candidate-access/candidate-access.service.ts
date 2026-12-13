@@ -152,6 +152,306 @@ const DOMAIN_DICTIONARY: Record<string, string[]> = {
   ],
 };
 
+const JOB_TITLE_STOPWORDS = new Set([
+  'senior',
+  'junior',
+  'middle',
+  'mid',
+  'fresher',
+  'intern',
+  'internship',
+  'lead',
+  'leader',
+  'staff',
+  'principal',
+  'associate',
+  'entry',
+  'developer',
+  'engineer',
+  'specialist',
+  'executive',
+  'coordinator',
+  'manager',
+  'director',
+  'operator',
+  'officer',
+  'architect',
+  'chuyên',
+  'viên',
+  'nhân',
+  'thực',
+  'tập',
+  'sinh',
+  'trưởng',
+  'phòng',
+  'nhóm',
+  'quản',
+  'lý',
+  'cao',
+  'cấp',
+  'kỹ',
+  'sư',
+  'lập',
+  'trình',
+  'cộng',
+  'tác',
+  'tư',
+  'vấn',
+  'tuyển',
+  'dụng',
+  'tại',
+  'và',
+  'với',
+  'cho',
+  'theo',
+  'làm',
+  'việc',
+  'vị',
+  'trí',
+  'lương',
+  'hấp',
+  'dẫn',
+  'toàn',
+  'thời',
+  'gian',
+  'bán',
+  'hồ',
+  'sơ',
+  'for',
+  'with',
+  'and',
+  'the',
+  'or',
+  'in',
+  'on',
+  'of',
+  'to',
+]);
+
+const JOB_TITLE_MULTIWORD_PHRASES = [
+  'bất động sản',
+  'môi giới',
+  'bán hàng',
+  'chăm sóc khách hàng',
+  'phát triển thị trường',
+  'kinh doanh',
+  'kế toán tổng hợp',
+  'kế toán trưởng',
+  'kế toán',
+  'kiểm toán',
+  'tài chính',
+  'ngân hàng',
+  'bảo hiểm',
+  'nhân sự',
+  'hành chính',
+  'pháp chế',
+  'đào tạo',
+  'xuất nhập khẩu',
+  'kho vận',
+  'vận tải',
+  'vận hành',
+  'supply chain',
+  'digital marketing',
+  'performance marketing',
+  'content marketing',
+  'social media',
+  'truyền thông',
+  'sự kiện',
+  'báo chí',
+  'google ads',
+  'facebook ads',
+  'tiktok ads',
+  'thiết kế',
+  'đồ họa',
+  'nội thất',
+  'kiến trúc',
+  'xây dựng',
+  'cơ khí',
+  'điện tử',
+  'phần mềm',
+  'công nghệ thông tin',
+  'kiểm thử',
+  'phân tích nghiệp vụ',
+  'data quality',
+  'data analyst',
+  'data engineer',
+  'business analyst',
+  'machine learning',
+  'deep learning',
+  'full stack',
+  'full-stack',
+  'front end',
+  'front-end',
+  'back end',
+  'back-end',
+  'ui/ux',
+  'product design',
+  'product designer',
+  'spring boot',
+  '.net core',
+  'react native',
+  'node.js',
+  'next.js',
+  'vue.js',
+  'ci/cd',
+];
+
+const HAS_VIETNAMESE_DIACRITIC =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+const TECH_ALIAS_MAP: Record<string, { all: string[]; skillsOnly?: string[] }> = {
+  nodejs: { all: ['nodejs', 'node.js', 'node js'] },
+  'node.js': { all: ['nodejs', 'node.js', 'node js'] },
+  'node js': { all: ['nodejs', 'node.js', 'node js'] },
+  reactjs: { all: ['reactjs', 'react.js', 'react'] },
+  'react.js': { all: ['reactjs', 'react.js', 'react'] },
+  react: { all: ['reactjs', 'react.js', 'react'] },
+  nextjs: { all: ['nextjs', 'next.js'] },
+  'next.js': { all: ['nextjs', 'next.js'] },
+  vuejs: { all: ['vuejs', 'vue.js', 'vue'] },
+  'vue.js': { all: ['vuejs', 'vue.js', 'vue'] },
+  expressjs: { all: ['expressjs', 'express.js'] },
+  'express.js': { all: ['expressjs', 'express.js'] },
+  typescript: { all: ['typescript'], skillsOnly: ['ts'] },
+  javascript: { all: ['javascript'], skillsOnly: ['js'] },
+  postgresql: { all: ['postgresql', 'postgres'] },
+  postgres: { all: ['postgresql', 'postgres'] },
+  golang: { all: ['golang'], skillsOnly: ['go'] },
+  'ci/cd': { all: ['ci/cd', 'ci cd', 'cicd'] },
+  cicd: { all: ['ci/cd', 'ci cd', 'cicd'] },
+  'ui/ux': { all: ['ui/ux', 'ui ux', 'ui-ux'] },
+  uiux: { all: ['ui/ux', 'ui ux', 'ui-ux'] },
+  '.net core': { all: ['.net core', 'dotnet core', '.net', 'dotnet'] },
+  '.net': { all: ['.net', '.net core', 'dotnet'] },
+  'c#': { all: ['c#', 'csharp'] },
+  'c++': { all: ['c++', 'cpp'] },
+  fullstack: { all: ['fullstack', 'full-stack', 'full stack'] },
+  'full-stack': { all: ['fullstack', 'full-stack', 'full stack'] },
+  'full stack': { all: ['fullstack', 'full-stack', 'full stack'] },
+  backend: { all: ['backend', 'back-end', 'back end'] },
+  'back-end': { all: ['backend', 'back-end', 'back end'] },
+  'back end': { all: ['backend', 'back-end', 'back end'] },
+  frontend: { all: ['frontend', 'front-end', 'front end'] },
+  'front-end': { all: ['frontend', 'front-end', 'front end'] },
+  'front end': { all: ['frontend', 'front-end', 'front end'] },
+  tailwindcss: { all: ['tailwindcss', 'tailwind css', 'tailwind'] },
+  telesale: { all: ['telesale', 'telesales'] },
+  telesales: { all: ['telesale', 'telesales'] },
+};
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function containsTermAtBoundary(haystack: string, rawTerm: string): boolean {
+  const term = rawTerm.trim().toLowerCase();
+  if (!term || !haystack) return false;
+  const escaped = escapeRegExp(term);
+  const pattern = new RegExp(
+    `(?:^|[\\s,;/()\\[\\]|•:\\-&"'\\n])${escaped}(?=$|[\\s,;/()\\[\\]|•:\\-&"'.,!?\\n])`,
+    'i',
+  );
+  return pattern.test(haystack);
+}
+
+function expandTermVariants(rawTerm: string): {
+  all: string[];
+  skillsOnly: string[];
+} {
+  const lower = rawTerm.trim().toLowerCase();
+  const mapped = TECH_ALIAS_MAP[lower];
+  if (mapped) return { all: mapped.all, skillsOnly: mapped.skillsOnly ?? [] };
+  return { all: [lower], skillsOnly: [] };
+}
+
+export function extractJobMatchingTerms(job: Partial<Job>): {
+  jobSkills: string[];
+  roleKeywords: string[];
+} {
+  const jobSkills: string[] = [];
+  const seenLower = new Set<string>();
+  const addSkill = (raw: unknown) => {
+    if (typeof raw !== 'string') return;
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    const lower = trimmed.toLowerCase();
+    if (!seenLower.has(lower)) {
+      seenLower.add(lower);
+      jobSkills.push(trimmed);
+    }
+  };
+
+  if (Array.isArray(job.skills)) {
+    job.skills.forEach(addSkill);
+  }
+
+  const roleKeywords: string[] = [];
+  const addRoleKw = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length < 2) return;
+    const lower = trimmed.toLowerCase();
+    if (JOB_TITLE_STOPWORDS.has(lower)) return;
+    if (!seenLower.has(lower)) {
+      seenLower.add(lower);
+      roleKeywords.push(trimmed);
+    }
+  };
+
+  const title = typeof job.name === 'string' ? job.name.trim() : '';
+  if (title) {
+    // 1. Extract parenthetical/bracketed tech stacks e.g. "(Docker / Grafana)"
+    const parenMatches = title.match(/\(([^)]+)\)|\[([^\]]+)\]/g) || [];
+    for (const block of parenMatches) {
+      const inner = block.slice(1, -1);
+      inner
+        .split(/[,;/&|+\n]+/)
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .forEach(addRoleKw);
+    }
+
+    // 2. Match known Vietnamese/English multi-word phrases in title
+    const lowerTitle = title.toLowerCase();
+    for (const phrase of JOB_TITLE_MULTIWORD_PHRASES) {
+      if (containsTermAtBoundary(lowerTitle, phrase)) {
+        addRoleKw(phrase);
+      }
+    }
+
+    // 3. Extract remaining non-syllable (ASCII tech/role) title tokens outside parentheses
+    // Single Vietnamese syllables (e.g. "Bất", "động", "sản") must stay as multi-word phrases above.
+    const addAsciiRoleKw = (token: string) => {
+      if (HAS_VIETNAMESE_DIACRITIC.test(token)) return;
+      addRoleKw(token);
+    };
+
+    const mainTitle = title
+      .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+      .trim();
+    mainTitle
+      .split(/[\s,;&|+\-\n]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 2)
+      .forEach((token) => {
+        if (token.includes('/') && !seenLower.has(token.toLowerCase())) {
+          const lowerTok = token.toLowerCase();
+          if (lowerTok === 'ui/ux' || lowerTok === 'ci/cd') {
+            addAsciiRoleKw(token);
+            return;
+          }
+          token
+            .split('/')
+            .map((p) => p.trim())
+            .forEach(addAsciiRoleKw);
+          return;
+        }
+        addAsciiRoleKw(token);
+      });
+  }
+
+  return { jobSkills, roleKeywords };
+}
+
 export function structuredExperienceYears(
   entries: unknown,
   now = new Date(),
@@ -575,6 +875,86 @@ export class CandidateAccessService {
   }
 
   /**
+   * Compute direct relevance between a candidate profile and a selected job's JD/skills.
+   */
+  private calculateJobRelevance(
+    candidateSkills: string[],
+    candidateTitle: string,
+    candidateSummaryText: string,
+    job: Job,
+  ): { hasJobCriteria: boolean; score: number; matchedKeywords: string[] } {
+    const { jobSkills, roleKeywords } = extractJobMatchingTerms(job);
+    const hasJobCriteria = jobSkills.length > 0 || roleKeywords.length > 0;
+    if (!hasJobCriteria) {
+      return { hasJobCriteria: false, score: 0, matchedKeywords: [] };
+    }
+
+    const lowerCandSkills = candidateSkills.map((s) => s.toLowerCase());
+    const lowerCandTitle = (candidateTitle || '').toLowerCase();
+    const fullCandText = `${lowerCandTitle} ${lowerCandSkills.join(
+      ' ',
+    )} ${(candidateSummaryText || '').toLowerCase()}`;
+
+    let score = 0;
+    const matchedKeywords: string[] = [];
+    const seenMatchedLower = new Set<string>();
+
+    const recordMatch = (label: string, points: number) => {
+      score += points;
+      const lower = label.toLowerCase();
+      if (!seenMatchedLower.has(lower)) {
+        seenMatchedLower.add(lower);
+        matchedKeywords.push(label);
+      }
+    };
+
+    const matchesSkillArray = (variants: {
+      all: string[];
+      skillsOnly: string[];
+    }) => {
+      const candidates = [...variants.all, ...variants.skillsOnly];
+      return lowerCandSkills.some((sk) =>
+        candidates.some(
+          (v) => sk === v || containsTermAtBoundary(sk, v),
+        ),
+      );
+    };
+
+    for (const jSkill of jobSkills) {
+      const variants = expandTermVariants(jSkill);
+      if (matchesSkillArray(variants)) {
+        recordMatch(jSkill, 25);
+      } else if (
+        variants.all.some(
+          (v) =>
+            containsTermAtBoundary(lowerCandTitle, v) ||
+            containsTermAtBoundary(fullCandText, v),
+        )
+      ) {
+        recordMatch(jSkill, 15);
+      }
+    }
+
+    for (const roleKw of roleKeywords) {
+      const variants = expandTermVariants(roleKw);
+      if (variants.all.some((v) => containsTermAtBoundary(lowerCandTitle, v))) {
+        recordMatch(roleKw, 25);
+      } else if (
+        matchesSkillArray(variants) ||
+        variants.all.some((v) => containsTermAtBoundary(fullCandText, v))
+      ) {
+        recordMatch(roleKw, 15);
+      }
+    }
+
+    return {
+      hasJobCriteria: true,
+      score: Math.min(100, score),
+      matchedKeywords,
+    };
+  }
+
+  /**
    * 1. Search Candidates with STRICT privacy preservation & Company-based Personalization.
    * Returns ONLY public profile data.
    * NEVER returns email, phone, cvUrl, pdfUrl, htmlContent, parsedText.
@@ -785,6 +1165,12 @@ export class CandidateAccessService {
     );
 
     // 1.4 Map to sanitized public profile data & compute experience and personalization match
+    const hasJobCriteria = selectedJob
+      ? (() => {
+          const terms = extractJobMatchingTerms(selectedJob);
+          return terms.jobSkills.length > 0 || terms.roleKeywords.length > 0;
+        })()
+      : false;
     const publicResults: any[] = [];
 
     for (const cv of onlineCvs) {
@@ -809,6 +1195,19 @@ export class CandidateAccessService {
       )
         continue;
       const title = cv.position || cv.title || 'Ứng viên tiềm năng';
+      const workExpText = Array.isArray(cv.workExperience)
+        ? cv.workExperience
+            .map((w: any) => `${w?.position || ''} ${w?.description || ''}`)
+            .join(' ')
+        : '';
+      const summaryText = `${cv.careerObjective || ''} ${workExpText}`.trim();
+
+      const jobMatch = selectedJob
+        ? this.calculateJobRelevance(skills, title, summaryText, selectedJob)
+        : null;
+      if (jobMatch && jobMatch.hasJobCriteria && jobMatch.score <= 0) {
+        continue;
+      }
 
       const match = this.calculateCompanyMatch(
         skills,
@@ -828,6 +1227,11 @@ export class CandidateAccessService {
         experiencePlacesCount: expStats.placesCount,
         experienceSummary: expStats.summary,
         companyMatchScore: match.score,
+        _jobMatchScore: jobMatch ? jobMatch.score : 0,
+        matchedKeywords:
+          jobMatch && jobMatch.matchedKeywords.length > 0
+            ? jobMatch.matchedKeywords
+            : undefined,
         isRecommendedForCompany: match.isRecommended,
         recommendationReason: match.reason,
         cvType: CandidateAccessType.ONLINE_CV,
@@ -853,6 +1257,14 @@ export class CandidateAccessService {
       const skills = extractCandidateSkills(cv.skills);
       const expStats = parseExperienceStats(cv.experience || []);
       const title = cv.title || 'Hồ sơ CV đính kèm';
+      const summaryText = `${cv.description || ''} ${cv.parsedText || ''}`.trim();
+
+      const jobMatch = selectedJob
+        ? this.calculateJobRelevance(skills, title, summaryText, selectedJob)
+        : null;
+      if (jobMatch && jobMatch.hasJobCriteria && jobMatch.score <= 0) {
+        continue;
+      }
 
       const match = this.calculateCompanyMatch(
         skills,
@@ -872,6 +1284,11 @@ export class CandidateAccessService {
         experiencePlacesCount: expStats.placesCount,
         experienceSummary: expStats.summary,
         companyMatchScore: match.score,
+        _jobMatchScore: jobMatch ? jobMatch.score : 0,
+        matchedKeywords:
+          jobMatch && jobMatch.matchedKeywords.length > 0
+            ? jobMatch.matchedKeywords
+            : undefined,
         isRecommendedForCompany: match.isRecommended,
         recommendationReason: match.reason,
         cvType: CandidateAccessType.UPLOADED_CV,
@@ -885,11 +1302,17 @@ export class CandidateAccessService {
       });
     }
 
-    // 1.5 Sort: Boosted First -> Company Relevance Match Score DESC -> Candidate Premium -> Newest
+    // 1.5 Sort: When a job with criteria is selected, prioritize Job JD relevance DESC;
+    // otherwise Boosted First -> Company Relevance Match Score DESC -> Candidate Premium -> Newest
     publicResults.sort((a, b) => {
+      if (selectedJob && hasJobCriteria) {
+        if ((b._jobMatchScore || 0) !== (a._jobMatchScore || 0)) {
+          return (b._jobMatchScore || 0) - (a._jobMatchScore || 0);
+        }
+      }
       if (a.isBoosted && !b.isBoosted) return -1;
       if (!a.isBoosted && b.isBoosted) return 1;
-      if ((b.companyMatchScore || 0) !== (a.companyMatchScore || 0)) {
+      if (!selectedJob && (b.companyMatchScore || 0) !== (a.companyMatchScore || 0)) {
         return (b.companyMatchScore || 0) - (a.companyMatchScore || 0);
       }
       if (a.isPremium && !b.isPremium) return -1;
@@ -927,7 +1350,7 @@ export class CandidateAccessService {
         jobId: selectedJob?._id ?? null,
         jobName: selectedJob?.name ?? null,
       },
-      result: paginatedResult.map((row) => ({
+      result: paginatedResult.map(({ _jobMatchScore, ...row }) => ({
         ...row,
         // Deprecated: company keyword relevance is not a CV–Job percentage.
         companyMatchScore: null,
@@ -1188,7 +1611,7 @@ export class CandidateAccessService {
             _id: candidate._id,
             name: onlineCv.fullName || candidate.name,
             email: onlineCv.email || candidate.email,
-            phone: onlineCv.phone || candidate.gender || 'Chưa cập nhật',
+            phone: onlineCv.phone || 'Chưa cập nhật',
             address: onlineCv.address || candidate.address || 'Chưa cập nhật',
             avatar: onlineCv.avatar || candidate.avatar || null,
           },
@@ -1218,14 +1641,25 @@ export class CandidateAccessService {
       }
 
       if (dto.cvType === CandidateAccessType.UPLOADED_CV && userCv) {
+        const searchableOnlineCv = await manager.findOne(OnlineCV, {
+          where: {
+            userId: candidateUserId,
+            isDeleted: false,
+            isSearchable: true,
+          },
+          order: { updatedAt: 'DESC' },
+        });
         return {
           isNewUnlock,
           candidate: {
             _id: candidate._id,
             name: candidate.name,
             email: candidate.email,
-            phone: candidate.gender || 'Chưa cập nhật',
-            address: candidate.address || 'Chưa cập nhật',
+            phone: searchableOnlineCv?.phone || 'Chưa cập nhật',
+            address:
+              searchableOnlineCv?.address ||
+              candidate.address ||
+              'Chưa cập nhật',
             avatar: candidate.avatar || null,
           },
           cv: {

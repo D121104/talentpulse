@@ -635,9 +635,9 @@ export const vi = {
       aiMatchedSkills: 'Kỹ năng đáp ứng',
     },
     searchCvTab: {
-      jobContext: 'Công việc để xem điểm CV đã lưu (không bắt buộc)',
-      noJobContext: 'Chưa chọn công việc — xem hồ sơ không có điểm',
-      scoreScope: 'Điểm là kết quả đã lưu cho đúng CV và công việc, chỉ có khi đơn ứng tuyển cho phép phân tích AI. Chọn công việc không chạy AI hoặc cấp quyền phân tích.',
+      jobContext: 'Lọc theo tin tuyển dụng & xem điểm CV đã lưu (không bắt buộc)',
+      noJobContext: 'Chưa chọn công việc — xem toàn bộ hồ sơ',
+      scoreScope: 'Khi chọn công việc, hệ thống lọc và xếp ưu tiên hồ sơ có kỹ năng hoặc vị trí khớp JD; điểm AI chỉ hiện với hồ sơ đã nộp đơn và cho phép AI chấm điểm.',
       jobsLoading: 'Đang tải công việc…',
       jobsFailed: 'Không thể tải công việc. Bạn vẫn có thể tìm hồ sơ không kèm công việc.',
       storedScore: 'Điểm CV–công việc đã lưu: {{job}}',

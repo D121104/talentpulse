@@ -503,4 +503,216 @@ describe('advanced candidate search', () => {
       expect((await validate(dto)).length).toBeGreaterThan(0);
     },
   );
+
+  it('filters out unrelated profiles and prioritizes JD skill/role match over unrelated boost when jobId has criteria', async () => {
+    const devopsStrong = {
+      _id: 'cv-devops',
+      user: { _id: 'u1', name: 'Pham Quang Duc', isPremium: false },
+      position: 'Senior DevOps & Cloud Architect',
+      title: 'CV - DevOps',
+      skills: [{ name: 'Docker' }, { name: 'Kubernetes' }, { name: 'AWS' }, { name: 'Linux' }, { name: 'CI/CD' }],
+      careerObjective: 'Building monitoring pipelines with Grafana & Prometheus',
+      workExperience: [],
+      createdAt: new Date(2025, 0, 1),
+    };
+    const backendDockerBoosted = {
+      _id: 'cv-backend-boosted',
+      user: {
+        _id: 'u2',
+        name: 'Nguyen Van Backend',
+        isPremium: true,
+        boostExpiresAt: new Date(Date.now() + 86400000),
+      },
+      position: 'Backend Engineer (JavaScript / NodeJS)',
+      title: 'CV - Backend',
+      skills: [{ name: 'NodeJS' }, { name: 'Docker' }, { name: 'JavaScript' }],
+      careerObjective: 'RESTful API development',
+      workExperience: [],
+      createdAt: new Date(2025, 0, 2),
+    };
+    const realEstateBoosted = {
+      _id: 'cv-bds-boosted',
+      user: {
+        _id: 'u3',
+        name: 'Nguyen Hoang Nam',
+        isPremium: true,
+        boostExpiresAt: new Date(Date.now() + 86400000),
+      },
+      position: 'Chuyên viên Tư vấn Bất động sản Cao cấp',
+      title: 'CV - BĐS',
+      skills: [{ name: 'Bất động sản' }, { name: 'Telesale' }, { name: 'Bán hàng' }],
+      careerObjective: 'Tư vấn dự án căn hộ cao cấp',
+      workExperience: [],
+      createdAt: new Date(2025, 0, 3),
+    };
+
+    const { service } = harness([realEstateBoosted, backendDockerBoosted, devopsStrong]);
+    const job = Object.assign(new Job(), {
+      _id: 'job-devops',
+      name: 'DevOps & Monitoring Engineer (Docker / Grafana)',
+      skills: ['Linux', 'Docker', 'Kubernetes', 'CI/CD', 'Prometheus', 'AWS'],
+      company: { _id: 'company' } as Company,
+    });
+    const applications = { find: jest.fn().mockResolvedValue([]) };
+    Object.assign(service, {
+      getCompanyRecruitmentProfile: jest.fn().mockResolvedValue({ companyId: 'company', jobCount: 1 }),
+      jobRepo: { findOne: jest.fn().mockResolvedValue(job) },
+      dataSource: { getRepository: () => applications },
+    });
+
+    const res = await service.searchCandidates({ jobId: 'job-devops' }, { _id: 'hr' } as never);
+    expect(res.result.map((r) => r.cvId)).toEqual(['cv-devops', 'cv-backend-boosted']);
+    expect(res.result[0].matchedKeywords).toEqual(
+      expect.arrayContaining(['Linux', 'Docker', 'Kubernetes', 'CI/CD', 'AWS', 'DevOps', 'Monitoring', 'Grafana']),
+    );
+    expect(res.result[1].matchedKeywords).toEqual(['Docker']);
+  });
+
+  it('does not falsely match JavaScript when job requires Java', async () => {
+    const jsCandidate = {
+      _id: 'cv-js',
+      user: { _id: 'u-js', name: 'JS Dev' },
+      position: 'Frontend React JavaScript Developer',
+      skills: [{ name: 'JavaScript' }, { name: 'React' }],
+      careerObjective: 'Frontend web apps',
+      workExperience: [],
+      createdAt: new Date(2025, 0, 1),
+    };
+    const javaCandidate = {
+      _id: 'cv-java',
+      user: { _id: 'u-java', name: 'Java Dev' },
+      position: 'Backend Java Developer',
+      skills: [{ name: 'Java' }, { name: 'Spring Boot' }, { name: 'PostgreSQL' }],
+      careerObjective: 'Backend microservices',
+      workExperience: [],
+      createdAt: new Date(2025, 0, 1),
+    };
+
+    const { service } = harness([jsCandidate, javaCandidate]);
+    const job = Object.assign(new Job(), {
+      _id: 'job-java',
+      name: 'Backend Developer (Java / PostgreSQL)',
+      skills: ['Java', 'Spring Boot', 'PostgreSQL'],
+      company: { _id: 'company' } as Company,
+    });
+    Object.assign(service, {
+      getCompanyRecruitmentProfile: jest.fn().mockResolvedValue({ companyId: 'company', jobCount: 1 }),
+      jobRepo: { findOne: jest.fn().mockResolvedValue(job) },
+      dataSource: { getRepository: () => ({ find: jest.fn().mockResolvedValue([]) }) },
+    });
+
+    const res = await service.searchCandidates({ jobId: 'job-java' }, { _id: 'hr' } as never);
+    expect(res.result.map((r) => r.cvId)).toEqual(['cv-java']);
+  });
+
+  it('keeps Vietnamese multi-word phrases intact without splitting into stray syllables', async () => {
+    const bdsCandidate = {
+      _id: 'cv-bds',
+      user: { _id: 'u-bds', name: 'Nguyen Hoang Nam' },
+      position: 'Trưởng nhóm Kinh doanh Bất động sản',
+      skills: [{ name: 'Bất động sản' }, { name: 'Kinh doanh' }],
+      careerObjective: 'Tư vấn bán hàng dự án cao cấp',
+      workExperience: [],
+      createdAt: new Date(2025, 0, 1),
+    };
+    const hrCandidate = {
+      _id: 'cv-hr',
+      user: { _id: 'u-hr', name: 'Le Van Thinh' },
+      position: 'Chuyên viên C&B & Pháp chế Lao động',
+      skills: [{ name: 'Nhân sự' }, { name: 'Luật lao động' }],
+      careerObjective: 'Quản trị lao động tiền lương',
+      workExperience: [],
+      createdAt: new Date(2025, 0, 1),
+    };
+    const fullstackUploaded = {
+      _id: 'ucv-fs',
+      user: { _id: 'u-fs', name: 'Fullstack Dev' },
+      title: 'CV - Fullstack',
+      skills: ['React', 'NodeJS'],
+      parsedText: 'HOẠT ĐỘNG & DỰ ÁN\nSản phẩm web React',
+      createdAt: new Date(2025, 0, 1),
+    };
+
+    const { service } = harness([bdsCandidate, hrCandidate], [fullstackUploaded]);
+    const job = Object.assign(new Job(), {
+      _id: 'job-bds',
+      name: 'Chuyên viên Tư vấn Bất động sản Cao cấp',
+      skills: ['Bất động sản', 'Tư vấn', 'Bán hàng', 'Giao tiếp', 'Kinh doanh'],
+      company: { _id: 'company' } as Company,
+    });
+    Object.assign(service, {
+      getCompanyRecruitmentProfile: jest.fn().mockResolvedValue({ companyId: 'company', jobCount: 1 }),
+      jobRepo: { findOne: jest.fn().mockResolvedValue(job) },
+      dataSource: { getRepository: () => ({ find: jest.fn().mockResolvedValue([]) }) },
+    });
+
+    const res = await service.searchCandidates({ jobId: 'job-bds' }, { _id: 'hr' } as never);
+    expect(res.result.map((r) => r.cvId)).toEqual(['cv-bds']);
+    expect(res.result[0].matchedKeywords).toEqual(
+      expect.arrayContaining(['Bất động sản', 'Kinh doanh', 'Tư vấn', 'Bán hàng']),
+    );
+    expect(res.result[0].matchedKeywords).not.toEqual(
+      expect.arrayContaining(['Bất', 'động', 'sản']),
+    );
+  });
+
+  it('never leaks candidate.gender as phone when unlocking ONLINE_CV or UPLOADED_CV', async () => {
+    const candidate = {
+      _id: 'cand-1',
+      name: 'Trần Thị Minh Anh',
+      email: 'minhanh.tran.backend@talentpulse.com',
+      gender: 'female',
+      address: 'Quận 1, TP.HCM',
+      allowRecruiterSearch: true,
+      isDeleted: false,
+    };
+    const uploadedCv = {
+      _id: 'ucv-1',
+      userId: 'cand-1',
+      title: 'CV_Trần_Thị_Minh_Anh_2026.pdf',
+      fileType: 'PDF',
+      url: 'https://example.com/cv.pdf',
+      skills: ['NestJS'],
+      isDeleted: false,
+      isSearchable: true,
+    };
+    const onlineCvNoPhone = {
+      _id: 'ocv-1',
+      userId: 'cand-1',
+      fullName: 'Trần Thị Minh Anh',
+      email: 'minhanh.tran.backend@talentpulse.com',
+      phone: null,
+      address: 'Quận 1, TP.HCM',
+      isDeleted: false,
+      isSearchable: true,
+    };
+
+    const makeManager = (onlineCvResult: any) => ({
+      query: jest.fn().mockResolvedValue([]),
+      findOne: jest.fn((entity: any) => {
+        if (entity?.name === 'User') return Promise.resolve(candidate);
+        if (entity?.name === 'UserCV') return Promise.resolve(uploadedCv);
+        if (entity?.name === 'OnlineCV') return Promise.resolve(onlineCvResult);
+        if (entity?.name === 'CandidateAccess') return Promise.resolve({ _id: 'existing' });
+        return Promise.resolve(null);
+      }),
+    });
+
+    const serviceUploaded = Object.assign(Object.create(CandidateAccessService.prototype), {
+      dataSource: { transaction: (cb: any) => cb(makeManager(onlineCvNoPhone)) },
+    });
+    const resUploaded = await serviceUploaded.unlockCandidate(
+      'cand-1',
+      { cvType: 'UPLOADED_CV' as any, cvId: 'ucv-1' },
+      { _id: 'hr-1' } as never,
+    );
+    expect(resUploaded.candidate.phone).toBe('Chưa cập nhật');
+
+    const resOnline = await serviceUploaded.unlockCandidate(
+      'cand-1',
+      { cvType: 'ONLINE_CV' as any, cvId: 'ocv-1' },
+      { _id: 'hr-1' } as never,
+    );
+    expect(resOnline.candidate.phone).toBe('Chưa cập nhật');
+  });
 });

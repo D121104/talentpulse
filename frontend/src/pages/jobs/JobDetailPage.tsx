@@ -58,7 +58,11 @@ export default function JobDetailPage() {
   const [relatedJobs, setRelatedJobs] = useState<JobItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
-  const [appliedInfo, setAppliedInfo] = useState<{ applied: boolean; date?: string } | null>(null);
+  const [appliedInfo, setAppliedInfo] = useState<{
+    applied: boolean;
+    status?: string;
+    date?: string;
+  } | null>(null);
 
   // Apply Modal
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
@@ -137,6 +141,7 @@ export default function JobDetailPage() {
             if (currentApp) {
               setAppliedInfo({
                 applied: true,
+                status: currentApp.status,
                 date: new Date(currentApp.createdAt).toLocaleDateString('vi-VN'),
               });
             } else {
@@ -292,6 +297,17 @@ export default function JobDetailPage() {
     ? new Date(job.endDate).toLocaleDateString('vi-VN')
     : 'Tuyển liên tục';
 
+  const isAppliedLocked = Boolean(
+    appliedInfo?.applied && appliedInfo.status !== 'REJECTED',
+  );
+  const applyButtonLabel = appliedInfo?.applied
+    ? appliedInfo.status === 'REJECTED'
+      ? 'Ứng tuyển lại'
+      : appliedInfo.status === 'WITHDRAWN'
+      ? 'Đã rút đơn'
+      : 'Đã ứng tuyển'
+    : 'Ứng tuyển ngay';
+
   return (
     <div className="flex min-h-screen flex-col bg-[#f4f7fa] dark:bg-slate-950 font-sans">
       <Header />
@@ -433,11 +449,21 @@ export default function JobDetailPage() {
                 <div className="mt-5 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
+                    disabled={isAppliedLocked}
                     onClick={() => setIsApplyModalOpen(true)}
-                    className="flex-1 min-w-[200px] py-3 px-8 bg-primary hover:bg-primary-dark active:scale-[0.98] text-white text-sm sm:text-base font-bold rounded-xl shadow-md shadow-primary/25 hover:shadow-primary/35 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    title={
+                      isAppliedLocked
+                        ? 'Chỉ có thể ứng tuyển lại khi hồ sơ trước đó bị từ chối.'
+                        : undefined
+                    }
+                    className={`flex-1 min-w-[200px] py-3 px-8 text-sm sm:text-base font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
+                      isAppliedLocked
+                        ? 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400 cursor-not-allowed'
+                        : 'bg-primary hover:bg-primary-dark active:scale-[0.98] text-white shadow-md shadow-primary/25 hover:shadow-primary/35 cursor-pointer'
+                    }`}
                   >
                     <Send className="w-4 h-4" />
-                    <span>{appliedInfo?.applied ? 'Ứng tuyển lại' : 'Ứng tuyển ngay'}</span>
+                    <span>{applyButtonLabel}</span>
                   </button>
 
                   <button
@@ -605,11 +631,21 @@ export default function JobDetailPage() {
                   <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <button
                       type="button"
+                      disabled={isAppliedLocked}
                       onClick={() => setIsApplyModalOpen(true)}
-                      className="px-8 py-3 bg-primary hover:bg-primary-dark active:scale-[0.98] text-white text-sm font-bold rounded-xl shadow-md shadow-primary/25 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      title={
+                        isAppliedLocked
+                          ? 'Chỉ có thể ứng tuyển lại khi hồ sơ trước đó bị từ chối.'
+                          : undefined
+                      }
+                      className={`px-8 py-3 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
+                        isAppliedLocked
+                          ? 'bg-slate-200 text-slate-500 dark:bg-slate-800 dark:text-slate-400 cursor-not-allowed'
+                          : 'bg-primary hover:bg-primary-dark active:scale-[0.98] text-white shadow-md shadow-primary/25 cursor-pointer'
+                      }`}
                     >
                       <Send className="w-4 h-4" />
-                      <span>{appliedInfo?.applied ? 'Ứng tuyển lại' : 'Ứng tuyển ngay'}</span>
+                      <span>{applyButtonLabel}</span>
                     </button>
 
                     <button
@@ -981,6 +1017,7 @@ export default function JobDetailPage() {
         onSuccess={() => {
           setAppliedInfo({
             applied: true,
+            status: 'PENDING',
             date: new Date().toLocaleDateString('vi-VN'),
           });
         }}

@@ -250,7 +250,7 @@ const getApplicationAiBadgeMeta = (
         className:
           'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400',
         title:
-          'Điểm AI chỉ hiển thị khi hồ sơ đang ở trạng thái Chờ xử lý, Đã xem, Cân nhắc hoặc Phù hợp và dữ liệu CV còn hợp lệ',
+          'Điểm AI chỉ hiển thị khi hồ sơ đang ở trạng thái Chờ xử lý, Đã xem, Cân nhắc, Phỏng vấn hoặc Phù hợp và dữ liệu CV còn hợp lệ',
       };
   }
 };

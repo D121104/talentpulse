@@ -1,5 +1,5 @@
 import { ApplicationsService } from 'src/applications/applications.service';
-import { ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { IsNull, Repository } from 'typeorm';
 import { AiCvConsentsService } from 'src/ai-consents/ai-cv-consents.service';
 import {
@@ -210,6 +210,7 @@ function createHarness({
       _id: ids.application,
       createdAt,
     })),
+    find: jest.fn().mockResolvedValue([]),
     findOne: jest.fn(),
     save: jest.fn(async (entity) => entity),
     update: jest.fn().mockResolvedValue(undefined),
@@ -437,6 +438,50 @@ describe('ApplicationsService.create AI ranking consent fencing', () => {
       );
     },
   );
+
+  it('blocks re-applying unless the latest application status is REJECTED', async () => {
+    for (const status of [
+      ApplicationStatus.PENDING,
+      ApplicationStatus.REVIEWING,
+      ApplicationStatus.INTERVIEWING,
+      ApplicationStatus.SUITABLE,
+      ApplicationStatus.WITHDRAWN,
+    ]) {
+      const harness = createHarness();
+      harness.applicationRepo.find.mockResolvedValue([
+        { _id: ids.application, status },
+      ]);
+
+      await expect(
+        harness.service.create(
+          {
+            cvId: ids.cv,
+            jobId: ids.job,
+            companyId: ids.company,
+            aiRankingConsent: false,
+          } as any,
+          user,
+        ),
+      ).rejects.toThrow(BadRequestException);
+    }
+
+    const rejectedHarness = createHarness();
+    rejectedHarness.applicationRepo.find.mockResolvedValue([
+      { _id: ids.application, status: ApplicationStatus.REJECTED },
+    ]);
+
+    await expect(
+      rejectedHarness.service.create(
+        {
+          cvId: ids.cv,
+          jobId: ids.job,
+          companyId: ids.company,
+          aiRankingConsent: false,
+        } as any,
+        user,
+      ),
+    ).resolves.toMatchObject({ _id: ids.application });
+  });
 
   it('binds consented submissions to the opt-in policy text and version', () => {
     expect(getApplicationAiRankingConsentPolicy()).toEqual({

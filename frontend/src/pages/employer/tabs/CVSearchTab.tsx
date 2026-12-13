@@ -33,6 +33,118 @@ import { formatDate } from '../../../lib/dateUtils';
 import { UserAvatar } from '../../../components/common/UserAvatar';
 import { candidateSearchQuery, emptyCandidateSearch } from '../../../lib/candidateSearch';
 import { analysisTexts, storedCandidateScore } from '../../../lib/hrMatchingAnalysis';
+import {
+  SearchSuggestionInput,
+  type SearchSuggestionOption,
+} from '../components/SearchSuggestionInput';
+
+const KEYWORD_SUGGESTIONS: SearchSuggestionOption[] = [
+  { value: 'Backend Developer', hint: 'IT / Phần mềm' },
+  { value: 'Frontend Developer', hint: 'React / TypeScript' },
+  { value: 'Fullstack Engineer', hint: 'NestJS / React' },
+  { value: 'DevOps Engineer', hint: 'Docker / K8s' },
+  { value: 'AI Engineer', hint: 'Python / LLM' },
+  { value: 'UI/UX Designer', hint: 'Figma / Design' },
+  { value: 'Digital Marketing', hint: 'Ads / SEO' },
+  { value: 'Chuyên viên Tư vấn Bất động sản', hint: 'Sales / BĐS' },
+  { value: 'Kế toán tổng hợp', hint: 'Tài chính' },
+  { value: 'Nhân sự', hint: 'HR / C&B' },
+];
+
+const SKILL_SUGGESTIONS: SearchSuggestionOption[] = [
+  { value: 'React', hint: 'Frontend' },
+  { value: 'TypeScript', hint: 'Frontend / Backend' },
+  { value: 'NodeJS', hint: 'Backend' },
+  { value: 'NestJS', hint: 'Backend' },
+  { value: 'Java', hint: 'Backend' },
+  { value: 'Spring Boot', hint: 'Backend' },
+  { value: 'PostgreSQL', hint: 'Database' },
+  { value: 'Docker', hint: 'DevOps' },
+  { value: 'Kubernetes', hint: 'DevOps' },
+  { value: 'AWS', hint: 'Cloud' },
+  { value: 'Python', hint: 'AI / Backend' },
+  { value: 'Figma', hint: 'UI/UX' },
+  { value: 'SEO', hint: 'Marketing' },
+  { value: 'Bất động sản', hint: 'Sales' },
+];
+
+const LOCATION_SUGGESTIONS: SearchSuggestionOption[] = [
+  { value: 'Hà Nội' },
+  { value: 'TP. Hồ Chí Minh' },
+  { value: 'Đà Nẵng' },
+  { value: 'Cầu Giấy, Hà Nội' },
+  { value: 'Quận 1, TP. Hồ Chí Minh' },
+  { value: 'Bình Dương' },
+  { value: 'Hải Phòng' },
+];
+
+const EDUCATION_SUGGESTIONS: SearchSuggestionOption[] = [
+  { value: 'Đại học Bách Khoa' },
+  { value: 'Đại học Quốc gia' },
+  { value: 'Đại học Khoa học Tự nhiên' },
+  { value: 'Đại học FPT' },
+  { value: 'Công nghệ Thông tin', hint: 'Chuyên ngành' },
+  { value: 'Khoa học Máy tính', hint: 'Chuyên ngành' },
+  { value: 'Kỹ thuật Phần mềm', hint: 'Chuyên ngành' },
+  { value: 'Quản trị Kinh doanh', hint: 'Chuyên ngành' },
+];
+
+const MIN_EXPERIENCE_SUGGESTIONS: SearchSuggestionOption[] = [
+  { value: '0', label: '0 năm', hint: 'Mới tốt nghiệp / Fresher' },
+  { value: '1', label: '1 năm', hint: 'Junior' },
+  { value: '2', label: '2 năm', hint: 'Junior – Middle' },
+  { value: '3', label: '3 năm', hint: 'Middle' },
+  { value: '5', label: '5 năm', hint: 'Senior' },
+];
+
+const MAX_EXPERIENCE_SUGGESTIONS: SearchSuggestionOption[] = [
+  { value: '1', label: '1 năm', hint: 'Tối đa 1 năm' },
+  { value: '2', label: '2 năm', hint: 'Tối đa 2 năm' },
+  { value: '3', label: '3 năm', hint: 'Tối đa 3 năm' },
+  { value: '5', label: '5 năm', hint: 'Tối đa 5 năm' },
+  { value: '10', label: '10 năm', hint: 'Tối đa 10 năm' },
+];
+
+const MIN_SALARY_SUGGESTIONS: SearchSuggestionOption[] = [
+  { value: '8000000', label: '8.000.000 đ/tháng' },
+  { value: '10000000', label: '10.000.000 đ/tháng' },
+  { value: '15000000', label: '15.000.000 đ/tháng' },
+  { value: '20000000', label: '20.000.000 đ/tháng' },
+  { value: '30000000', label: '30.000.000 đ/tháng' },
+  { value: '40000000', label: '40.000.000 đ/tháng' },
+];
+
+const MAX_SALARY_SUGGESTIONS: SearchSuggestionOption[] = [
+  { value: '15000000', label: '15.000.000 đ/tháng' },
+  { value: '20000000', label: '20.000.000 đ/tháng' },
+  { value: '30000000', label: '30.000.000 đ/tháng' },
+  { value: '40000000', label: '40.000.000 đ/tháng' },
+  { value: '50000000', label: '50.000.000 đ/tháng' },
+  { value: '80000000', label: '80.000.000 đ/tháng' },
+];
+
+const ADVANCED_FIELD_CONFIG = {
+  education: {
+    placeholder: 'Ví dụ: Bách Khoa, Công nghệ Thông tin...',
+    suggestions: EDUCATION_SUGGESTIONS,
+  },
+  minExperienceYears: {
+    placeholder: 'Ví dụ: 1',
+    suggestions: MIN_EXPERIENCE_SUGGESTIONS,
+  },
+  maxExperienceYears: {
+    placeholder: 'Ví dụ: 5',
+    suggestions: MAX_EXPERIENCE_SUGGESTIONS,
+  },
+  minExpectedSalary: {
+    placeholder: 'Ví dụ: 10000000',
+    suggestions: MIN_SALARY_SUGGESTIONS,
+  },
+  maxExpectedSalary: {
+    placeholder: 'Ví dụ: 30000000',
+    suggestions: MAX_SALARY_SUGGESTIONS,
+  },
+} as const;
 
 interface CVSearchTabProps {
   accessToken: string | null;
@@ -320,7 +432,11 @@ export function CVSearchTab({
           <div className="space-y-2">
             <label htmlFor="candidate-job-context" className="text-xs font-bold text-slate-700 dark:text-slate-300">{t('employer.searchCvTab.jobContext')}</label>
             <select id="candidate-job-context" value={searchCriteria.jobId} disabled={jobsLoading || isSearching}
-              onChange={e => setSearchCriteria({ ...searchCriteria, jobId: e.target.value })}
+              onChange={e => {
+                const nextCriteria = { ...searchCriteria, jobId: e.target.value };
+                setSearchCriteria(nextCriteria);
+                void performSearch(1, nextCriteria);
+              }}
               aria-describedby="candidate-score-scope"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800">
               <option value="">{t('employer.searchCvTab.noJobContext')}</option>
@@ -336,16 +452,15 @@ export function CVSearchTab({
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 Từ khóa / Vị trí / Mục tiêu
               </label>
-              <div className="relative">
-                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchCriteria.keyword}
-                  onChange={(e) => setSearchCriteria({ ...searchCriteria, keyword: e.target.value })}
-                  placeholder="Ví dụ: Backend Developer, Trưởng phòng..."
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:bg-white focus:outline-none dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-800 dark:focus:border-primary transition-colors"
-                />
-              </div>
+              <SearchSuggestionInput
+                value={searchCriteria.keyword}
+                onChangeValue={(val) =>
+                  setSearchCriteria({ ...searchCriteria, keyword: val })
+                }
+                suggestions={KEYWORD_SUGGESTIONS}
+                placeholder="Ví dụ: Backend Developer, Trưởng phòng..."
+                leftIcon={<Search className="h-4 w-4" />}
+              />
             </div>
 
             {/* Skills */}
@@ -353,14 +468,16 @@ export function CVSearchTab({
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 Kỹ năng chuyên môn
               </label>
-              <input
-                type="text"
+              <SearchSuggestionInput
                 value={searchCriteria.skills}
                 disabled={!canUseAdvancedSearch}
-                aria-describedby="advanced-search-status"
-                onChange={(e) => setSearchCriteria({ ...searchCriteria, skills: e.target.value })}
+                ariaDescribedBy="advanced-search-status"
+                multiComma
+                onChangeValue={(val) =>
+                  setSearchCriteria({ ...searchCriteria, skills: val })
+                }
+                suggestions={SKILL_SUGGESTIONS}
                 placeholder="Ví dụ: React, Java, NodeJS, UI/UX..."
-                className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3.5 py-2.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:bg-white focus:outline-none dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-800 dark:focus:border-primary transition-colors"
               />
             </div>
 
@@ -369,34 +486,45 @@ export function CVSearchTab({
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                 Khu vực / Tỉnh thành
               </label>
-              <div className="relative">
-                <MapPin className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchCriteria.location}
-                  disabled={!canUseAdvancedSearch}
-                  aria-describedby="advanced-search-status"
-                  onChange={(e) => setSearchCriteria({ ...searchCriteria, location: e.target.value })}
-                  placeholder="Ví dụ: Hà Nội, TP.HCM, Đà Nẵng..."
-                  className="w-full rounded-2xl border border-slate-200 bg-slate-50/70 pl-10 pr-3.5 py-2.5 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:bg-white focus:outline-none dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-slate-800 dark:focus:border-primary transition-colors"
-                />
-              </div>
+              <SearchSuggestionInput
+                value={searchCriteria.location}
+                disabled={!canUseAdvancedSearch}
+                ariaDescribedBy="advanced-search-status"
+                onChangeValue={(val) =>
+                  setSearchCriteria({ ...searchCriteria, location: val })
+                }
+                suggestions={LOCATION_SUGGESTIONS}
+                placeholder="Ví dụ: Hà Nội, TP.HCM, Đà Nẵng..."
+                leftIcon={<MapPin className="h-4 w-4" />}
+              />
             </div>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {(['education', 'minExperienceYears', 'maxExperienceYears', 'minExpectedSalary', 'maxExpectedSalary'] as const).map((field) => (
-              <label key={field} className="space-y-1 text-xs font-bold text-slate-700 dark:text-slate-300">
-                <span>{t(`employer.searchCvTab.${field}`)}</span>
-                <input type={field === 'education' ? 'text' : 'number'}
-                  min={field === 'education' ? undefined : 0}
-                  max={field === 'education' ? undefined : field.includes('Experience') ? 100 : 2147483647}
-                  step={field.includes('Experience') ? 'any' : 1} maxLength={field === 'education' ? 200 : undefined}
-                  disabled={!canUseAdvancedSearch} value={searchCriteria[field]}
-                  onChange={(e) => setSearchCriteria({ ...searchCriteria, [field]: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800 disabled:opacity-50" />
-              </label>
-            ))}
+            {(['education', 'minExperienceYears', 'maxExperienceYears', 'minExpectedSalary', 'maxExpectedSalary'] as const).map((field) => {
+              const cfg = ADVANCED_FIELD_CONFIG[field];
+              return (
+                <div key={field} className="space-y-1 text-xs font-bold text-slate-700 dark:text-slate-300">
+                  <span>{t(`employer.searchCvTab.${field}`)}</span>
+                  <div className="mt-1">
+                    <SearchSuggestionInput
+                      type={field === 'education' ? 'text' : 'number'}
+                      min={field === 'education' ? undefined : 0}
+                      max={field === 'education' ? undefined : field.includes('Experience') ? 100 : 2147483647}
+                      step={field.includes('Experience') ? 'any' : 1}
+                      maxLength={field === 'education' ? 200 : undefined}
+                      disabled={!canUseAdvancedSearch}
+                      value={searchCriteria[field]}
+                      placeholder={cfg.placeholder}
+                      suggestions={cfg.suggestions}
+                      onChangeValue={(val) =>
+                        setSearchCriteria({ ...searchCriteria, [field]: val })
+                      }
+                    />
+                  </div>
+                </div>
+              );
+            })}
           </div>
           <p className="text-xs text-slate-500">{t('employer.searchCvTab.filterSemantics')}</p>
           {(appliedCriteria.minExpectedSalary !== '' || appliedCriteria.maxExpectedSalary !== '') && canUseAdvancedSearch &&
@@ -406,7 +534,11 @@ export function CVSearchTab({
             <div id="advanced-search-status" role="status" className="text-xs text-slate-600 dark:text-slate-300">
               <p>{t(entitlementsFailed ? 'employer.searchCvTab.entitlementsFailed' : entitlementState?.token === accessToken ? 'employer.searchCvTab.advancedLocked' : 'employer.searchCvTab.entitlementsLoading')}</p>
               {entitlementState?.token === accessToken && (
-                <button type="button" onClick={() => onNavigateTab('premium')} className="mt-2 font-bold text-primary underline">
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('premium')}
+                  className="mt-2 font-bold text-primary underline hover:text-primary-dark cursor-pointer"
+                >
                   {t('employer.searchCvTab.upgradeAdvanced')}
                 </button>
               )}
@@ -575,7 +707,12 @@ export function CVSearchTab({
                       <p>{t('employer.searchCvTab.storedScore', { job: resultJob.jobName ?? '' })}</p>
                       <p className="font-bold">{storedCandidateScore(resultJob.jobId, candidate.aiScore) ?? t(`employer.searchCvTab.scoreStates.${candidate.aiScore?.status === 'COMPLETED' ? 'MISSING' : candidate.aiScore?.status ?? 'UNAVAILABLE'}`)}</p>
                     </div>}
-                    {analysisTexts(candidate.matchedKeywords).length > 0 && <p className="text-xs text-slate-500">{t('employer.searchCvTab.matchedKeywords')}: {analysisTexts(candidate.matchedKeywords).join(', ')}</p>}
+                    {analysisTexts(candidate.matchedKeywords).length > 0 && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                        <span className="font-semibold">{t('employer.searchCvTab.matchedKeywords')}:</span>{' '}
+                        {analysisTexts(candidate.matchedKeywords).join(', ')}
+                      </p>
+                    )}
 
                     {/* Skills Badges */}
                     {candidate.skills && candidate.skills.length > 0 && (
@@ -776,25 +913,25 @@ export function CVSearchTab({
               </button>
 
               {/* Header Profile */}
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-4 pr-8">
                 <UserAvatar
                   src={unlockedModalData.candidate.avatar}
                   alt={unlockedModalData.candidate.name}
                   shape="rounded"
                   size="custom"
-                  className="h-16 w-16 rounded-2xl border border-primary/20 dark:border-primary/30 text-xl"
+                  className="h-16 w-16 shrink-0 rounded-2xl border border-primary/20 dark:border-primary/30 text-xl"
                 />
 
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white break-words">
                       {unlockedModalData.candidate.name}
                     </h2>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                       <CheckCircle2 className="h-3 w-3" /> Đã Mở Khóa
                     </span>
                   </div>
-                  <p className="text-xs font-bold text-primary dark:text-blue-400 mt-0.5">
+                  <p className="text-xs font-bold text-primary dark:text-blue-400 mt-0.5 break-words">
                     {unlockedModalData.cv.title}
                   </p>
                 </div>
@@ -806,33 +943,33 @@ export function CVSearchTab({
                   Thông Tin Liên Lạc Trực Tiếp
                 </h4>
                 <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-                  <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-primary shadow-xs dark:bg-slate-800">
+                  <div className="flex min-w-0 items-center gap-2.5 text-slate-700 dark:text-slate-200">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-primary shadow-xs dark:bg-slate-800">
                       <Phone className="h-3.5 w-3.5" />
                     </span>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="text-[10px] text-slate-400 font-medium">Số điện thoại</div>
-                      <strong className="text-sm font-black">{unlockedModalData.candidate.phone || 'Chưa cập nhật'}</strong>
+                      <strong className="block text-sm font-black break-words">{unlockedModalData.candidate.phone || 'Chưa cập nhật'}</strong>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-primary shadow-xs dark:bg-slate-800">
+                  <div className="flex min-w-0 items-center gap-2.5 text-slate-700 dark:text-slate-200">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-primary shadow-xs dark:bg-slate-800">
                       <Mail className="h-3.5 w-3.5" />
                     </span>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="text-[10px] text-slate-400 font-medium">Email liên hệ</div>
-                      <strong className="text-xs sm:text-sm font-black">{unlockedModalData.candidate.email}</strong>
+                      <strong className="block text-xs sm:text-sm font-black break-all">{unlockedModalData.candidate.email}</strong>
                     </div>
                   </div>
 
-                  <div className="sm:col-span-2 flex items-center gap-2.5 text-slate-700 dark:text-slate-200">
-                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-primary shadow-xs dark:bg-slate-800">
+                  <div className="sm:col-span-2 flex min-w-0 items-center gap-2.5 text-slate-700 dark:text-slate-200">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-primary shadow-xs dark:bg-slate-800">
                       <MapPin className="h-3.5 w-3.5" />
                     </span>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <div className="text-[10px] text-slate-400 font-medium">Địa chỉ</div>
-                      <span className="font-semibold">{unlockedModalData.candidate.address || 'Chưa cập nhật'}</span>
+                      <span className="block font-semibold break-words">{unlockedModalData.candidate.address || 'Chưa cập nhật'}</span>
                     </div>
                   </div>
                 </div>
@@ -1077,7 +1214,7 @@ export function CVSearchTab({
                 <button
                   type="button"
                   onClick={() => setShowPremiumPromptModal(false)}
-                  className="w-full sm:w-auto rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition"
+                  className="w-full sm:w-auto rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 transition cursor-pointer"
                 >
                   Để sau
                 </button>

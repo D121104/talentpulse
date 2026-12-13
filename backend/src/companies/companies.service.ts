@@ -34,6 +34,7 @@ import { ActiveJobQueryService } from 'src/active-jobs/active-job-query.service'
 import { JobIndexingService } from 'src/job-indexing/job-indexing.service';
 import { ElasticsearchService } from 'src/elasticsearch/elasticsearch.service';
 import { JobSyncPayload } from 'src/elasticsearch/job-sync.processor';
+import { CVProcessingService } from 'src/ai-matching/cv-processing.service';
 
 import { User, PremiumPlan } from 'src/users/entities/user.entity';
 
@@ -69,6 +70,9 @@ export class CompaniesService {
     @Optional()
     @InjectQueue('job-sync-es')
     private readonly jobSyncQueue?: Queue<JobSyncPayload>,
+
+    @Optional()
+    private readonly cvProcessingService?: CVProcessingService,
   ) {}
 
   // Create a new company (Admin only), invalidate Redis cache
@@ -655,6 +659,13 @@ export class CompaniesService {
     action: 'sync-job' | 'delete-job' = 'sync-job',
   ): Promise<void> {
     await this.jobIndexingService.enqueue(job._id);
+    if (action === 'sync-job') {
+      try {
+        await this.cvProcessingService?.reprocessAllCVsForJob(job._id);
+      } catch {
+        // Keep company update resilient when queue is unavailable
+      }
+    }
     try {
       if (this.jobSyncQueue) {
         await this.jobSyncQueue.add(
