@@ -169,7 +169,13 @@ describe('JobsService map search & coordinate sync', () => {
 
   it('syncs locationPoint when JobsService.update receives coordinates', async () => {
     const { service, jobRepo } = buildService({
-      nonDeletedJob: { _id: 'job-1', description: 'Old', lat: null, lon: null },
+      nonDeletedJob: {
+        _id: 'job-1',
+        description: 'Old',
+        lat: null,
+        lon: null,
+        company: { _id: 'comp-1', name: 'Test Co' },
+      },
     });
 
     await service.update(

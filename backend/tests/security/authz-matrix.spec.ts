@@ -47,8 +47,16 @@ const adminUser = {
 describe('Security & Authorization Regression Matrix', () => {
   it('POST /payments/webhook rejects payloads missing signature without upgrading order', async () => {
     const paymentOrderRepo = { findOne: jest.fn() };
+    const configService = {
+      get: jest.fn((key: string, fallback?: string) => {
+        if (key === 'PAYOS_CHECKSUM_KEY') return 'real-payos-checksum-key';
+        if (key === 'NODE_ENV') return 'production';
+        return fallback;
+      }),
+    };
     const svc = Object.assign(Object.create(PaymentsService.prototype), {
       paymentOrderRepo,
+      configService,
       logger: { warn: jest.fn(), log: jest.fn(), error: jest.fn() },
     }) as PaymentsService;
 

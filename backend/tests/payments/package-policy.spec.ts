@@ -159,7 +159,7 @@ describe('subscription business invariants', () => {
         null,
         { deleteValue: async () => undefined } as any,
         { emitPaymentStatusChanged: () => undefined } as any,
-        null,
+        { get: (_key: string, fallback = '') => fallback } as any,
         { transaction: async (fn) => fn(manager) } as any,
         { add: jest.fn(async () => ({})) } as any,
       );
