@@ -364,6 +364,35 @@ describe('Payments Module Unit Tests (Service, Controller, Gateway, Mail & VAT)'
   });
 
   describe('Mock Checkout, Real PayOS Webhook, Role Redirects & Fallback Email', () => {
+    it('uses the public frontend origin for PayOS return and cancel URLs', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          data: {
+            checkoutUrl: 'https://pay.payos.vn/checkout/test',
+            paymentLinkId: 'payment-link-1',
+          },
+        }),
+      } as Response);
+      const { service } = createPaymentsHarness({
+        PAYOS_API_KEY: 'live-api-key',
+        PAYOS_CLIENT_ID: 'live-client-id',
+        PAYOS_CHECKSUM_KEY: 'live-checksum-key',
+        URL_FRONTEND: 'https://talentpulse.dynamis-t100.io.vn/',
+      });
+
+      const created = await service.createPaymentOrder(candUserId, {
+        packageId: candPkgId,
+        planType: PremiumPlan.CANDIDATE_PREMIUM,
+        billingCycle: PaymentBillingCycle.MONTHLY,
+      });
+
+      const requestBody = JSON.parse(fetchSpy.mock.calls[0][1]?.body as string);
+      const callbackUrl = `https://talentpulse.dynamis-t100.io.vn/api/v1/payments/verify/${created.orderCode}`;
+      expect(requestBody.returnUrl).toBe(callbackUrl);
+      expect(requestBody.cancelUrl).toBe(callbackUrl);
+    });
+
     it('saves VAT fields on createPaymentOrder and forwards them to mail-queue on mock confirmation', async () => {
       const {
         service,

@@ -547,14 +547,13 @@ export class PaymentsService implements OnModuleInit {
       );
     }
 
-    const backendPort = this.configService.get<string>('PORT', '8000');
     const frontendUrl = this.configService
       .get<string>('URL_FRONTEND', 'http://localhost:5173')
       .replace(/\/$/, '');
 
-    // Callbacks
-    const returnUrl = `http://localhost:${backendPort}/api/v1/payments/verify/${orderCode}`;
-    const cancelUrl = `http://localhost:${backendPort}/api/v1/payments/verify/${orderCode}`;
+    const callbackUrl = `${frontendUrl}/api/v1/payments/verify/${orderCode}`;
+    const returnUrl = callbackUrl;
+    const cancelUrl = callbackUrl;
 
     const payosUrl = this.configService.get<string>(
       'PAYOS_URL',
