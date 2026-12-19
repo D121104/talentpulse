@@ -180,7 +180,7 @@ function createService() {
     onlineCVRepo,
     userRepo: userRepository,
     usersService: {
-      isCandidatePremium: jest.fn().mockReturnValue(false),
+      isCandidatePremium: jest.fn().mockReturnValue(true),
       getUserMaxCvLimit: jest.fn().mockReturnValue(3),
     },
     aiCvConsentsService: {

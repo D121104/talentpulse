@@ -112,7 +112,7 @@ function createExistingService() {
   }));
   const draftLifecycle = new OnlineCvDraftLifecycleService(repo);
   const usersService = {
-    isCandidatePremium: jest.fn().mockReturnValue(false),
+    isCandidatePremium: jest.fn().mockReturnValue(true),
     getUserMaxCvLimit: jest.fn().mockReturnValue(3),
   };
   const aiCvConsentsService = {

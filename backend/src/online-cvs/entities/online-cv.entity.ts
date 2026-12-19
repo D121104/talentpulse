@@ -79,7 +79,7 @@ export class OnlineCV {
   @PrimaryGeneratedColumn('uuid')
   _id: string;
 
-  @Column({ enum: ['template1', 'template2'] })
+  @Column({ type: 'varchar', length: 64, default: 'template1' })
   templateType: string;
 
   @Column({

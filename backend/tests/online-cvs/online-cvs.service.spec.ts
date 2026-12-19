@@ -165,7 +165,7 @@ function createPendingReviewService() {
     },
     configService: { get: jest.fn() },
     invalidateUserCvSkillsCache: jest.fn(),
-    usersService: { isCandidatePremium: jest.fn().mockReturnValue(false) },
+    usersService: { isCandidatePremium: jest.fn().mockReturnValue(true) },
     pdfService: { isAvailable: jest.fn().mockReturnValue(false) },
     draftLifecycle,
     generationState: new OnlineCvGenerationStateService(

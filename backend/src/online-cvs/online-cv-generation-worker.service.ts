@@ -177,10 +177,7 @@ export class OnlineCvGenerationWorkerService {
         'FAILED',
         'CONSENT_REVOKED',
       );
-    if (
-      data.templateType !== 'template1' &&
-      !this.usersService.isCandidatePremium(userEntity)
-    )
+    if (!this.usersService.isCandidatePremium(userEntity))
       return this.generationState.finishGeneration(
         data,
         'FAILED',

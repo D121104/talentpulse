@@ -23,6 +23,11 @@ import { MobileNoticeModal } from '../../components/cv/MobileNoticeModal';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { onlineCvApi } from '../../lib/cvApi';
+import {
+  canUseCandidatePremium,
+  isPremiumTemplate,
+  useCvTemplates,
+} from '../../lib/cvTemplates';
 import type { CVTemplateType } from '../../lib/cvTypes';
 
 interface TemplateItem {
@@ -175,7 +180,8 @@ export default function CVTemplatePage() {
   const [currentCvCount, setCurrentCvCount] = useState<number>(0);
   const [isMobileScreen, setIsMobileScreen] = useState(false);
 
-  const isUserPremium = Boolean(user?.isPremium);
+  const isUserPremium = canUseCandidatePremium(user);
+  const { templates: cvTemplates } = useCvTemplates();
   const maxLimit = isUserPremium ? 9999 : user?.isVerified ? 6 : 3;
 
   useEffect(() => {
@@ -225,11 +231,13 @@ export default function CVTemplatePage() {
       return;
     }
 
-    // 2. Check Premium template lock
-    if (template.isPremium && !isUserPremium) {
+    // 2. Check Premium template lock from backend registry
+    const requiresPremium =
+      isPremiumTemplate(cvTemplates, template.id) || Boolean(template.isPremium);
+    if (requiresPremium && !isUserPremium) {
       toast.info(
         'Mẫu CV Cao Cấp (Premium)',
-        'Mẫu CV này chỉ dành cho tài khoản Candidate Premium. Vui lòng nâng cấp để sử dụng 100% mẫu CV Cao Cấp.',
+        'Mẫu CV này chỉ dành cho tài khoản Candidate Premium. Vui lòng nâng cấp để sử dụng mẫu CV Cao Cấp.',
       );
       navigate('/premium');
       return;
@@ -249,7 +257,10 @@ export default function CVTemplatePage() {
       tpl.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       tpl.tags.some((tag) => tag.toLowerCase().includes(searchQuery.toLowerCase()));
     return matchCategory && matchSearch;
-  });
+  }).map((tpl) => ({
+    ...tpl,
+    isPremium: isPremiumTemplate(cvTemplates, tpl.id) || Boolean(tpl.isPremium),
+  }));
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950 font-sans">

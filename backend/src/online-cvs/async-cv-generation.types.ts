@@ -95,7 +95,7 @@ export interface CvGenerationMetadata {
   sourceVersion: string;
   consentVersion: string;
   consentPolicyHash: string;
-  templateType: 'template1' | 'template2';
+  templateType: string;
   locale: OnlineCvLocale;
   targetJobId?: string | null;
   attempts: 1;
@@ -122,7 +122,7 @@ export interface CvGenerationJobData {
   sourceVersion: string;
   consentVersion: string;
   consentPolicyHash: string;
-  templateType: 'template1' | 'template2';
+  templateType: string;
   locale: OnlineCvLocale;
   targetJobId?: string | null;
   idempotencyKeyHash: string;

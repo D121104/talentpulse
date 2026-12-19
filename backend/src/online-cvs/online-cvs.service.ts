@@ -37,6 +37,13 @@ import {
   getActiveAiCvConsentPolicy,
 } from 'src/ai-consents/ai-cv-consent.policy';
 import {
+  getActiveCvTemplates,
+  getDefaultFreeCvTemplate,
+  isPremiumCvTemplate,
+  isValidActiveCvTemplate,
+  resolveAiTemplateType,
+} from './cv-template.registry';
+import {
   AiServiceClient,
   AiServiceError,
   CvDraftRequest,
@@ -162,6 +169,18 @@ export class OnlineCVsService {
     }
   }
 
+  getAvailableTemplates() {
+    return getActiveCvTemplates();
+  }
+
+  private assertValidTemplate(templateType: string): void {
+    if (!isValidActiveCvTemplate(templateType)) {
+      throw new BadRequestException(
+        'Mẫu CV không tồn tại hoặc đã ngừng hỗ trợ',
+      );
+    }
+  }
+
   // Create a new online CV
   async create(createOnlineCVDto: CreateOnlineCVDto, user: IUser) {
     if (createOnlineCVDto.generationMode === 'EDITOR_ONLY') {
@@ -192,12 +211,9 @@ export class OnlineCVsService {
       );
     }
 
-    // 2. Enforce Premium Template Lock: Template khác template1 là mẫu Cao Cấp
-    const isPremiumTemplate =
-      createOnlineCVDto.templateType &&
-      createOnlineCVDto.templateType !== 'template1';
-
-    if (isPremiumTemplate && !isPremium) {
+    // 2. Enforce template validity and Premium template lock from registry
+    this.assertValidTemplate(createOnlineCVDto.templateType);
+    if (isPremiumCvTemplate(createOnlineCVDto.templateType) && !isPremium) {
       throw new ForbiddenException(
         'Mẫu CV Cao Cấp này chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng nâng cấp gói Premium để tạo CV với mẫu này.',
       );
@@ -325,6 +341,17 @@ export class OnlineCVsService {
         'CV đang được tạo; vui lòng chờ hoặc hủy yêu cầu',
       );
     }
+    const userInDb = await this.userRepo.findOne({
+      where: { _id: user._id, isDeleted: false },
+    });
+    if (!userInDb)
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+    if (!this.usersService.isCandidatePremium(userInDb)) {
+      throw new ForbiddenException(
+        'Tính năng tạo CV bằng AI chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng nâng cấp gói Premium để sử dụng.',
+      );
+    }
+    this.assertValidTemplate(cv.templateType);
     const policy = getActiveAiCvConsentPolicy(
       this.configService,
       AiCvConsentScope.CV_GENERATION,
@@ -338,20 +365,6 @@ export class OnlineCVsService {
     if (!hasConsent) {
       throw new ForbiddenException(
         'Cần cấp quyền xử lý AI cho mục đích tạo CV trước khi sử dụng tính năng này',
-      );
-    }
-
-    const userInDb = await this.userRepo.findOne({
-      where: { _id: user._id, isDeleted: false },
-    });
-    if (!userInDb)
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
-    if (
-      cv.templateType !== 'template1' &&
-      !this.usersService.isCandidatePremium(userInDb)
-    ) {
-      throw new ForbiddenException(
-        'Mẫu CV Cao Cấp này chỉ dành riêng cho tài khoản Candidate Premium',
       );
     }
 
@@ -449,7 +462,7 @@ export class OnlineCVsService {
       identity,
       candidate: profile,
       job: jobSnapshot,
-      template_type: cv.templateType as 'template1' | 'template2',
+      template_type: resolveAiTemplateType(cv.templateType),
       locale,
       source_version: sourceVersion,
       content_version: nextContentVersion,
@@ -649,6 +662,20 @@ export class OnlineCVsService {
         'Hồ sơ nghề nghiệp đã được thay đổi; vui lòng tải lại trước khi tạo CV',
       );
     }
+    const userInDb = await this.userRepo.findOne({
+      where: { _id: user._id, isDeleted: false },
+    });
+    if (!userInDb) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+    }
+    if (!this.usersService.isCandidatePremium(userInDb)) {
+      throw new ForbiddenException(
+        'Tính năng tạo CV bằng AI chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng nâng cấp gói Premium để sử dụng.',
+      );
+    }
+    const templateType = dto.templateType || getDefaultFreeCvTemplate().id;
+    this.assertValidTemplate(templateType);
+    const locale = normalizeCvLocale(dto.locale);
     const policy = getActiveAiCvConsentPolicy(
       this.configService,
       AiCvConsentScope.CV_GENERATION,
@@ -662,23 +689,6 @@ export class OnlineCVsService {
     if (!hasConsent) {
       throw new ForbiddenException(
         'Cần cấp quyền xử lý AI cho mục đích tạo CV trước khi sử dụng tính năng này',
-      );
-    }
-
-    const userInDb = await this.userRepo.findOne({
-      where: { _id: user._id, isDeleted: false },
-    });
-    if (!userInDb) {
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
-    }
-    const templateType = dto.templateType || 'template1';
-    const locale = normalizeCvLocale(dto.locale);
-    if (
-      templateType !== 'template1' &&
-      !this.usersService.isCandidatePremium(userInDb)
-    ) {
-      throw new ForbiddenException(
-        'Mẫu CV Cao Cấp này chỉ dành riêng cho tài khoản Candidate Premium',
       );
     }
 
@@ -790,7 +800,7 @@ export class OnlineCVsService {
       identity,
       candidate,
       job: jobSnapshot,
-      template_type: templateType,
+      template_type: resolveAiTemplateType(templateType),
       locale,
       source_version: sourceVersion,
       content_version: 1,
@@ -977,7 +987,7 @@ export class OnlineCVsService {
       async (manager) => {
         const prerequisites = await this.assertGenerationPrerequisites(
           user,
-          cv.templateType as 'template1' | 'template2',
+          cv.templateType,
           manager,
         );
         if (
@@ -1065,7 +1075,7 @@ export class OnlineCVsService {
           sourceVersion: generated.source_version,
           consentVersion: prerequisites.policy.consentVersion,
           consentPolicyHash: prerequisites.policy.policyHash,
-          templateType: current.templateType as 'template1' | 'template2',
+          templateType: current.templateType,
           locale: request.locale as OnlineCvLocale,
           targetJobId,
           attempts: currentGeneration?.attempts || 1,
@@ -1261,7 +1271,7 @@ export class OnlineCVsService {
           sourceVersion,
           consentVersion: activePolicy.consentVersion,
           consentPolicyHash: activePolicy.policyHash,
-          templateType: current.templateType as 'template1' | 'template2',
+          templateType: current.templateType,
           locale: request.locale as OnlineCvLocale,
           targetJobId,
           attempts: currentGeneration?.attempts || 1,
@@ -1439,12 +1449,29 @@ export class OnlineCVsService {
 
   private async assertGenerationPrerequisites(
     user: IUser,
-    templateType: 'template1' | 'template2',
+    templateType: string,
     manager?: EntityManager,
   ) {
-    if (user.role !== Role.USER) {
+    if (user.role !== Role.USER && user.role !== Role.ADMIN) {
       throw new ForbiddenException('Chỉ ứng viên mới được tạo CV bằng AI');
     }
+    const userInDb = await (
+      manager?.getRepository(User) || this.userRepo
+    ).findOne({
+      where: { _id: user._id, isDeleted: false },
+      ...(manager ? { lock: { mode: 'pessimistic_write' as const } } : {}),
+    });
+    if (!userInDb)
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
+    if (userInDb.role !== Role.USER && userInDb.role !== Role.ADMIN) {
+      throw new ForbiddenException('Chỉ ứng viên mới được tạo CV bằng AI');
+    }
+    if (!this.usersService.isCandidatePremium(userInDb)) {
+      throw new ForbiddenException(
+        'Tính năng tạo CV bằng AI chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng nâng cấp gói Premium để sử dụng.',
+      );
+    }
+    this.assertValidTemplate(templateType);
     const policy = getActiveAiCvConsentPolicy(
       this.configService,
       AiCvConsentScope.CV_GENERATION,
@@ -1462,25 +1489,6 @@ export class OnlineCVsService {
     if (!hasConsent) {
       throw new ForbiddenException(
         'Cần cấp quyền xử lý AI cho mục đích tạo CV trước khi sử dụng tính năng này',
-      );
-    }
-    const userInDb = await (
-      manager?.getRepository(User) || this.userRepo
-    ).findOne({
-      where: { _id: user._id, isDeleted: false },
-      ...(manager ? { lock: { mode: 'pessimistic_write' as const } } : {}),
-    });
-    if (!userInDb)
-      throw new NotFoundException('Không tìm thấy tài khoản người dùng');
-    if (userInDb.role !== Role.USER) {
-      throw new ForbiddenException('Chỉ ứng viên mới được tạo CV bằng AI');
-    }
-    if (
-      templateType !== 'template1' &&
-      !this.usersService.isCandidatePremium(userInDb)
-    ) {
-      throw new ForbiddenException(
-        'Mẫu CV Cao cấp chỉ dành cho tài khoản Candidate Premium',
       );
     }
     return { policy, userInDb };
@@ -1592,7 +1600,7 @@ export class OnlineCVsService {
         'CV đã được thay đổi; vui lòng tải lại trước khi tạo',
       );
     }
-    const templateType = cv.templateType as 'template1' | 'template2';
+    const templateType = cv.templateType;
     const { policy } = await this.assertGenerationPrerequisites(
       user,
       templateType,
@@ -2034,7 +2042,7 @@ export class OnlineCVsService {
     acceptedAt: string,
   ) {
     const idempotencyKeyHash = this.assertGenerationKey(idempotencyKey);
-    const templateType = dto.templateType || 'template1';
+    const templateType = dto.templateType || getDefaultFreeCvTemplate().id;
     const locale = normalizeCvLocale(dto.locale);
     const { policy, userInDb } = await this.assertGenerationPrerequisites(
       user,
@@ -2322,7 +2330,7 @@ export class OnlineCVsService {
       },
       candidate: candidate as unknown as CvDraftRequest['candidate'],
       job: jobSnapshot,
-      template_type: data.templateType,
+      template_type: resolveAiTemplateType(data.templateType),
       locale: data.locale,
       source_version: data.sourceVersion,
       content_version: (cv.contentVersion || 1) + 1,
@@ -2576,17 +2584,19 @@ export class OnlineCVsService {
       async (manager) => {
         const { policy, userInDb } = await this.assertGenerationPrerequisites(
           user,
-          observedCv.templateType as 'template1' | 'template2',
+          observedCv.templateType,
           manager,
         );
-        if (
-          dto.templateType &&
-          dto.templateType !== 'template1' &&
-          !this.usersService.isCandidatePremium(userInDb)
-        ) {
-          throw new ForbiddenException(
-            'Mẫu CV Cao Cấp này chỉ dành riêng cho tài khoản Candidate Premium',
-          );
+        if (dto.templateType) {
+          this.assertValidTemplate(dto.templateType);
+          if (
+            isPremiumCvTemplate(dto.templateType) &&
+            !this.usersService.isCandidatePremium(userInDb)
+          ) {
+            throw new ForbiddenException(
+              'Mẫu CV Cao Cấp này chỉ dành riêng cho tài khoản Candidate Premium',
+            );
+          }
         }
         const repository = manager.getRepository(OnlineCV);
         const current = await repository.findOne({
@@ -2827,19 +2837,19 @@ export class OnlineCVsService {
       );
     }
 
-    // Enforce Premium Template Lock on update
-    if (
-      updateOnlineCVDto.templateType &&
-      updateOnlineCVDto.templateType !== 'template1'
-    ) {
-      const userInDb = await this.userRepo.findOne({
-        where: { _id: user._id },
-      });
-      const isPremium = this.usersService.isCandidatePremium(userInDb);
-      if (!isPremium) {
-        throw new ForbiddenException(
-          'Mẫu CV Cao Cấp này chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng nâng cấp gói Premium để sử dụng mẫu này.',
-        );
+    // Enforce template validity and Premium Template Lock on update
+    if (updateOnlineCVDto.templateType) {
+      this.assertValidTemplate(updateOnlineCVDto.templateType);
+      if (isPremiumCvTemplate(updateOnlineCVDto.templateType)) {
+        const userInDb = await this.userRepo.findOne({
+          where: { _id: user._id },
+        });
+        const isPremium = this.usersService.isCandidatePremium(userInDb);
+        if (!isPremium) {
+          throw new ForbiddenException(
+            'Mẫu CV Cao Cấp này chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng nâng cấp gói Premium để sử dụng mẫu này.',
+          );
+        }
       }
     }
 
@@ -3006,9 +3016,14 @@ export class OnlineCVsService {
       throw new BadRequestException('PDF generation is not available');
     }
 
-    // Verify premium directly from database to prevent watermark bypass
+    // Verify premium directly from database to prevent watermark & template bypass
     const userInDb = await this.userRepo.findOne({ where: { _id: user._id } });
     const userHasPremium = this.usersService.isCandidatePremium(userInDb);
+    if (isPremiumCvTemplate(cv.templateType) && !userHasPremium) {
+      throw new ForbiddenException(
+        'Mẫu CV Cao Cấp này chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng đổi sang mẫu Tiêu chuẩn hoặc nâng cấp gói Premium để xuất PDF.',
+      );
+    }
     // Watermark is ONLY removed when explicitly downloading with Premium mode (isPremium === true)
     const shouldRemoveWatermark = Boolean(isPremium) && userHasPremium;
 

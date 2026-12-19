@@ -158,7 +158,7 @@ export function mapCandidateCareerProfileToInput(
 }
 
 export interface GenerateCareerProfileCvRequest {
-  templateType: 'template1' | 'template2';
+  templateType: string;
   jobId?: string;
   locale?: CareerProfileCvLocale;
   expectedProfileVersion?: number;
