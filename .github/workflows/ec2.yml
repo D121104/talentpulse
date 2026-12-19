@@ -31,6 +31,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: ${{ matrix.service }}/package-lock.json
+      - uses: astral-sh/setup-uv@v6
+        if: matrix.service == 'backend'
+        with:
+          version: 0.12.6
+      - run: uv sync --locked --project ../ai-service
+        if: matrix.service == 'backend'
       - run: npm ci
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
