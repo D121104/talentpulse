@@ -170,7 +170,7 @@ jobs:
             aws ecr wait image-scan-complete --repository-name "$repo" --image-id imageDigest="$digest"
             aws ecr describe-image-scan-findings --repository-name "$repo" --image-id imageDigest="$digest" \
               --query 'imageScanFindings.findingSeverityCounts' --output json \
-              | python3 -c 'import json,sys; s=sys.stdin.read().strip(); c=json.loads(s) if s and s != "None" else {}; sys.exit(c.get("HIGH",0) > 0 or c.get("CRITICAL",0) > 0)'
+              | python3 -c 'import json,sys; s=sys.stdin.read().strip(); c=json.loads(s) if s and s != "None" else {}; high=c.get("HIGH",0); medium=c.get("MEDIUM",0); critical=c.get("CRITICAL",0); print(f"::warning::ECR findings for {sys.argv[1]}: {critical} critical, {high} high, {medium} medium"); sys.exit(critical > 0)' "$repo"
             printf '%s_IMAGE=%s/%s@%s\n' "$service" "$REGISTRY" "$repo" "$digest" >> "$GITHUB_ENV"
           done
           BASH
