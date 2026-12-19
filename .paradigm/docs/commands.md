@@ -1,0 +1,732 @@
+# Paradigm CLI Commands
+
+Complete reference for all Paradigm commands with examples and usage guidance.
+
+---
+
+## paradigm init
+
+**What it does:** Initialize Paradigm in a new project.
+
+**When to use:**
+- Starting a new project with Paradigm
+- Adding Paradigm to an existing project
+
+**Options:**
+```
+-f, --force     Overwrite existing .paradigm/ directory
+--name <name>   Project name (defaults to directory name)
+```
+
+**Examples:**
+```bash
+# Initialize in current directory
+paradigm init
+
+# Initialize with custom name
+paradigm init --name my-awesome-app
+
+# Reinitialize (overwrites existing)
+paradigm init --force
+```
+
+**What it creates:**
+```
+.paradigm/
+├── config.yaml
+├── specs/
+├── docs/
+└── prompts/
+```
+
+---
+
+## paradigm sync
+
+**What it does:** Generate IDE-specific instruction files from `.paradigm/` config.
+
+**When to use:**
+- After modifying `.paradigm/config.yaml`
+- After updating specs in `.paradigm/specs/`
+- When switching IDEs or onboarding team members
+- After running `paradigm upgrade`
+
+**Options:**
+```
+[ide]          Target IDE: cursor, copilot, windsurf (auto-detects if omitted)
+--all          Sync all supported IDEs at once
+-f, --force    Overwrite existing IDE files
+```
+
+**Examples:**
+```bash
+# Auto-detect IDE and sync
+paradigm sync
+
+# Sync for specific IDE
+paradigm sync cursor
+paradigm sync copilot
+paradigm sync windsurf
+
+# Sync all IDEs at once
+paradigm sync --all
+```
+
+**Output files:**
+| IDE | Output File |
+|-----|-------------|
+| Cursor | `.cursorrules` |
+| GitHub Copilot | `.github/copilot-instructions.md` |
+| Windsurf | `.windsurfrules` |
+
+---
+
+## paradigm index
+
+**What it does:** Generate the probe index for visual discovery.
+
+**When to use:**
+- After adding or modifying `.purpose` files
+- After updating `portal.yaml`
+- Before using `paradigm probe` with images
+- Periodically to keep index fresh
+
+**Options:**
+```
+[path]              Target directory (defaults to current)
+-o, --output <path> Custom output path for probe-index.json
+-q, --quiet         Suppress output
+```
+
+**Examples:**
+```bash
+# Generate index for current project
+paradigm index
+
+# Generate for specific directory
+paradigm index ./src
+
+# Custom output location
+paradigm index -o ./custom/probe-index.json
+```
+
+---
+
+## paradigm upgrade
+
+**What it does:** Add new features/specs to an existing `.paradigm/` setup.
+
+**When to use:**
+- When Paradigm releases new features
+- To add missing specs to an older setup
+- To migrate from legacy `.paradigm` file to `.paradigm/` directory
+- To migrate from Horizon to Paradigm
+
+**Options:**
+```
+[path]                  Target directory
+--features <features>   Features to add: logger, probe, all
+--all                   Apply all available upgrades
+--from-horizon          Migrate from Horizon to Paradigm
+--dry-run               Show what would change without making changes
+-f, --force             Force re-upgrade even if already configured
+```
+
+**Examples:**
+```bash
+# See available upgrades
+paradigm upgrade
+
+# Add specific feature
+paradigm upgrade --features logger
+paradigm upgrade --features probe
+
+# Apply all upgrades
+paradigm upgrade --all
+
+# Preview without changing
+paradigm upgrade --all --dry-run
+
+# Migrate from Horizon
+paradigm upgrade --from-horizon
+```
+
+---
+
+## paradigm doctor
+
+**What it does:** Health check — validate your Paradigm setup.
+
+**When to use:**
+- Something isn't working as expected
+- After cloning a project with Paradigm
+- Periodically to ensure everything is in sync
+
+**Examples:**
+```bash
+paradigm doctor
+```
+
+**Sample output:**
+```
+Checking Paradigm setup...
+
+  .paradigm/config.yaml          ✓ OK
+  .paradigm/specs/logger.md      ✓ OK
+  .paradigm/specs/probe.md       ✓ OK
+  .paradigm/specs/symbols.md     ✓ OK
+  .paradigm/docs/commands.md     ✓ OK
+  .cursorrules                   ⚠ STALE (run: paradigm sync)
+  .paradigm/probe-index.json     ✓ OK (2 hours old)
+
+1 issue found. Run suggested commands to fix.
+```
+
+---
+
+## paradigm watch
+
+**What it does:** Watch for changes and auto-sync.
+
+**When to use:**
+- During active development
+- When frequently updating `.paradigm/` files
+- For real-time sync while editing config
+
+**Examples:**
+```bash
+paradigm watch
+```
+
+**What it watches:**
+- `.paradigm/config.yaml` → re-syncs IDE files
+- `.paradigm/specs/*.md` → re-syncs IDE files
+- `**/.purpose` files → regenerates probe index
+- `**/portal.yaml` files → regenerates probe index
+
+---
+
+## paradigm summary
+
+**What it does:** Generate/update `.paradigm/project.md` with project stats.
+
+**When to use:**
+- To get an overview of your project's Paradigm usage
+- Before sharing project status with team
+- To track symbol growth over time
+
+**Examples:**
+```bash
+paradigm summary
+```
+
+**What it generates:**
+```markdown
+# Project: my-app
+
+## Symbol Counts
+| Type | Count | Examples |
+|------|-------|----------|
+| #components | 36 | #login-handler, #checkout, #Button |
+| ^gates | 5 | ^authenticated |
+| !signals | 8 | !login-success, !payment-completed |
+
+## Health Status
+- All specs present ✓
+- IDE sync current ✓
+- Probe index fresh ✓
+```
+
+---
+
+## paradigm status
+
+**What it does:** Quick project status and symbol counts.
+
+**When to use:**
+- Quick check of project state
+- Seeing symbol distribution
+
+**Examples:**
+```bash
+paradigm status
+```
+
+---
+
+## paradigm visualize
+
+**What it does:** Launch the Prism visualizer.
+
+**When to use:**
+- Exploring symbol relationships visually
+- Understanding project architecture
+- Presenting project structure to team
+
+**Options:**
+```
+-p, --port <port>   Port to run on (default: 3000)
+--no-open           Don't auto-open browser
+```
+
+**Examples:**
+```bash
+# Launch visualizer
+paradigm visualize
+
+# Custom port
+paradigm visualize -p 8080
+```
+
+---
+
+## paradigm purpose
+
+**Purpose-related subcommands.**
+
+### paradigm purpose validate
+
+Validate `.purpose` files for schema compliance.
+
+```bash
+paradigm purpose validate
+paradigm purpose validate ./src/features
+```
+
+### paradigm purpose remember
+
+Aggregate and display purpose context.
+
+```bash
+paradigm purpose remember
+paradigm purpose remember ./src/features/auth
+```
+
+---
+
+## paradigm portal
+
+**Portal-related subcommands.**
+
+### paradigm portal validate
+
+Validate `portal.yaml` files.
+
+```bash
+paradigm portal validate
+paradigm portal validate ./portal.yaml
+```
+
+---
+
+## paradigm premise
+
+**Premise-related subcommands.**
+
+### paradigm premise aggregate
+
+Aggregate all sources into symbol index.
+
+```bash
+paradigm premise aggregate
+```
+
+### paradigm premise snapshot
+
+Create a timeline snapshot.
+
+```bash
+paradigm premise snapshot "v1.0 release"
+paradigm premise snapshot "pre-refactor" -d "Before auth rewrite"
+```
+
+---
+
+## Environment Variables
+
+| Variable | Description | Default |
+|----------|-------------|---------|
+| `LOG_LEVEL` | Logger output level | `debug` (dev), `info` (prod) |
+| `PARADIGM_SYMBOLS` | Symbol filter (comma-separated) | all |
+
+---
+
+## Tips
+
+1. **Start with `paradigm doctor`** when troubleshooting
+2. **Run `paradigm sync` after any config change**
+3. **Use `paradigm watch` during development**
+4. **Keep probe index fresh** with regular `paradigm index` runs
+5. **Check `.paradigm/specs/`** before asking "how do I..."
+6. **Read `.index.yaml` first** when navigating documentation
+7. **Use `paradigm team handoff`** when approaching context limits
+
+---
+
+## paradigm team
+
+**Multi-agent orchestration and context handoffs.**
+
+### paradigm team init
+
+Initialize team configuration with default agents.
+
+```bash
+paradigm team init
+paradigm team init --force
+```
+
+### paradigm team status
+
+Show current team status.
+
+```bash
+paradigm team
+paradigm team status
+paradigm team status --json
+```
+
+### paradigm team handoff
+
+Hand off work to another agent (or for context continuity).
+
+```bash
+# Hand off to specific agent
+paradigm team handoff --to builder --summary "Auth spec complete"
+
+# Context continuity (hand off to same role in new session)
+paradigm team handoff --to architect --summary "Continuing auth work"
+```
+
+### paradigm team accept
+
+Accept a pending handoff.
+
+```bash
+paradigm team accept h001
+paradigm team accept h001 --note "Starting implementation"
+```
+
+### paradigm team check
+
+Check for conflicts and team health.
+
+```bash
+paradigm team check
+```
+
+### paradigm team history
+
+Show team activity history.
+
+```bash
+paradigm team history
+paradigm team history --limit 20
+```
+
+### paradigm team reset
+
+Reset team state for fresh start.
+
+```bash
+paradigm team reset
+paradigm team reset --force
+```
+
+### Context Continuity
+
+When approaching context limits, use `paradigm team handoff` to preserve state:
+
+1. Run `paradigm team handoff --to <agent> --summary "Context checkpoint"`
+2. Start new chat
+3. New session runs `paradigm team status` to see pending handoff
+4. Accept with `paradigm team accept <id>`
+
+---
+
+## Documentation Index System
+
+Hierarchical documentation indexing for efficient AI navigation.
+
+### Structure
+
+```
+docs/
+├── .index.yaml      # Directory index
+├── DESIGN.md        # Indexed document
+└── guides/
+    └── .index.yaml  # Subdirectory index
+```
+
+### AI Navigation
+
+1. Read `.index.yaml` first
+2. Use section line ranges for targeted reading
+3. Check dependencies before changing files
+4. Update index when editing documents
+
+See `.paradigm/specs/context.md` for full specification.
+
+---
+
+## paradigm wisdom
+
+**Team wisdom — preferences, antipatterns, decisions, expertise.**
+
+### paradigm wisdom show
+
+Show wisdom overview or for a specific symbol.
+
+```bash
+# Overview
+paradigm wisdom
+
+# For a symbol
+paradigm wisdom show #checkout
+paradigm wisdom show #checkout --json
+```
+
+### paradigm wisdom init
+
+Initialize the wisdom directory with templates.
+
+```bash
+paradigm wisdom init
+paradigm wisdom init --force
+```
+
+### paradigm wisdom add-antipattern
+
+Add a new antipattern (what NOT to do).
+
+```bash
+paradigm wisdom add-antipattern \
+  --id "api-001" \
+  --symbols "#api-client" \
+  --description "Do NOT use axios interceptors for auth" \
+  --reason "Causes race conditions with token refresh" \
+  --alternative "Use wrapper function with explicit token handling"
+```
+
+### paradigm wisdom decide
+
+Create a new decision record (ADR).
+
+```bash
+paradigm wisdom decide \
+  --id "001" \
+  --title "Authentication Approach" \
+  --symbols "^authenticated,#login-handler" \
+  --context "Need to choose auth method" \
+  --decision "Use JWT with refresh tokens" \
+  --status accepted
+```
+
+### paradigm wisdom expert
+
+Find experts for a symbol or area.
+
+```bash
+# By symbol
+paradigm wisdom expert #checkout
+
+# By area
+paradigm wisdom expert --area payments
+```
+
+---
+
+## paradigm history
+
+**Implementation history — tracking changes, validation, fragility.**
+
+Commit history is derived from git on read: every commit carrying symbols (its `Symbols:` trailers, else the nearest `.purpose` at that commit) is a history row, cached per SHA on this machine. `.paradigm/history/log.jsonl` holds only rows you author with `record` / `validate` (merged across branches with `merge=union`); `.paradigm/history/index.yaml` is generated and git-ignored. Nothing writes tracked history at commit time, so a commit leaves the tree clean.
+
+### paradigm history show
+
+Show history overview or for a specific symbol.
+
+```bash
+# Overview
+paradigm history
+
+# For a symbol
+paradigm history show #checkout
+paradigm history show #checkout --limit 20 --json
+```
+
+### paradigm history init
+
+Create `.paradigm/history/` with `log.jsonl` and `validation.yaml` (the index is generated, never created here).
+
+```bash
+paradigm history init
+paradigm history init --force
+```
+
+### paradigm history fragile
+
+Show fragile symbols that need extra care when modifying.
+
+```bash
+paradigm history fragile
+paradigm history fragile --json
+```
+
+### paradigm history reindex
+
+Rebuild the generated index now (reads rebuild it automatically when stale). It is written only when git ignores `index.yaml`; otherwise run `paradigm sync` first.
+
+```bash
+paradigm history reindex
+```
+
+### paradigm history record
+
+Record an implementation event (an authored row with a collision-free `h-…` id).
+
+```bash
+paradigm history record \
+  --type implement \
+  --symbols "#checkout" \
+  --description "Added Apple Pay support" \
+  --intent feature \
+  --commit abc123
+```
+
+### paradigm history validate
+
+Record a validation result.
+
+```bash
+paradigm history validate \
+  --result pass \
+  --ref h-mhx2k3a01b2c \
+  --passed 15 \
+  --failed 0
+```
+
+---
+
+## paradigm hooks
+
+**Git hooks (sync-commit delegate, learning guard).**
+
+### paradigm hooks install
+
+Install the git hooks. An outdated Paradigm hook (below v4) is upgraded in place without `--force`; the previous file is kept as `<name>.paradigm-v<N>.bak` and any block another tool appended (Warpline's auto-seal) is carried over byte for byte.
+
+```bash
+paradigm hooks install
+paradigm hooks install --force
+paradigm hooks install --post-commit  # Only post-commit hook
+```
+
+### paradigm hooks uninstall
+
+Remove paradigm git hooks.
+
+```bash
+paradigm hooks uninstall
+```
+
+### paradigm hooks status
+
+Check git hooks status.
+
+```bash
+paradigm hooks status
+```
+
+**What hooks do:**
+- `post-commit`: passes the commit's `Symbols:` to `paradigm task sync-commit` (linked external items). Since v4 it writes no history.
+- `pre-push`: no-op since v4 (it used to reindex the then-tracked history index).
+- `pre-commit`: scoped learning guard.
+
+**Migrating from pre-v4 history** (commits dirtied the tree): run `paradigm sync` (ignores and untracks `history/index.yaml`, adds the `log.jsonl merge=union` block to `.gitattributes`), commit the result once, then `paradigm hooks install`. A branch still carrying the old index hits one modify/delete conflict on `.paradigm/history/index.yaml` when merged or rebased: resolve it as a delete (`git rm .paradigm/history/index.yaml`). `paradigm doctor` reports a repository that has not migrated.
+
+---
+
+## MCP Server
+
+**Paradigm MCP server for AI clients.**
+
+### paradigm mcp setup
+
+Configure MCP server for AI clients.
+
+```bash
+paradigm mcp setup
+paradigm mcp setup --client cursor
+paradigm mcp setup --client claude-desktop
+```
+
+### paradigm mcp status
+
+Show MCP configuration status.
+
+```bash
+paradigm mcp status
+```
+
+---
+
+## Enhanced Sync Options
+
+Additional options for `paradigm sync`:
+
+```bash
+# Generate with MCP config
+paradigm sync claude --mcp
+
+# Skip MCP config
+paradigm sync cursor --no-mcp
+
+# Generate nested CLAUDE.md files
+paradigm sync claude --nested
+```
+
+---
+
+## Navigator
+
+**AI exploration optimization — pre-indexed project structure.**
+
+The Navigator is auto-generated by `paradigm index` to help AI tools explore efficiently.
+
+### What It Generates
+
+```
+.paradigm/
+  navigator.yaml      # Structure index
+```
+
+### navigator.yaml Contents
+
+- **structure**: Maps code categories to directory locations
+- **key_files**: Important files (config, entry points, types)
+- **skip_patterns**: Patterns to avoid during exploration
+- **symbols**: Direct symbol-to-path mapping
+
+### MCP Tool: paradigm_navigate
+
+Query the navigator for targeted exploration:
+
+```bash
+# Find a symbol
+paradigm_navigate({ intent: "find", target: "#checkout" })
+
+# Explore an area
+paradigm_navigate({ intent: "explore", target: "authentication" })
+
+# Get context for a task
+paradigm_navigate({ intent: "context", task: "add Apple Pay" })
+```
+
+### Exploration Protocol
+
+1. Read `.paradigm/navigator.yaml` for structure map
+2. Query by symbol → go directly to path
+3. Respect skip patterns
+
+See `.paradigm/specs/navigator.md` for full specification.

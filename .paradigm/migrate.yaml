@@ -1,0 +1,49 @@
+version: "1.0"
+cliVersion: 8.2.1
+lastMigrated: "2026-11-29T14:30:12.455Z"
+applied:
+  - id: legacy-file-to-directory
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: legacy-scan-index-location
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-specs-directory
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-docs-directory
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-purpose-required-config
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-discipline-config
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-wisdom-directory
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-history-directory
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-lore-directory
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-personas-directory
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: add-protocols-directory
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: migrate-assessments-to-lore
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: learning-stores-7.12
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: lore-legacy-entries
+    appliedAt: "2026-11-29T14:30:12.447Z"
+    cliVersion: 8.2.1
+  - id: sync-templates
+    appliedAt: "2026-11-29T14:30:12.450Z"
+    cliVersion: 8.2.1

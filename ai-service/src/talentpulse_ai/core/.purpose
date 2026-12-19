@@ -1,0 +1,21 @@
+version: 1.0.0
+description: >-
+  Shared AI-service runtime policy: provider settings, scoped internal JWT
+  authorization, safe provider-error classification, and privacy-aware logging.
+components:
+  ai-service-settings:
+    description: Pydantic Settings defines provider selection, model and Qdrant configuration, and service JWT scopes.
+    paths: [config.py]
+    components: ["#provider-bundle-composition", "#ai-service-runtime"]
+  ai-service-jwt-scope-auth:
+    description: FastAPI dependencies verify internal bearer JWTs and require the endpoint-specific service scope.
+    paths: [security.py]
+    gates: ["^ai-service-jwt-scope"]
+    components: ["#cv-analysis", "#cv-generation-route", "#job-indexing-api", "#agent-approval-route"]
+  provider-error-contracts:
+    description: Provider failures are classified and converted to safe service errors and redacted diagnostic events.
+    paths: [exceptions.py, logging.py]
+    components: ["#embedding-provider-adapters", "#llm-provider-adapters", "#qdrant-vector-store"]
+gates:
+  ai-service-jwt-scope:
+    description: Internal inference and indexing endpoints require a valid service JWT with the configured route scope outside local development.

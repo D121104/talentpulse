@@ -1,0 +1,17 @@
+version: 1.0.0
+description: >-
+  Infrastructure adapters compose configured model, embedding, vector-search,
+  and checkpoint dependencies behind the AI service's domain contracts.
+components:
+  provider-bundle-composition:
+    description: Provider factory enforces supported environment/provider tuples and constructs the configured embedding, generation, and Qdrant adapters.
+    paths: [provider_factory.py]
+    components: ["#ai-service-settings", "#embedding-provider-adapters", "#llm-provider-adapters", "#qdrant-vector-store"]
+  qdrant-index-administration:
+    description: Operator adapter verifies collection dimensions, payload indexes, aliases, and representation markers without deleting existing data.
+    paths: [vectorstore/qdrant_admin.py]
+    components: ["#ai-service-settings", "#qdrant-vector-store", "#job-indexing-api"]
+  agent-checkpointer:
+    description: Least-privilege PostgreSQL checkpoint pool persists and expires LangGraph approval threads in the isolated checkpoint schema.
+    paths: [agent_checkpointer.py]
+    components: ["#agent-approval-management", "#ai-service-settings"]

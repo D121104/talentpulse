@@ -1,0 +1,132 @@
+version: 1.0.0
+description: >-
+  TalentPulse recruitment platform. React/Vite presents candidate and employer
+  workflows; NestJS owns business rules and persistence; FastAPI owns AI
+  inference; PostgreSQL is canonical and Qdrant is a derived retrieval index.
+components:
+  web-client:
+    description: >-
+      React/Vite application for candidate and employer journeys, including
+      career profiles, CV editing, job discovery, applications, and dashboards.
+    paths:
+      - frontend/src/**
+    components: ["#business-api"]
+    flows: [$cv-generation, $cv-processing, $candidate-assistant]
+  frontend-tests:
+    description: Frontend regression tests cover component behavior, consent handling, and user workflows.
+    paths:
+      - frontend/tests/**
+    components: ["#web-client"]
+  business-api:
+    description: >-
+      NestJS modules implement authentication, recruitment workflows, payment,
+      authorization, PostgreSQL transactions, and integration with AI service.
+    paths:
+      - backend/src/**
+      - backend/tests/**
+    components:
+      - "#nest-ai-service-client"
+      - "#job-indexing-pipeline"
+      - "#candidate-assistant-orchestration"
+      - "#online-cv-ai-generation"
+      - "#cv-parse-and-match"
+    flows: [$job-indexing-sync, $cv-generation, $cv-processing, $candidate-assistant]
+  ai-service:
+    description: >-
+      FastAPI and LangChain modules provide CV analysis and generation, job
+      indexing, semantic retrieval, and grounded recruitment chat.
+    paths:
+      - ai-service/src/**
+      - ai-service/tests/**
+      - ai-service/evals/**
+    components:
+      - "#ai-service-runtime"
+      - "#core-runtime"
+      - "#agent-foundation"
+      - "#provider-infrastructure"
+      - "#cv-analysis"
+      - "#cv-generation"
+      - "#job-indexing"
+      - "#recruitment-chat"
+      - "#embedding-provider-adapters"
+      - "#llm-provider-adapters"
+      - "#qdrant-vector-store"
+    flows: [$job-indexing-sync, $cv-generation, $cv-processing, $candidate-assistant]
+  agent-skills:
+    description: >-
+      Repository-owned agent skills contain implementation guidance and
+      focused examples or scripts; they are not application runtime code.
+    paths:
+      - .agents/skills/**
+      - .kilo/skills/**
+    components: ["#business-api", "#ai-service", "#web-client"]
+  project-tooling:
+    description: >-
+      Local startup and infrastructure automation support development and
+      deployment without replacing service-level configuration.
+    paths:
+      - scripts/**
+      - infra/**
+    components: ["#business-api", "#ai-service", "#web-client"]
+flows:
+  job-indexing-sync:
+    description: >-
+      Job and company changes are recorded in the PostgreSQL outbox, drained by
+      the NestJS processor, sent to FastAPI, embedded, and upserted or deleted
+      in Qdrant; NestJS remains the canonical-data owner.
+    steps:
+      - "#job-indexing-pipeline"
+      - "#job-indexing-outbox"
+      - "#job-indexing-processor"
+      - "#nestjs-job-indexing"
+      - "#nest-ai-service-client"
+      - "#job-indexing-api"
+      - "#job-indexing-service"
+      - "#embedding-provider-adapters"
+      - "#qdrant-vector-store"
+    gates: ["^ai-service-jwt-scope"]
+  cv-generation:
+    description: >-
+      A candidate requests an editable CV draft; NestJS queues the job, checks
+      consent and entitlement, calls FastAPI, and stores the returned draft for
+      explicit candidate review before important profile data is persisted.
+    steps:
+      - "#web-client"
+      - "#online-cv-ai-generation"
+      - "#nest-ai-service-client"
+      - "#cv-generation-route"
+      - "#cv-generation-agent"
+      - "#agent-execution-engine"
+      - "#llm-provider-adapters"
+      - "#online-cv-ai-generation"
+    gates: ["^backend-authenticated-owner", "^ai-cv-generation-consent", "^candidate-premium-entitlement"]
+  cv-processing:
+    description: >-
+      CV upload and matching requests cross the NestJS AI client boundary for
+      parsing, semantic scoring, and an evidence-bounded analysis narrative.
+    steps:
+      - "#web-client"
+      - "#cv-parse-and-match"
+      - "#nest-ai-service-client"
+      - "#cv-parser"
+      - "#cv-semantic-matcher"
+      - "#embedding-provider-adapters"
+      - "#cv-match-analysis"
+      - "#llm-provider-adapters"
+    gates: ["^backend-authenticated-owner", "^ai-service-jwt-scope"]
+  candidate-assistant:
+    description: >-
+      NestJS checks consent and quota, prepares authorized job/CV context,
+      retrieves active-job evidence from FastAPI and Qdrant, then persists the
+      grounded answer and citations in the candidate conversation.
+    steps:
+      - "#candidate-assistant-orchestration"
+      - "#nest-ai-service-client"
+      - "#rag-retrieval-service"
+      - "#embedding-provider-adapters"
+      - "#qdrant-vector-store"
+      - "#career-chat-agent"
+      - "#agent-execution-engine"
+      - "#llm-provider-adapters"
+      - "#candidate-assistant-orchestration"
+    gates: ["^candidate-assistant-consent", "^ai-service-jwt-scope"]

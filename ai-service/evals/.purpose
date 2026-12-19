@@ -1,0 +1,10 @@
+version: 1.0.0
+description: >-
+  AI evaluation datasets hold representative, reproducible inputs for measuring
+  retrieval and generated-answer quality separately from unit tests.
+components:
+  retrieval-evaluation-data:
+    description: Dataset fixtures and evaluation cases for AI retrieval behavior.
+    paths:
+      - datasets/**
+    components: ["#rag-retrieval-service", "#rag-generation-service", "#job-indexing"]

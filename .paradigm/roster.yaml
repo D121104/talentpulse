@@ -1,0 +1,14 @@
+version: '1.0'
+project: talentpulse-rag
+type: generic
+active:
+  - advocate
+  - architect
+  - builder
+  - compliance
+  - debugger
+  - documentor
+  - qa
+  - reviewer
+  - security
+  - tester

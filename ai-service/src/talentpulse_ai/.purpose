@@ -1,0 +1,52 @@
+version: 1.0.0
+description: >-
+  FastAPI AI service. Routers validate service contracts and delegate to
+  domain modules, provider adapters, and retrieval infrastructure.
+components:
+  agent-foundation:
+    description: Shared agent contracts, execution policies, model interfaces, and structured outputs.
+    paths:
+      - agent_foundation/**
+      - modules/agent_foundation/**
+    components: ["#agent-execution-engine", "#agent-model-adapter", "#agent-tool-dispatcher", "#agent-approval-management"]
+  cv-analysis:
+    description: Parse and analyze CV content into validated candidate profile data.
+    paths:
+      - modules/cv_analysis/**
+    components: ["#cv-parser", "#cv-semantic-matcher", "#cv-match-analysis"]
+  cv-generation:
+    description: Generate and review job-tailored CV drafts from candidate profile and job context.
+    paths:
+      - modules/cv_generator/**
+    components: ["#cv-generation-route", "#cv-generation-agent", "#agent-execution-engine", "#llm-provider-adapters"]
+  job-indexing:
+    description: Normalize and embed canonical job data for semantic retrieval.
+    paths:
+      - modules/job_indexing/**
+    components: ["#job-indexing-api", "#job-indexing-service", "#embedding-provider-adapters", "#qdrant-vector-store"]
+  recruitment-chat:
+    description: Retrieve grounded job context and answer recruitment questions.
+    paths:
+      - modules/rag_chatbot/**
+    components: ["#rag-retrieval-service", "#rag-generation-service", "#career-chat-agent", "#job-indexing-service"]
+  provider-infrastructure:
+    description: Embedding, LLM, and vector-store adapters used by the AI modules.
+    paths:
+      - infrastructure/**
+      - core/**
+      - dependencies.py
+      - main.py
+    components: ["#provider-bundle-composition", "#embedding-provider-adapters", "#llm-provider-adapters", "#qdrant-vector-store", "#memory-vector-store"]
+  core-runtime:
+    description: Shared settings, internal JWT scope checks, safe provider errors, and structured logging.
+    paths:
+      - core/**
+    components: ["#ai-service-settings", "#ai-service-jwt-scope-auth", "#provider-error-contracts"]
+  ai-service-runtime:
+    description: FastAPI application assembly wires configured providers, module services, and internal routers.
+    paths:
+      - main.py
+      - dependencies.py
+    components: ["#provider-bundle-composition", "#core-runtime", "#job-indexing-api", "#cv-generation-route", "#rag-retrieval-service"]
+    gates: ["^ai-service-jwt-scope"]
+    flows: [$job-indexing-sync, $cv-generation, $cv-processing, $candidate-assistant]

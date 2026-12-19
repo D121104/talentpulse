@@ -1,0 +1,13 @@
+version: 1.0.0
+description: >-
+  Embedding adapters implement the shared query/document embedding boundary
+  used by CV semantic matching, job indexing, and RAG retrieval.
+components:
+  embedding-provider-adapters:
+    description: Cohere and Ollama adapters provide configured embeddings; deterministic vectors are limited to local/test injection.
+    paths: [model.py]
+    components: ["#provider-bundle-composition", "#cv-semantic-matcher", "#job-indexing-service", "#rag-retrieval-service"]
+  ollama-embedding-adapter:
+    description: Ollama embedding adapter uses the shared HTTP/JSON client and the configured model dimensions.
+    paths: [model.py]
+    components: ["#ollama-http-client", "#embedding-provider-adapters"]

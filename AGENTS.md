@@ -1,43 +1,21 @@
-# Repository Agent Guidelines & Standards
+# TalentPulse Agent Guidance
 
-This repository contains a full-stack recruitment & job-matching ecosystem with NestJS/PostgreSQL backend, mobile/web frontends, and AI matching.
+## Project Boundaries
 
----
+- React/Vite owns presentation; NestJS owns business APIs and transactions; FastAPI owns AI inference; PostgreSQL is canonical business storage; Qdrant stores derived retrieval data.
+- Keep dependencies flowing through existing service/API boundaries. Do not make the frontend call FastAPI directly unless the existing feature already does so.
+- Preserve existing Spec Kit files under `specs/`, Kilo configuration under `.kilo/`, skills, and application behavior outside the requested change.
 
-## 1. MANDATORY: Graphify-First Codebase Exploration (Token Optimization)
+## Before Editing
 
-To minimize token usage and avoid redundant full-file scans:
-- **Always consult Graphify first** before broad grep searches or reading large source files.
-- When `graphify-out/graph.json` exists:
-  - **Query concepts/symbols**: Run `graphify query "<question or symbol>"`
-  - **Trace relationships/calls**: Run `graphify path "<Source>" "<Target>"`
-  - **Explain components**: Run `graphify explain "<ConceptOrClass>"`
-  - **Check hubs**: Run `graphify god-nodes --top 10`
-- **After code changes**: Run `graphify update .` to update AST indices without any LLM token costs.
+- Explore the codebase with Graphify first, then verify behavior in the owning service's source and tests.
+- Read the relevant `.kilo/rules/*.md` and matching `.kilo/skills/` or `.agents/skills/` instructions before implementation.
+- Keep changes scoped, reversible, and covered by focused tests. Do not overwrite CVs or other important user data without explicit human approval.
+- Treat CVs and other personal data as sensitive; do not expose secrets, raw CV content, or provider payloads in logs.
 
----
+## Validation
 
-## 2. Workspace Skills Catalog
-
-The project contains specialized skills located in `.agents/skills/`:
-
-| Skill | Path | Purpose |
-| :--- | :--- | :--- |
-| **`graphify`** | [.agents/skills/graphify/SKILL.md](file:///.agents/skills/graphify/SKILL.md) | Graphify knowledge graph query and navigation instructions. |
-| **`backend`** | [.agents/skills/backend/SKILL.md](file:///.agents/skills/backend/SKILL.md) | NestJS, TypeORM, PostgreSQL, Redis, Elasticsearch patterns. |
-| **`frontend`** | [.agents/skills/frontend/SKILL.md](file:///.agents/skills/frontend/SKILL.md) | Mobile and web frontend architecture, state management, API integration. |
-| **`design-system`** | [.agents/skills/design-system/SKILL.md](file:///.agents/skills/design-system/SKILL.md) | UI/UX aesthetic rules, color tokens, typography, animations. |
-| **`anti-ai-writing`** | [.agents/skills/anti-ai-writing/SKILL.md](file:///.agents/skills/anti-ai-writing/SKILL.md) | Eliminates AI clichés, stilted syntax, and marketing puffery in UI copy and docs. |
-| **`thesis-writing`** | [.agents/skills/thesis-writing/SKILL.md](file:///.agents/skills/thesis-writing/SKILL.md) | Vietnamese IT capstone structure, codebase-grounded writing, and academic tone. |
-| **`visual-paradigm-uml`** | [.agents/skills/visual-paradigm-uml/SKILL.md](file:///.agents/skills/visual-paradigm-uml/SKILL.md) | Visual Paradigm 16.1.1 XML generation (Use Case, Class, ORM/ERD), orthogonal zero-overlap routing, entity/migration audits, Visual Paradigm CLI verification, and Chrome rendering. |
-| **`visual-paradigm-detailed-class`** | [.agents/skills/visual-paradigm-detailed-class/SKILL.md](file:///.agents/skills/visual-paradigm-detailed-class/SKILL.md) | 4-package Detailed Class Diagrams (Client `.tsx` + `<<API>>` + `<<DTO>>`, exact `Model`, NestJS MVC `Backend`, FastAPI `AI-Service`) with plain non-arrow Associations, safe VP `ZOrder`/`Caption` rules, and VP CE CLI verification. |
-| **`visual-paradigm-sequence`** | [.agents/skills/visual-paradigm-sequence/SKILL.md](file:///.agents/skills/visual-paradigm-sequence/SKILL.md) | Client & Server Sequence Diagrams paired 1-to-1 with Detailed Class and numbered Vietnamese scenarios, optimized Self-Message Activations, `<Stroke />` borders, BullMQ async arrows, and VP CE CLI verification. |
-
----
-
-## 3. General Development Rules
-
-- **Code Quality**: Ensure zero TypeScript errors (`npm run build`) and clean formatting (`npm run lint`).
-- **Natural Human Content**: Strictly adhere to `.agents/rules/anti-ai-writing.md` for all UI copy, markdown documentation, and commit messages. Never output AI slop or banned clichés.
-- **Data Integrity**: Preserve UUID `_id` structure for entity contracts and soft deletion with `deletedAt`/`isDeleted`.
-- **Infrastructure**: Use the multi-service Docker Compose stack located in `backend/environment/docker-compose.yml`.
+- Run the affected service's tests and relevant lint/build checks using commands from that service's package/config.
+- Update `.purpose` when a change materially changes a documented component or flow; update `portal.yaml` when adding/changing protected routes.
+- Use `paradigm --help` and command-specific help for the installed CLI version. `.paradigm/navigator.yaml` is generated; rebuild indexes with `paradigm reindex` after purpose changes.
+- Follow the existing language/framework conventions. Prefer deterministic tests and mock external AI/provider boundaries.

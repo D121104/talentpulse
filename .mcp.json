@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "paradigm": {
+      "command": "paradigm-mcp",
+      "args": [
+        "."
+      ],
+      "env": {
+        "PATH": "${PATH}:/opt/homebrew/bin:/usr/local/bin:${HOME}/.local/bin:${HOME}/.npm-global/bin"
+      }
+    }
+  },
+  "permissions": {
+    "allow": [
+      "Bash(paradigm *)"
+    ]
+  }
+}

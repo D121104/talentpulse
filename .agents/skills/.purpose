@@ -1,0 +1,33 @@
+version: 1.0.0
+description: >-
+  Agent skill sources provide task-specific project guidance. Visual Paradigm
+  examples and scripts generate or validate diagrams and are not application code.
+components:
+  backend-guidance:
+    description: NestJS, data, retrieval, infrastructure, and testing guidance for TalentPulse.
+    paths:
+      - backend/**
+    components: ["#business-api"]
+  frontend-guidance:
+    description: React user-interface and design-system implementation guidance.
+    paths:
+      - frontend/**
+    components: ["#web-client"]
+  graph-navigation:
+    description: Graphify instructions for exploring project symbols and relationships.
+    paths:
+      - graphify/**
+    components: ["#project-tooling"]
+  diagram-tooling:
+    description: Visual Paradigm UML examples, XML builders, and routing/audit scripts.
+    paths:
+      - visual-paradigm-detailed-class/**
+      - visual-paradigm-sequence/**
+      - visual-paradigm-uml/**
+    components: ["#project-tooling"]
+  writing-guidance:
+    description: Thesis structure and natural-language writing guidance.
+    paths:
+      - thesis-writing/**
+      - anti-ai-writing/**
+    components: ["#web-client", "#business-api", "#ai-service"]

@@ -1,0 +1,13 @@
+version: 1.0.0
+description: >-
+  Vector-store adapters implement similarity retrieval and writes while keeping
+  Qdrant-specific behavior behind the AI service's vector contracts.
+components:
+  qdrant-vector-store:
+    description: Qdrant adapter performs filtered vector searches and idempotent job point upserts/deletes against the configured collection alias and representation.
+    paths: [qdrant.py]
+    components: ["#provider-bundle-composition", "#qdrant-index-administration", "#job-indexing-service", "#rag-retrieval-service"]
+  memory-vector-store:
+    description: In-memory vector retriever supports local/test dependency injection and is rejected as a production provider.
+    paths: [memory.py]
+    components: ["#ai-service-runtime", "#rag-retrieval-service"]

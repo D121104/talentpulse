@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "paradigm": {
+      "command": "paradigm-mcp",
+      "args": [
+        "."
+      ],
+      "env": {
+        "PARADIGM_PROJECT_DIR": "${workspaceFolder}"
+      }
+    }
+  }
+}

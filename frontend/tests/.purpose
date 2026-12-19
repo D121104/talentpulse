@@ -1,0 +1,10 @@
+version: 1.0.0
+description: >-
+  Frontend tests protect consent and other user-facing policy flows from
+  regressions without changing production behavior.
+components:
+  consent-ui-tests:
+    description: Regression tests for candidate AI CV matching consent controls.
+    paths:
+      - consent/**
+    components: ["#frontend-tests", "#web-client"]

@@ -122,7 +122,8 @@ export class AiServiceClient implements JobIndexingClient {
       '/internal/v1/cv/match-analysis',
       request,
       this.scopes.match,
-      25000,
+      // Leave time for transport and validation beyond FastAPI's 60s generation budget.
+      65_000,
     );
     try {
       return validateNarrative(response, request);

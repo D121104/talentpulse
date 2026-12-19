@@ -1,0 +1,14 @@
+version: 1.0.0
+description: >-
+  Internal job-index API validates versioned canonical snapshots and routes
+  authorized upsert/delete operations to the indexing service and Qdrant admin.
+components:
+  job-indexing-api:
+    description: Scoped FastAPI routes validate job index upsert and delete requests and return identity-bound operation results.
+    paths: [router.py, schemas.py]
+    components: ["#ai-service-jwt-scope-auth", "#job-indexing-service"]
+    gates: ["^ai-service-jwt-scope"]
+  job-indexing-administration:
+    description: Operator endpoint initializes/verifies the configured demo collection through QdrantAdminAdapter.
+    paths: [admin.py]
+    components: ["#qdrant-index-administration", "#ai-service-settings"]
