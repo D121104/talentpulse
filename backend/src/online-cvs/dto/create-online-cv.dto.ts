@@ -15,6 +15,7 @@ import {
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { OnlineCvGenerationMode } from '../entities/online-cv.entity';
+import { ACTIVE_CV_TEMPLATE_IDS } from '../cv-template.registry';
 
 export class EducationEntryDto {
   @ApiPropertyOptional()
@@ -192,9 +193,12 @@ export class CreateOnlineCVDto {
   @IsBoolean()
   shareExpectedSalary?: boolean;
 
-  @ApiProperty({ enum: ['template1', 'template2'] })
+  @ApiProperty({ enum: ACTIVE_CV_TEMPLATE_IDS, example: 'template1' })
   @IsNotEmpty()
-  @IsEnum(['template1', 'template2'])
+  @IsString()
+  @IsIn(ACTIVE_CV_TEMPLATE_IDS, {
+    message: 'Mẫu CV không tồn tại hoặc đã ngừng hỗ trợ',
+  })
   templateType: string;
 
   @ApiPropertyOptional({ enum: ['vi-VN', 'en-US'], default: 'vi-VN' })

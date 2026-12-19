@@ -20,7 +20,7 @@ import {
   EnqueueOnlineCvGenerationDto,
 } from './dto/generate-online-cv.dto';
 import { GenerateFromCareerProfileDto } from 'src/candidate-career-profile/dto/update-candidate-career-profile.dto';
-import { User, ResponseMessage } from 'src/decorator/customize';
+import { User, ResponseMessage, Public } from 'src/decorator/customize';
 import { IUser } from 'src/users/users.interface';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
@@ -65,6 +65,14 @@ function stripGenerationSnapshot<T>(value: T): T {
 @ApiTags('Online CVs Controller')
 export class OnlineCVsController {
   constructor(private readonly onlineCVsService: OnlineCVsService) {}
+
+  @Public()
+  @Get('templates')
+  @ApiOperation({ summary: 'List active online CV templates and access tiers' })
+  @ResponseMessage('Lấy danh sách mẫu CV thành công')
+  getTemplates() {
+    return this.onlineCVsService.getAvailableTemplates();
+  }
 
   @UseGuards(JwtAuthGuard)
   @Post()

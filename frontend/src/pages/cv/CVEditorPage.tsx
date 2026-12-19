@@ -36,6 +36,13 @@ import { useToast } from "../../context/ToastContext";
 import { formatDate } from "../../lib/dateUtils";
 import { ApiError } from "../../lib/api";
 import { onlineCvApi } from "../../lib/cvApi";
+import {
+  canUseCandidatePremium,
+  getDefaultFreeTemplate,
+  getTemplateById,
+  isPremiumTemplate,
+  useCvTemplates,
+} from "../../lib/cvTemplates";
 import { buildStaticPrintHtml } from "../../lib/cvPrintHtml";
 import { optionalCandidateNumber } from "../../lib/candidateSearch";
 import {
@@ -453,6 +460,11 @@ export default function CVEditorPage() {
   const { user, accessToken } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const toast = useToast();
+  const isUserPremium = canUseCandidatePremium(user);
+  const { templates: cvTemplates, isLoaded: cvTemplatesLoaded } =
+    useCvTemplates();
+  const defaultFreeTemplate = getDefaultFreeTemplate(cvTemplates);
+  const premiumTemplateNoticeRef = useRef<string | null>(null);
 
   const isNew = id === "new" || !id;
   const locationState = location.state as {
@@ -462,10 +474,16 @@ export default function CVEditorPage() {
     themeColorId?: string;
   } | null;
 
-  const initialTemplate: CVTemplateType =
+  const requestedTemplate: CVTemplateType =
     locationState?.templateType ||
     (searchParams.get("template") as CVTemplateType) ||
-    "template1";
+    defaultFreeTemplate.id;
+  const initialTemplateDef = getTemplateById(cvTemplates, requestedTemplate);
+  const initialTemplate: CVTemplateType =
+    !initialTemplateDef ||
+    (initialTemplateDef.accessTier === "PREMIUM" && !isUserPremium)
+      ? defaultFreeTemplate.id
+      : initialTemplateDef.id;
   const initialThemeColor = locationState?.themeColorId || "primary-blue";
   const initialLanguage: "vi" | "en" =
     locationState?.cvLanguage ||
@@ -477,7 +495,8 @@ export default function CVEditorPage() {
   const [templateType, setTemplateType] =
     useState<CVTemplateType>(initialTemplate);
   const [fontFamilyId, setFontFamilyId] = useState<string>(
-    initialTemplate === "template1" ? "times" : "inter",
+    getTemplateById(cvTemplates, initialTemplate)?.defaultFontFamily ||
+      defaultFreeTemplate.defaultFontFamily,
   );
   const [themeColorId, setThemeColorId] = useState<string>(initialThemeColor);
   const [fontSize, setFontSize] = useState<"small" | "medium" | "large">(
@@ -955,22 +974,62 @@ export default function CVEditorPage() {
 
   // Auto-set template and language if navigating with state/query on new CV
   useEffect(() => {
-    if (isNew) {
-      const selectedTpl =
-        locationState?.templateType ||
-        (searchParams.get("template") as CVTemplateType);
-      if (selectedTpl) {
-        setTemplateType(selectedTpl);
-        setFontFamilyId(selectedTpl === "template1" ? "times" : "inter");
-      }
-      if (locationState?.themeColorId) {
-        setThemeColorId(locationState.themeColorId);
-      }
-      if (locationState?.cvLanguage) {
-        setCvLanguage(locationState.cvLanguage);
+    if (!isNew) return;
+    const rawTpl =
+      locationState?.templateType ||
+      (searchParams.get("template") as CVTemplateType) ||
+      null;
+    if (rawTpl) {
+      const tplDef = getTemplateById(cvTemplates, rawTpl);
+      const isBlockedPremium =
+        Boolean(tplDef && tplDef.accessTier === "PREMIUM") && !isUserPremium;
+      const isUnknownTemplate = cvTemplatesLoaded && !tplDef;
+
+      if (isBlockedPremium || isUnknownTemplate) {
+        const fallback = getDefaultFreeTemplate(cvTemplates);
+        setTemplateType(fallback.id);
+        setFontFamilyId(fallback.defaultFontFamily);
+        if (premiumTemplateNoticeRef.current !== rawTpl) {
+          premiumTemplateNoticeRef.current = rawTpl;
+          toast.info(
+            isBlockedPremium
+              ? "Mẫu CV Cao Cấp (Premium)"
+              : "Mẫu CV không khả dụng",
+            isBlockedPremium
+              ? "Mẫu CV này chỉ dành cho tài khoản Candidate Premium. Đã chuyển về mẫu miễn phí."
+              : "Mẫu CV được yêu cầu không tồn tại. Đã chuyển về mẫu miễn phí.",
+          );
+        }
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete("template");
+        const query = nextParams.toString();
+        navigate(`/cv-editor/new${query ? `?${query}` : ""}`, {
+          replace: true,
+          state: locationState
+            ? { ...locationState, templateType: fallback.id }
+            : undefined,
+        });
+      } else if (tplDef) {
+        setTemplateType(tplDef.id);
+        setFontFamilyId(tplDef.defaultFontFamily);
       }
     }
-  }, [isNew, location.state, searchParams]);
+    if (locationState?.themeColorId) {
+      setThemeColorId(locationState.themeColorId);
+    }
+    if (locationState?.cvLanguage) {
+      setCvLanguage(locationState.cvLanguage);
+    }
+  }, [
+    isNew,
+    location.state,
+    searchParams,
+    cvTemplates,
+    cvTemplatesLoaded,
+    isUserPremium,
+    navigate,
+    toast,
+  ]);
 
   // Auto-set title on initial name/position change
   useEffect(() => {
@@ -1812,6 +1871,15 @@ export default function CVEditorPage() {
     expectedDraftHash: string;
     targetPath: string;
   }) => {
+    if (!isUserPremium) {
+      toast.info(
+        "Tính năng Candidate Premium",
+        "Tạo CV bằng AI chỉ dành cho tài khoản Candidate Premium. Vui lòng nâng cấp để sử dụng.",
+      );
+      setShowAiModal(false);
+      navigate("/premium");
+      return;
+    }
     if (hasPendingGeneration && !regenerationTarget) return;
     setGenerationError(null);
     setGenerationWarnings([]);
@@ -1860,8 +1928,12 @@ export default function CVEditorPage() {
         response.operationId,
         response.pollAfterSeconds,
       );
-    } catch {
+    } catch (error) {
       if (!generationRequestContextIsCurrent()) return;
+      if (error instanceof ApiError && error.status === 403) {
+        toast.info("Tính năng Candidate Premium", error.message);
+        setShowAiModal(false);
+      }
       setGenerationStatus("FAILED");
       setGenerationJobStatus("FAILED");
       setGenerationError("FAILED");
@@ -2077,9 +2149,27 @@ export default function CVEditorPage() {
             {/* Tool 5: AI CV generation */}
             <button
               type="button"
-              onClick={() => setShowAiModal(true)}
+              onClick={() => {
+                if (!isUserPremium) {
+                  toast.info(
+                    "Tính năng Candidate Premium",
+                    "Tạo CV bằng AI chỉ dành cho tài khoản Candidate Premium. Vui lòng nâng cấp để sử dụng.",
+                  );
+                  navigate("/premium");
+                  return;
+                }
+                setShowAiModal(true);
+              }}
               className="flex h-11 w-11 flex-col items-center justify-center rounded-xl text-[10px] font-bold text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-all cursor-pointer relative"
-              title={uiVi ? "Tạo CV bằng AI" : "Create a CV with AI"}
+              title={
+                uiVi
+                  ? isUserPremium
+                    ? "Tạo CV bằng AI"
+                    : "Tạo CV bằng AI (Premium)"
+                  : isUserPremium
+                    ? "Create a CV with AI"
+                    : "Create a CV with AI (Premium)"
+              }
             >
               <Sparkles className="h-4.5 w-4.5 text-amber-500" />
               <span className="mt-0.5 scale-90 text-amber-600 dark:text-amber-400">
@@ -2396,55 +2486,49 @@ export default function CVEditorPage() {
               {/* TOOL 3: Switch Template */}
               {activeSidebarTool === "templates" && (
                 <div className="space-y-4 text-xs">
-                  <div
-                    onClick={() => {
-                      setTemplateType("template1");
-                      markDirty();
-                    }}
-                    className={`p-3 rounded-2xl border-2 transition cursor-pointer ${
-                      templateType === "template1"
-                        ? "border-primary bg-primary/5 dark:bg-primary/10"
-                        : "border-slate-200 hover:border-slate-300 dark:border-slate-800"
-                    }`}
-                  >
-                    <p className="font-extrabold text-slate-900 dark:text-white">
-                      Mẫu 1: Tiêu chuẩn ATS (Classic)
-                    </p>
-                    <p className="text-slate-500 mt-1 text-[11px]">
-                      Bố cục 1 cột truyền thống, dễ đọc và tối ưu điểm quét ATS.
-                    </p>
-                  </div>
-
-                  <div
-                    onClick={() => {
-                      if (!user?.isPremium) {
-                        toast.info(
-                          "Mẫu CV Cao Cấp (Premium)",
-                          "Mẫu Hiện đại 2 Cột chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng nâng cấp để mở khóa.",
-                        );
-                        return;
-                      }
-                      setTemplateType("template2");
-                      markDirty();
-                    }}
-                    className={`p-3 rounded-2xl border-2 transition cursor-pointer relative ${
-                      templateType === "template2"
-                        ? "border-primary bg-primary/5 dark:bg-primary/10"
-                        : "border-slate-200 hover:border-slate-300 dark:border-slate-800"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <p className="font-extrabold text-slate-900 dark:text-white">
-                        Mẫu 2: Hiện đại 2 Cột (Modern Timeline)
-                      </p>
-                      <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-300">
-                        👑 PREMIUM
-                      </span>
-                    </div>
-                    <p className="text-slate-500 mt-1 text-[11px]">
-                      Bố cục 2 cột năng động với dòng thời gian trực quan.
-                    </p>
-                  </div>
+                  {cvTemplates.map((tpl) => {
+                    const locked =
+                      tpl.accessTier === "PREMIUM" && !isUserPremium;
+                    const isSelected = templateType === tpl.id;
+                    return (
+                      <div
+                        key={tpl.id}
+                        onClick={() => {
+                          if (locked) {
+                            toast.info(
+                              "Mẫu CV Cao Cấp (Premium)",
+                              `Mẫu ${tpl.name} chỉ dành cho tài khoản Candidate Premium. Vui lòng nâng cấp để mở khóa.`,
+                            );
+                            navigate("/premium");
+                            return;
+                          }
+                          setTemplateType(tpl.id);
+                          setFontFamilyId(tpl.defaultFontFamily);
+                          markDirty();
+                        }}
+                        className={`p-3 rounded-2xl border-2 transition cursor-pointer relative ${
+                          isSelected
+                            ? "border-primary bg-primary/5 dark:bg-primary/10"
+                            : "border-slate-200 hover:border-slate-300 dark:border-slate-800"
+                        } ${locked ? "opacity-80" : ""}`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-extrabold text-slate-900 dark:text-white">
+                            {tpl.name}
+                          </p>
+                          {tpl.accessTier === "PREMIUM" && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-300">
+                              <Crown className="h-3 w-3" />
+                              PREMIUM
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-slate-500 mt-1 text-[11px]">
+                          {tpl.description}
+                        </p>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
 
@@ -2615,6 +2699,42 @@ export default function CVEditorPage() {
               đậm/nghiêng
             </span>
           </div>
+
+          {!isNew &&
+            isPremiumTemplate(cvTemplates, templateType) &&
+            !isUserPremium && (
+              <div
+                className="mb-4 flex w-full max-w-[210mm] flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-left text-xs text-amber-900 shadow-sm dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200"
+                role="status"
+              >
+                <div className="flex items-start gap-2">
+                  <Crown className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>
+                    Mẫu CV này thuộc gói Candidate Premium. Bạn vẫn có thể sửa nội dung, nhưng cần đổi sang mẫu miễn phí hoặc nâng cấp để xuất PDF.
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTemplateType(defaultFreeTemplate.id);
+                      setFontFamilyId(defaultFreeTemplate.defaultFontFamily);
+                      markDirty();
+                    }}
+                    className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-bold text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200"
+                  >
+                    Đổi về mẫu miễn phí
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/premium")}
+                    className="rounded-lg bg-amber-600 px-2.5 py-1 font-bold text-white hover:bg-amber-700"
+                  >
+                    Nâng cấp Premium
+                  </button>
+                </div>
+              </div>
+            )}
 
           {!generationIsActive &&
             (generationJobStatus === "STALE" ||
@@ -2933,7 +3053,12 @@ export default function CVEditorPage() {
                   </button>
                   <button
                     type="button"
-                    disabled={generationIsActive || isSaving || isAutoSaving}
+                    disabled={
+                      !isUserPremium ||
+                      generationIsActive ||
+                      isSaving ||
+                      isAutoSaving
+                    }
                     onClick={() => void handleGenerateWithAi()}
                     className="flex-1 h-11 flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 font-bold text-xs text-white shadow-lg shadow-amber-500/25 hover:from-amber-600 hover:to-amber-700 transition cursor-pointer disabled:opacity-60"
                   >

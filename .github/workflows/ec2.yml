@@ -8,6 +8,11 @@ on:
   push:
     branches: [master, develop, deploy]
   workflow_dispatch:
+    inputs:
+      run_seed:
+        description: 'Run idempotent production seed (20 companies, 60 jobs, accounts, ES + Qdrant outbox)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -173,4 +178,6 @@ jobs:
           done
           BASH
       - name: Roll out immutable release using SSM
+        env:
+          RUN_SEED: ${{ inputs.run_seed && 'true' || 'false' }}
         run: bash infra/ec2/send-rollout.sh

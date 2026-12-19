@@ -1,4 +1,17 @@
-export type CVTemplateType = "template1" | "template2";
+export type CvTemplateAccessTier = "FREE" | "PREMIUM";
+
+export interface CvTemplateDefinition {
+  id: string;
+  name: string;
+  description: string;
+  accessTier: CvTemplateAccessTier;
+  isDefault: boolean;
+  aiTemplateType: "template1" | "template2";
+  defaultFontFamily: string;
+  isActive: boolean;
+}
+
+export type CVTemplateType = string;
 
 export type CVLocale = "vi-VN" | "en-US";
 export type CVLanguage = "vi" | "en";

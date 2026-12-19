@@ -1,6 +1,7 @@
 import { apiRequest } from "./api";
 import type {
   OnlineCV,
+  CvTemplateDefinition,
   CreateOnlineCVDto,
   UpdateOnlineCVDto,
   GenerateOnlineCVDraftRequest,
@@ -19,6 +20,9 @@ import type {
 import { API_URL } from "./api";
 
 export const onlineCvApi = {
+  getTemplates: () =>
+    apiRequest<CvTemplateDefinition[]>("/online-cvs/templates"),
+
   create: (dto: CreateOnlineCVDto, accessToken?: string | null) =>
     apiRequest<OnlineCV>("/online-cvs", {
       method: "POST",

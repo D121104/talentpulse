@@ -21,6 +21,7 @@ import {
   ValidatorConstraintInterface,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ACTIVE_CV_TEMPLATE_IDS } from 'src/online-cvs/cv-template.registry';
 
 const MAX_PROFILE_TEXT_LENGTH = 4_000;
 const MAX_PROFILE_ITEMS = 50;
@@ -443,12 +444,15 @@ export class UpdateCandidateCareerProfileDto {
 
 export class GenerateFromCareerProfileDto {
   @ApiPropertyOptional({
-    enum: ['template1', 'template2'],
+    enum: ACTIVE_CV_TEMPLATE_IDS,
     default: 'template1',
   })
   @IsOptional()
-  @IsEnum(['template1', 'template2'])
-  templateType?: 'template1' | 'template2';
+  @IsString()
+  @IsIn(ACTIVE_CV_TEMPLATE_IDS, {
+    message: 'Mẫu CV không tồn tại hoặc đã ngừng hỗ trợ',
+  })
+  templateType?: string;
 
   @ApiPropertyOptional({
     description: 'Locale used for the generated CV text',

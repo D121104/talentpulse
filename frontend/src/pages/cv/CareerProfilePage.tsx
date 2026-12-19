@@ -6,6 +6,7 @@ import {
   BriefcaseBusiness,
   ChevronDown,
   ChevronUp,
+  Crown,
   FolderKanban,
   GraduationCap,
   Globe,
@@ -25,6 +26,12 @@ import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { ApiError } from '../../lib/api';
 import { careerProfileApi } from '../../lib/careerProfileApi';
+import {
+  canUseCandidatePremium,
+  getDefaultFreeTemplate,
+  isPremiumTemplate,
+  useCvTemplates,
+} from '../../lib/cvTemplates';
 import { mapCandidateCareerProfileToInput } from '../../lib/careerProfileTypes';
 import type {
   CandidateCareerProfile,
@@ -466,6 +473,9 @@ export default function CareerProfilePage() {
   const { user, accessToken } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const isUserPremium = canUseCandidatePremium(user);
+  const { templates: cvTemplates } = useCvTemplates();
+  const defaultFreeTemplate = getDefaultFreeTemplate(cvTemplates);
   const [profile, setProfile] = useState<CandidateCareerProfile>(() => emptyProfile(user?.name, user?.email));
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -477,7 +487,7 @@ export default function CareerProfilePage() {
   const generationSaveErrorText = generationSaveError ? GENERATION_SAVE_ERRORS[generationSaveError][uiVi ? 0 : 1] : '';
   const [isNew, setIsNew] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const [templateType, setTemplateType] = useState<'template1' | 'template2'>('template1');
+  const [templateType, setTemplateType] = useState<string>(defaultFreeTemplate.id);
   const [jobId, setJobId] = useState('');
   const [generationLocale, setGenerationLocale] = useState<CareerProfileCvLocale>('vi-VN');
   const [skillDraft, setSkillDraft] = useState('');
@@ -624,7 +634,29 @@ export default function CareerProfilePage() {
   };
 
   const handleGenerate = async () => {
+    if (!isUserPremium) {
+      toast.info(
+        generationCopy('Tính năng Candidate Premium', 'Candidate Premium feature'),
+        generationCopy(
+          'Tạo CV bằng AI chỉ dành cho tài khoản Candidate Premium. Vui lòng nâng cấp để sử dụng.',
+          'AI CV generation is only available for Candidate Premium accounts.',
+        ),
+      );
+      navigate('/premium');
+      return;
+    }
     if (!accessToken || isLoading || loadError || conflict || isSaving || isGenerating) return;
+    if (isPremiumTemplate(cvTemplates, templateType) && !isUserPremium) {
+      toast.info(
+        generationCopy('Mẫu CV Cao Cấp (Premium)', 'Premium CV template'),
+        generationCopy(
+          'Mẫu CV này chỉ dành cho tài khoản Candidate Premium.',
+          'This template is only available for Candidate Premium accounts.',
+        ),
+      );
+      navigate('/premium');
+      return;
+    }
     if (skillDraft.trim()) {
       setSkillFeedback(pendingSkillMessage);
       skillInputRef.current?.focus();
@@ -656,6 +688,8 @@ export default function CareerProfilePage() {
         setGenerationSaveError(code);
         const [vi, en] = GENERATION_SAVE_ERRORS[code];
         toast.error(generationCopy('Không thể lưu hồ sơ', 'Could not save profile'), generationCopy(vi, en));
+      } else if (error instanceof ApiError && error.status === 403) {
+        toast.info(generationCopy('Tính năng Candidate Premium', 'Candidate Premium feature'), error.message);
       } else {
         toast.error(generationCopy('Không thể tạo CV AI', 'Could not create AI CV'), generationCopy('Không thể tạo CV lúc này. Vui lòng thử lại sau.', 'The CV could not be created. Please try again later.'));
       }
@@ -798,7 +832,7 @@ export default function CareerProfilePage() {
                 <div className="flex flex-col gap-5">
                   <div className="flex items-start gap-3"><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary dark:text-primary-light"><Sparkles className="h-5 w-5" /></span><div><h2 className="text-base font-black text-slate-900 dark:text-white sm:text-lg">Tạo CV AI từ hồ sơ này</h2><p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">AI sẽ tạo một bản nháp mới. Bạn vẫn có thể mở trình chỉnh sửa để thay đổi nội dung và bố cục trước khi sử dụng.</p></div></div>
                   <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                    <label className="space-y-1.5"><span className="text-xs font-bold text-slate-700 dark:text-slate-200">Mẫu CV</span><select value={templateType} onChange={(event) => setTemplateType(event.target.value as 'template1' | 'template2')} className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white"><option value="template1">Cổ điển chuyên nghiệp</option><option value="template2">Hiện đại nổi bật</option></select></label>
+                    <label className="space-y-1.5"><span className="text-xs font-bold text-slate-700 dark:text-slate-200">Mẫu CV</span><select value={isPremiumTemplate(cvTemplates, templateType) && !isUserPremium ? defaultFreeTemplate.id : templateType} onChange={(event) => { const nextId = event.target.value; if (isPremiumTemplate(cvTemplates, nextId) && !isUserPremium) { toast.info('Mẫu CV Cao Cấp (Premium)', 'Mẫu CV này chỉ dành cho tài khoản Candidate Premium.'); navigate('/premium'); return; } setTemplateType(nextId); }} className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white">{cvTemplates.map((tpl) => { const locked = tpl.accessTier === 'PREMIUM' && !isUserPremium; return (<option key={tpl.id} value={tpl.id} disabled={locked}>{tpl.name}{tpl.accessTier === 'PREMIUM' ? ' (Premium)' : ''}</option>); })}</select></label>
                     <label className="space-y-1.5"><span className="text-xs font-bold text-slate-700 dark:text-slate-200">Mã công việc (tuỳ chọn)</span><input value={jobId} onChange={(event) => setJobId(event.target.value)} placeholder="Dùng để tối ưu CV theo việc làm" className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-primary dark:border-slate-700 dark:bg-slate-800 dark:text-white" /></label>
                   </div>
                 </div>
@@ -826,9 +860,9 @@ export default function CareerProfilePage() {
                         </button>
                       </div>
                     </fieldset>
-                    <button type="button" disabled={isGenerating || isSaving || !hasContent || conflict || Boolean(validationMessage)} onClick={() => void handleGenerate()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-md shadow-primary/20 transition hover:bg-primary-dark active:scale-95 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`${uiVi ? 'Tạo CV AI bằng' : 'Create AI CV in'} ${generationLanguageLabel}`}>
-                      {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Globe className="h-4 w-4" /><Sparkles className="h-4 w-4" /></>}
-                      {isGenerating ? `${uiVi ? 'Đang tạo CV' : 'Creating CV'} · ${generationLanguageLabel}...` : `${uiVi ? 'Tạo CV AI' : 'Create AI CV'} · ${generationLanguageLabel}`}
+                    <button type="button" disabled={isUserPremium && (isGenerating || isSaving || !hasContent || conflict || Boolean(validationMessage))} onClick={() => void handleGenerate()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white shadow-md shadow-primary/20 transition hover:bg-primary-dark active:scale-95 disabled:cursor-not-allowed disabled:opacity-50" aria-label={`${uiVi ? 'Tạo CV AI bằng' : 'Create AI CV in'} ${generationLanguageLabel}`}>
+                      {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : !isUserPremium ? <Crown className="h-4 w-4 text-amber-300" /> : <><Globe className="h-4 w-4" /><Sparkles className="h-4 w-4" /></>}
+                      {isGenerating ? `${uiVi ? 'Đang tạo CV' : 'Creating CV'} · ${generationLanguageLabel}...` : `${uiVi ? 'Tạo CV AI' : 'Create AI CV'} · ${generationLanguageLabel}${!isUserPremium ? ' (Premium)' : ''}`}
                     </button>
                   </div>
                 </div>
