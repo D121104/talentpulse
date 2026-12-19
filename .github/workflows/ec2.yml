@@ -3,8 +3,12 @@ name: TalentPulse EC2
 on:
   pull_request:
     branches: [master, develop, deploy]
+    paths-ignore:
+      - .github/workflows/ec2.yml
   push:
     branches: [master, develop, deploy]
+    paths-ignore:
+      - .github/workflows/ec2.yml
   workflow_dispatch:
 
 permissions:
@@ -67,6 +71,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
+      - name: Install ShellCheck
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y shellcheck
       - name: Validate deployment scripts
         run: |
           for script in infra/ec2/*.sh; do bash -n "$script"; done
