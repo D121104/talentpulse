@@ -8,7 +8,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN pip install --no-cache-dir --disable-pip-version-check uv==0.12.6 \
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --disable-pip-version-check uv==0.12.6 \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin app \
     && chown -R app:app /app
 
