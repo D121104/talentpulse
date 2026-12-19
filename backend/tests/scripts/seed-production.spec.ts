@@ -1,0 +1,368 @@
+import { EntityManager } from 'typeorm';
+import {
+  SEED_COMPANIES,
+  SEED_JOBS,
+  SEED_ONLINE_CVS,
+  SEED_PACKAGES,
+  SEED_USERS,
+  formatSeedJobDescription,
+} from '../../src/scripts/seed-production.data';
+import { seedProductionDatabase } from '../../src/scripts/seed-production';
+import {
+  PremiumPackage,
+} from '../../src/payments/entities/premium-package.entity';
+import { PaymentBillingCycle } from '../../src/payments/entities/payment-order.entity';
+import { Company } from '../../src/companies/entities/company.entity';
+import { User, PremiumPlan } from '../../src/users/entities/user.entity';
+import { Job } from '../../src/jobs/entities/job.entity';
+import { OnlineCV } from '../../src/online-cvs/entities/online-cv.entity';
+import { JobIndexOutbox } from '../../src/job-indexing/entities/job-index-outbox.entity';
+import { Role } from '../../src/decorator/customize';
+
+function norm(value: unknown): string {
+  return String(value ?? '').trim().toLowerCase();
+}
+
+function createInMemoryManager() {
+  const stores = new Map<any, any[]>([
+    [PremiumPackage, []],
+    [Company, []],
+    [User, []],
+    [Job, []],
+    [OnlineCV, []],
+    [JobIndexOutbox, []],
+  ]);
+
+  const evalClause = (
+    row: Record<string, any>,
+    clause: string,
+    params: Record<string, any>,
+  ): boolean => {
+    if (clause === 'LOWER(TRIM(c.name)) = :name') {
+      return norm(row.name) === norm(params.name);
+    }
+    if (clause === 'LOWER(TRIM(c.taxCode)) = :taxCode') {
+      return norm(row.taxCode) === norm(params.taxCode);
+    }
+    if (clause === 'LOWER(TRIM(u.email)) = :email') {
+      return norm(row.email) === norm(params.email);
+    }
+    if (clause === "j.company->>'_id' = :companyId") {
+      return row.company?._id === params.companyId;
+    }
+    if (clause === 'LOWER(TRIM(j.name)) = :name') {
+      return norm(row.name) === norm(params.name);
+    }
+    if (clause === 'j.isDeleted = :isDeleted') {
+      return Boolean(row.isDeleted) === Boolean(params.isDeleted);
+    }
+    if (clause === 'cv.userId = :userId') {
+      return row.userId === params.userId;
+    }
+    if (clause === 'LOWER(TRIM(cv.title)) = :title') {
+      return norm(row.title) === norm(params.title);
+    }
+    if (clause === 'cv.isDeleted = :isDeleted') {
+      return Boolean(row.isDeleted) === Boolean(params.isDeleted);
+    }
+    throw new Error(`Unsupported query builder clause in test mock: ${clause}`);
+  };
+
+  const repoFor = (EntityClass: any) => {
+    const rows = stores.get(EntityClass)!;
+    return {
+      findOne: jest.fn(async ({ where }: { where: Record<string, any> }) => {
+        return (
+          rows.find((row) =>
+            Object.entries(where).every(([k, v]) => row[k] === v),
+          ) ?? null
+        );
+      }),
+      createQueryBuilder: jest.fn(() => {
+        const clauses: { clause: string; params: Record<string, any> }[] = [];
+        let includeDeleted = false;
+        const qb = {
+          withDeleted() {
+            includeDeleted = true;
+            return qb;
+          },
+          where(clause: string, params: Record<string, any>) {
+            clauses.push({ clause, params });
+            return qb;
+          },
+          andWhere(clause: string, params: Record<string, any>) {
+            clauses.push({ clause, params });
+            return qb;
+          },
+          async getOne() {
+            return (
+              rows.find((row) => {
+                if (!includeDeleted && row.deletedAt) return false;
+                return clauses.every(({ clause, params }) =>
+                  evalClause(row, clause, params),
+                );
+              }) ?? null
+            );
+          },
+        };
+        return qb;
+      }),
+      create: jest.fn((data: any) => {
+        const instance = new EntityClass();
+        Object.assign(instance, data);
+        return instance;
+      }),
+      save: jest.fn(async (entity: any) => {
+        const existingIndex = rows.findIndex(
+          (row) => row._id && entity._id && row._id === entity._id,
+        );
+        if (existingIndex >= 0) {
+          rows[existingIndex] = entity;
+        } else {
+          if (!entity._id) {
+            entity._id = `gen-${rows.length + 1}`;
+          }
+          rows.push(entity);
+        }
+        return entity;
+      }),
+    };
+  };
+
+  const repos = new Map<any, ReturnType<typeof repoFor>>();
+  for (const EntityClass of stores.keys()) {
+    repos.set(EntityClass, repoFor(EntityClass));
+  }
+
+  const manager = {
+    getRepository: jest.fn((EntityClass: any) => repos.get(EntityClass)),
+  } as unknown as EntityManager;
+
+  return { manager, stores };
+}
+
+describe('seed-production dataset & idempotency', () => {
+  it('defines 20 unique companies, 60 unique jobs across all companies, and all user tiers', () => {
+    expect(SEED_COMPANIES).toHaveLength(20);
+    expect(new Set(SEED_COMPANIES.map((c) => c._id)).size).toBe(20);
+    expect(new Set(SEED_COMPANIES.map((c) => c.name)).size).toBe(20);
+    expect(new Set(SEED_COMPANIES.map((c) => c.taxCode)).size).toBe(20);
+
+    for (const company of SEED_COMPANIES) {
+      expect(company.description.split('\n\n').length).toBeGreaterThanOrEqual(2);
+      expect(typeof company.lat).toBe('number');
+      expect(typeof company.lon).toBe('number');
+    }
+
+    expect(SEED_JOBS).toHaveLength(60);
+    expect(new Set(SEED_JOBS.map((j) => j._id)).size).toBe(60);
+
+    for (const company of SEED_COMPANIES) {
+      const count = SEED_JOBS.filter((j) => j.companyId === company._id).length;
+      expect(count).toBeGreaterThanOrEqual(1);
+    }
+
+    expect(SEED_PACKAGES).toHaveLength(7);
+    expect(SEED_USERS.filter((u) => u.role === Role.ADMIN)).toHaveLength(1);
+    expect(
+      SEED_USERS.filter((u) => u.role === Role.HR && u.isPremium),
+    ).toHaveLength(10);
+    expect(
+      SEED_USERS.filter((u) => u.role === Role.HR && !u.isPremium),
+    ).toHaveLength(10);
+    expect(
+      SEED_USERS.filter((u) => u.role === Role.USER && u.isPremium),
+    ).toHaveLength(3);
+    expect(
+      SEED_USERS.filter((u) => u.role === Role.USER && !u.isPremium),
+    ).toHaveLength(3);
+    expect(SEED_USERS.some((u) => u.role === Role.USER && !u.isVerified)).toBe(
+      true,
+    );
+
+    expect(SEED_ONLINE_CVS.length).toBeGreaterThanOrEqual(4);
+    expect(SEED_ONLINE_CVS.some((cv) => cv.templateType === 'template1')).toBe(
+      true,
+    );
+    expect(SEED_ONLINE_CVS.some((cv) => cv.templateType === 'template2')).toBe(
+      true,
+    );
+  });
+
+  it('formats job descriptions using all required Vietnamese sections', () => {
+    const sample = SEED_JOBS[0];
+    const company = SEED_COMPANIES.find((c) => c._id === sample.companyId)!;
+    const text = formatSeedJobDescription(sample, company, '20/06/2027');
+
+    for (const section of [
+      'Mô tả công việc',
+      'Yêu cầu ứng viên',
+      'Kiến thức ngành',
+      'Kỹ năng cần có',
+      'Quyền lợi ứng viên',
+      'Quyền lợi bổ sung',
+      'Địa điểm và thời gian',
+      'Cách thức ứng tuyển',
+      '20/06/2027',
+    ]) {
+      expect(text).toContain(section);
+    }
+  });
+
+  it('seeds all tables once and is strictly idempotent on repeat runs without overwriting edits', async () => {
+    const { manager, stores } = createInMemoryManager();
+    const fixedNow = new Date('2026-12-20T00:00:00.000Z');
+
+    const first = await seedProductionDatabase(manager, {
+      adminPassword: 'AdminStrongPassword!1',
+      demoPassword: 'DemoStrongPassword!1',
+      now: fixedNow,
+      representationVersion: 'demo-v1',
+    });
+
+    expect(first.packagesCreated).toBe(7);
+    expect(first.companiesCreated).toBe(20);
+    expect(first.usersCreated).toBe(27);
+    expect(first.jobsCreated).toBe(60);
+    expect(first.onlineCvsCreated).toBe(4);
+    expect(first.outboxQueued).toBe(60);
+
+    const admin = stores.get(User)![0];
+    admin.password = 'custom-existing-hash';
+    const company0 = stores.get(Company)![0];
+    company0.description = 'Edited by operator';
+
+    const second = await seedProductionDatabase(manager, {
+      adminPassword: 'NewAdminPassword!2',
+      demoPassword: 'NewDemoPassword!2',
+      now: fixedNow,
+      representationVersion: 'demo-v1',
+    });
+
+    expect(second.packagesCreated).toBe(0);
+    expect(second.packagesReused).toBe(7);
+    expect(second.companiesCreated).toBe(0);
+    expect(second.companiesReused).toBe(20);
+    expect(second.usersCreated).toBe(0);
+    expect(second.usersReused).toBe(27);
+    expect(second.jobsCreated).toBe(0);
+    expect(second.jobsReused).toBe(60);
+    expect(second.onlineCvsCreated).toBe(0);
+    expect(second.onlineCvsReused).toBe(4);
+    expect(second.outboxQueued).toBe(0);
+
+    expect(stores.get(User)![0].password).toBe('custom-existing-hash');
+    expect(stores.get(Company)![0].description).toBe('Edited by operator');
+  });
+
+  it('reuses existing prod records matched by natural keys with different UUIDs/codes', async () => {
+    const { manager, stores } = createInMemoryManager();
+    const fixedNow = new Date('2026-12-20T00:00:00.000Z');
+
+    // Existing prod package in HR_ANNUAL slot with a custom code
+    stores.get(PremiumPackage)!.push({
+      _id: 'prod-pkg-hr-year',
+      code: 'HR_YEAR_2026',
+      planType: PremiumPlan.HR_PREMIUM,
+      billingCycle: PaymentBillingCycle.ANNUAL,
+      name: 'Gói HR Năm Production',
+      price: 2999000,
+      isActive: true,
+      isDeleted: false,
+    });
+
+    // Existing company matched by normalized name (different UUID)
+    stores.get(Company)!.push({
+      _id: 'prod-comp-viettel',
+      name: '  viettel solutions  ',
+      taxCode: 'DIFFERENT-TAX',
+      description: 'Prod Viettel description',
+      address: 'Hà Nội',
+      lat: 21.03,
+      lon: 105.77,
+      isActive: true,
+      isDeleted: false,
+    });
+
+    // Existing company matched by taxCode (different UUID & name)
+    stores.get(Company)!.push({
+      _id: 'prod-comp-fpt',
+      name: 'FPT Software Custom Name',
+      taxCode: '0101248141',
+      description: 'Prod FPT description',
+      address: 'Hà Nội',
+      lat: 21.02,
+      lon: 105.78,
+      isActive: true,
+      isDeleted: false,
+    });
+
+    // Existing admin matched by normalized email (different UUID)
+    stores.get(User)!.push({
+      _id: 'prod-admin-id',
+      email: '  ADMIN@TALENTPULSE.VN ',
+      password: 'prod-admin-secret-hash',
+      role: Role.ADMIN,
+      isDeleted: false,
+    });
+
+    // Existing candidate matched by normalized email with an existing primary CV
+    stores.get(User)!.push({
+      _id: 'prod-cand-pro1',
+      email: 'candidate.pro1@talentpulse.vn',
+      password: 'prod-cand-password',
+      role: Role.USER,
+      isDeleted: false,
+    });
+    stores.get(OnlineCV)!.push({
+      _id: 'prod-cv-primary',
+      userId: 'prod-cand-pro1',
+      title: 'CV Chính Của Người Dùng',
+      isPrimary: true,
+      isDeleted: false,
+    });
+
+    // Existing job under reused prod Viettel company with matching normalized title
+    stores.get(Job)!.push({
+      _id: 'prod-job-viettel-java',
+      name: '  senior backend developer (java / spring boot)  ',
+      company: { _id: 'prod-comp-viettel', name: 'viettel solutions' },
+      isActive: true,
+      isDeleted: false,
+    });
+
+    const summary = await seedProductionDatabase(manager, {
+      adminPassword: 'AdminStrongPassword!1',
+      demoPassword: 'DemoStrongPassword!1',
+      now: fixedNow,
+      representationVersion: 'demo-v1',
+    });
+
+    expect(summary.packagesReused).toBe(1);
+    expect(summary.packagesCreated).toBe(6);
+    expect(summary.companiesReused).toBe(2);
+    expect(summary.companiesCreated).toBe(18);
+    expect(summary.usersReused).toBe(2);
+    expect(summary.usersCreated).toBe(25);
+    expect(summary.jobsReused).toBe(1);
+    expect(summary.jobsCreated).toBe(59);
+
+    // HR Viettel account should link to the reused prod package and reused prod company
+    const hrViettel = stores
+      .get(User)!
+      .find((u) => u.email === 'hr.viettel@talentpulse.vn');
+    expect(hrViettel.premiumPackageId).toBe('prod-pkg-hr-year');
+    expect(hrViettel.company._id).toBe('prod-comp-viettel');
+
+    // Admin password must stay intact
+    const admin = stores.get(User)!.find((u) => u._id === 'prod-admin-id');
+    expect(admin.password).toBe('prod-admin-secret-hash');
+
+    // New seeded CV for prod-cand-pro1 must NOT hijack isPrimary
+    const seededCvForPro1 = stores
+      .get(OnlineCV)!
+      .find((cv) => cv._id === '40000000-0000-4000-8000-000000000001');
+    expect(seededCvForPro1.userId).toBe('prod-cand-pro1');
+    expect(seededCvForPro1.isPrimary).toBe(false);
+  });
+});

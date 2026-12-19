@@ -8,6 +8,7 @@ region=${2:?}
 frontend=${3:?}
 backend=${4:?}
 ai=${5:?}
+run_seed=${6:-false}
 
 test -r "$root/runtime/site.env" || { printf 'Initialize %s/runtime first.\n' "$root" >&2; exit 1; }
 mkdir -p "$root/releases"
@@ -28,4 +29,4 @@ release=$(mktemp -d "$root/releases/${release_id}.XXXXXX")
 container=$(docker create "$frontend")
 docker cp "$container:/opt/talentpulse/." "$release/"
 printf 'FRONTEND_IMAGE=%s\nBACKEND_IMAGE=%s\nAI_SERVICE_IMAGE=%s\n' "$frontend" "$backend" "$ai" > "$release/images.env"
-DEPLOY_ROOT="$root" bash "$release/deploy.sh"
+DEPLOY_ROOT="$root" RUN_SEED="$run_seed" bash "$release/deploy.sh"

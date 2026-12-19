@@ -34,6 +34,11 @@ END $$;
 SQL
 compose "$release" run --rm --no-deps backend node dist/database/bootstrap.js
 
+if [[ "${RUN_SEED:-false}" == "true" ]]; then
+  printf 'Running idempotent production seed...\n'
+  compose "$release" run --rm --no-deps backend node dist/scripts/seed-production.js
+fi
+
 if compose "$release" up -d --wait --wait-timeout 240 && check_frontend "$release"; then
   ln -sfn "$release" "$root/.current-next"
   mv -Tf "$root/.current-next" "$root/current"
