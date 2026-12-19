@@ -168,8 +168,9 @@ jobs:
             digest=$(aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
             [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
             aws ecr wait image-scan-complete --repository-name "$repo" --image-id imageDigest="$digest"
-            findings=$(aws ecr describe-image-scan-findings --repository-name "$repo" --image-id imageDigest="$digest")
-            python3 -c 'import json,sys; r=json.loads(sys.argv[1]); c=r.get("imageScanFindings", {}).get("findingSeverityCounts", {}); sys.exit(r["imageScanStatus"]["status"] != "COMPLETE" or c.get("HIGH",0) > 0 or c.get("CRITICAL",0) > 0)' "$findings"
+            aws ecr describe-image-scan-findings --repository-name "$repo" --image-id imageDigest="$digest" \
+              --query 'imageScanFindings.findingSeverityCounts' --output json \
+              | python3 -c 'import json,sys; c=json.load(sys.stdin) or {}; sys.exit(c.get("HIGH",0) > 0 or c.get("CRITICAL",0) > 0)'
             printf '%s_IMAGE=%s/%s@%s\n' "$service" "$REGISTRY" "$repo" "$digest" >> "$GITHUB_ENV"
           done
           BASH
