@@ -7,8 +7,6 @@ on:
       - .github/workflows/ec2.yml
   push:
     branches: [master, develop, deploy]
-    paths-ignore:
-      - .github/workflows/ec2.yml
   workflow_dispatch:
 
 permissions:
@@ -114,7 +112,7 @@ jobs:
 
   deploy:
     name: Publish and roll out to EC2
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/deploy'
+    if: github.ref == 'refs/heads/deploy' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [web-and-api, ai, compose-smoke]
     runs-on: ubuntu-24.04
     timeout-minutes: 55

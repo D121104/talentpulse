@@ -32,7 +32,7 @@ import {
 export default function PaymentHistoryPage() {
   const { user, accessToken, refreshSession } = useAuth();
   const { success: toastSuccess, error: toastError, info: toastInfo } = useToast();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [orders, setOrders] = useState<PaymentOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -76,6 +76,7 @@ export default function PaymentHistoryPage() {
     const orderCodeParam = searchParams.get('orderCode');
 
     if (statusParam && orderCodeParam) {
+      let handled = true;
       if (statusParam === 'paid' || statusParam === 'success') {
         toastSuccess(`Đơn hàng #${orderCodeParam} đã thanh toán thành công! Gói Premium đã được kích hoạt.`);
         void refreshSession().catch(() => null);
@@ -83,9 +84,20 @@ export default function PaymentHistoryPage() {
         toastInfo(`Đơn hàng #${orderCodeParam} đã được hủy.`);
       } else if (statusParam === 'expired') {
         toastError(`Đơn hàng #${orderCodeParam} đã hết thời gian thanh toán.`);
+      } else {
+        handled = false;
+      }
+
+      if (handled) {
+        setSearchParams((current) => {
+          const next = new URLSearchParams(current);
+          next.delete('status');
+          if (next.get('openInvoice') !== 'true') next.delete('orderCode');
+          return next;
+        }, { replace: true });
       }
     }
-  }, [searchParams, toastSuccess, toastInfo, toastError, refreshSession]);
+  }, [searchParams, setSearchParams, toastSuccess, toastInfo, toastError, refreshSession]);
 
   // Auto-open Invoice Modal when redirected from email or verification (?orderCode=...&openInvoice=true)
   useEffect(() => {

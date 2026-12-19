@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useSearchParams } from 'react-router-dom';
 import {
   getCycleLabel,
   matchesPaymentSearch,
@@ -10,6 +10,7 @@ import {
 import { PremiumCheckoutModal } from '../src/components/premium/PremiumCheckoutModal';
 import { InvoiceDetailModal } from '../src/components/premium/InvoiceDetailModal';
 import PaymentVerifyPage from '../src/pages/payment/PaymentVerifyPage';
+import PaymentHistoryPage from '../src/pages/payment/PaymentHistoryPage';
 
 const mockNavigate = vi.fn();
 const mockRefreshSession = vi.fn(async () => 'fresh-token');
@@ -49,6 +50,15 @@ vi.mock('../src/context/ToastContext', () => ({
     success: mockToastSuccess,
     error: mockToastError,
     info: mockToastInfo,
+  }),
+}));
+
+vi.mock('../src/lib/socket', () => ({
+  getPaymentSocket: () => ({
+    connected: true,
+    emit: vi.fn(),
+    on: vi.fn(),
+    off: vi.fn(),
   }),
 }));
 
@@ -283,5 +293,40 @@ describe('Payment & VAT Frontend Flow', () => {
       '/dashboard?tab=payments&orderCode=555666777&status=paid&openInvoice=true',
       { replace: true },
     );
+  });
+
+  it('consumes a payment redirect status so session refresh cannot repeat its toast', async () => {
+    vi.spyOn(paymentApi, 'getPaymentHistory').mockResolvedValue([]);
+
+    function RedirectStatusProbe() {
+      const [params] = useSearchParams();
+      return <span data-testid="redirect-status">{params.get('status') ?? 'consumed'}</span>;
+    }
+
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/payment-history?orderCode=472377125&status=paid&openInvoice=true',
+        ]}
+      >
+        <Routes>
+          <Route
+            path="/payment-history"
+            element={
+              <>
+                <PaymentHistoryPage />
+                <RedirectStatusProbe />
+              </>
+            }
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('redirect-status').textContent).toBe('consumed');
+      expect(mockToastSuccess).toHaveBeenCalledTimes(1);
+    });
+    expect(mockRefreshSession).toHaveBeenCalledTimes(1);
   });
 });
