@@ -75,17 +75,24 @@ class CohereEmbeddingAdapter:
         started_at = time.perf_counter()
         try:
             if bedrock_hosted:
+                body: dict[str, object] = {
+                    "texts": [text],
+                    "input_type": input_type,
+                    "truncate": "END",
+                }
+                if self._model.endswith("cohere.embed-v4:0"):
+                    body.update(
+                        {
+                            "embedding_types": ["float"],
+                            "output_dimension": self.dimensions,
+                            "truncate": "RIGHT",
+                        }
+                    )
                 raw_response = client.invoke_model(
                     modelId=self._model,
                     contentType="application/json",
                     accept="application/json",
-                    body=json.dumps(
-                        {
-                            "texts": [text],
-                            "input_type": input_type,
-                            "truncate": "END",
-                        }
-                    ),
+                    body=json.dumps(body),
                 )
             else:
                 raw_response = client.embed(

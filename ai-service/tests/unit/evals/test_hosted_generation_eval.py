@@ -268,11 +268,7 @@ def test_bedrock_live_provider_uses_production_bounded_client_factory(
     class BedrockClient:
         def converse(self, **kwargs: Any) -> dict[str, Any]:
             del kwargs
-            return {
-                "output": {
-                    "message": {"content": [{"text": '{"items": []}'}]}
-                }
-            }
+            return {"output": {"message": {"content": [{"text": '{"items": []}'}]}}}
 
     def fake_client(service_name: str, **kwargs: Any) -> BedrockClient:
         assert service_name == "bedrock-runtime"

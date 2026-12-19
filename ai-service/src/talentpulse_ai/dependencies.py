@@ -34,11 +34,14 @@ def _build_services(
 ) -> tuple[RetrievalService, GenerationService, EmbeddingProvider, VectorRetriever]:
     """Build selected providers without silently replacing configured production dependencies."""
     local = _local_environment(settings)
-    if not local and settings.embedding_provider != "cohere":
-        raise RuntimeError("Production requires the Cohere embedding provider.")
+    ec2 = settings.environment.casefold() == "ec2"
+    allowed_embedding = {"cohere", "ollama"} if ec2 else {"cohere"}
+    if not local and settings.embedding_provider not in allowed_embedding:
+        raise RuntimeError("Non-local mode requires a supported real embedding provider.")
     if not local and settings.vector_store_provider != "qdrant":
         raise RuntimeError("Production requires the Qdrant vector provider.")
-    if not local and settings.generation_provider not in {"bedrock", "gemini"}:
+    allowed_generation = {"bedrock", "gemini", "ollama"} if ec2 else {"bedrock", "gemini"}
+    if not local and settings.generation_provider not in allowed_generation:
         raise RuntimeError("Production requires a Bedrock or Gemini generation provider.")
 
     provider_bundle = None

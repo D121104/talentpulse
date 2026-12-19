@@ -1,0 +1,1284 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project Author="PCM" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" Description="&lt;html&gt;&#13;&#10;  &lt;head&gt;&#13;&#10;    &lt;style type=&quot;text/css&quot;&gt;&#10;      &lt;!--&#10;        body { color: #000000; font-family: Dialog; font-size: 12px }&#10;      --&gt;&#10;    &lt;/style&gt;&#13;&#10;    &#13;&#10;  &lt;/head&gt;&#13;&#10;  &lt;body&gt;&#13;&#10;  &lt;/body&gt;&#13;&#10;&lt;/html&gt;&#13;&#10;" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="AI CV Generation - Client" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+	<ProjectInfo>
+		<LogicalView />
+		<ProjectOptions>
+			<DiagramOptions ActivityDiagramControlFlowDisplayOption="\u0000" ActivityDiagramShowActionCallBehaviorOption="\u0000" ActivityDiagramShowActivityEdgeWeight="true" ActivityDiagramShowDiagramFrame="true" ActivityDiagramShowObjectNodeType="true" ActivityDiagramShowPartitionHandle="\u0000" AddDataStoresExtEntitiesToDecomposedDFD="\u0002" AlignColumnProperties="true" AllowConfigShowInOutFlowButtonsInDataFlowDiagram="false" AutoGenerateRoleName="false" AutoSetAttributeType="true" AutoSetColumnType="true" AutoSyncRoleName="true" BlockDefinitionDiagramShowDiagramFrame="true" BpPoolLaneDefaultOrientation="\u0000" BpdAutoStretchPools="true" BpdConnectGatewayWithFlowObjectInDifferentPool="\u0000" BpdDefaultConnectionPointStyle="\u0001" BpdDefaultConnectorStyle="\u0005" BpdDhowIdOption="\u0000" BpdShowActivitiesTypeIcon="true" BusinessProcessDiagramDefaultLanguage="English" ClassVisibilityStyle="\u0001" ConnectorLabelOrientation="\u0000" CreateOneMessagePerDirection="true" DecisionMergeNodeConnectionPointStyle="\u0000" DefaultAssociationEndNavigable="\u0001" DefaultAssociationEndVisibility="\u0000" DefaultAssociationShowFromMultiplicity="true" DefaultAssociationShowFromRoleName="true" DefaultAssociationShowFromRoleVisibility="true" DefaultAssociationShowStereotypes="true" DefaultAssociationShowToMultiplicity="true" DefaultAssociationShowToRoleName="true" DefaultAssociationShowToRoleVisibility="true" DefaultAttributeMultiplicity="false" DefaultAttributeType="" DefaultAttributeVisibility="\u0001" DefaultClassAttributeMultiplicity="" DefaultClassAttributeMultiplicityOrdered="false" DefaultClassAttributeMultiplicityUnique="true" DefaultClassInterfaceBall="false" DefaultClassVisibility="\u0004" DefaultColumnType="integer(10)" DefaultConnectionPointStyle="\u0000" DefaultConnectorStyle="\u0001" DefaultDiagramBackground="rgb(255, 255, 255)" DefaultDisplayAsRobustnessAnalysisIcon="true" DefaultDisplayAsRobustnessAnalysisIconInSequenceDiagram="true" DefaultDisplayAsStereotypeIcon="false" DefaultFontColor="rgb(0, 0, 0)" DefaultGenDiagramTypeFromScenario="\u0000" DefaultHtmlDocFontColor="rgb(0, 0, 0)" DefaultLineJumps="\u0000" DefaultOperationVisibility="\u0004" DefaultParameterDirection="\u0002" DefaultShowAttributeInitialValue="true" DefaultShowAttributeOption="\u0001" DefaultShowClassMemberStereotype="true" DefaultShowDirection="false" DefaultShowMultiplicityConstraints="false" DefaultShowOperationOption="\u0001" DefaultShowOperationSignature="true" DefaultShowOrderedMultiplicityConstraint="true" DefaultShowOwnedAssociationEndAsAttribute="true" DefaultShowOwner="false" DefaultShowOwnerSkipModelInFullyQualifiedOwnerSignature="true" DefaultShowReceptionOption="\u0001" DefaultShowTemplateParameter="true" DefaultShowTypeOption="\u0001" DefaultShowUniqueMultiplicityConstraint="true" DefaultTypeOfSubProcess="\u0000" DefaultWrapClassMember="false" DrawTextAnnotationOpenRectangleFollowConnectorEnd="true" EnableMinimumSize="true" EntityColumnConstraintsPresentation="\u0002" ErdIndexNumOfDigits="-1" ErdIndexPattern="{table_name}" ErdIndexPatternSyncAutomatically="true" ErdManyToManyJoinTableDelimiter="_" EtlTableDiagramFontSize="14" ExpandedSubProcessDiagramContent="\u0001" ForeignKeyArrowHeadSize="\u0002" ForeignKeyConnectorEndPointAssociatedColumn="false" ForeignKeyNamePattern="{reference_table_name}{reference_column_name}" ForeignKeyNamePatternCaseHandling="0" ForeignKeyRelationshipPattern="{association_name}" FractionalMetrics="true" GeneralizationSetNotation="\u0001" GraphicAntiAliasing="true" GridDiagramFontSize="14" InteractionDiagramShowDiagramFrame="true" InternalBlockDiagramShowDiagramFrame="true" LineJumpSize="\u0000" ModelElementNameAlignment="\u0004" MultipleLineClassName="\u0001" PackageDiagramShowDiagramFrame="true" PaintConnectorThroughLabel="false" ParametricDiagramShowDiagramFrame="true" PointConnectorEndToCompartmentMember="true" PrimaryKeyConstraintPattern="" PrimaryKeyNamePattern="ID" RenameConstructorAfterRenameClass="\u0000" RenameExtensionPointToFollowExtendUseCase="\u0000" RequirementDiagramShowDiagramFrame="true" ShapeAutoFitSize="false" ShowActivationsInSequenceDiagram="true" ShowActivityStateNodeCaption="524287" ShowArtifactOption="\u0002" ShowAssociatedDiagramNameOfInteraction="false" ShowAssociationRoleStereotypes="true" ShowAttributeGetterSetter="false" ShowBSElementCode="true" ShowClassEmptyCompartments="false" ShowColumnDefaultValue="false" ShowColumnNullable="true" ShowColumnType="true" ShowColumnUniqueConstraintName="false" ShowColumnUserType="false" ShowComponentOption="\u0002" ShowExtraColumnProperties="true" ShowInOutFlowButtonsInDataFlowDiagram="false" ShowInOutFlowsInSubLevelDiagram="true" ShowMessageOperationSignatureForSequenceAndCommunicationDiagram="true" ShowMessageStereotypeInSequenceAndCommunicationDiagram="true" ShowNumberInCollaborationDiagram="true" ShowNumberInSequenceDiagram="true" ShowPackageNameStyle="\u0000" ShowParameterNameInOperationSignature="true" ShowRowGridLineWithinCompClassDiagram="false" ShowRowGridLineWithinCompERD="true" ShowRowGridLineWithinORMDiagram="true" ShowSchemaNameInERD="true" ShowTransitionTrigger="\u0000" ShowUseCaseExtensionPoint="true" ShowUseCaseID="false" SnapConnectorsAfterZoom="false" StateDiagramShowDiagramFrame="true" StateShowParametersOfInternalActivities="false" StateShowPrePostConditionAndBodyOfInternalActivities="true" StopTargetLifelineOnCreateDestroyMessage="\u0002" SupportHtmlTaggedValue="true" SupportMultipleLineAttribute="true" SuppressImpliedMultiplicityForAttributeAssociationEnd="false" SyncAssociationNameWithAssociationClass="\u0000" SyncAssociationRoleNameWithReferencedAttributeName="true" SyncDocOfInterfaceToSubClass="\u0000" TextAntiAliasing="true" TextualAnalysisGenerateRequirementTextOption="\u0001" TextualAnalysisHighlightOption="\u0000" UnnamedIndexPattern="{table_name}_{column_name}" UseCaseDiagramShowDiagramFrame="true" UseStateNameTab="false" WireflowDiagramDevice="0" WireflowDiagramShowActiveFlowLabel="true" WireflowDiagramTheme="0" WireflowDiagramWireflowShowPreview="true" WireflowDiagramWireflowShowScreenId="true">
+				<DefaultHtmlDocFont Family="Dialog" Size="12" Style="0" />
+			</DiagramOptions>
+			<GeneralOptions ConfirmSubLevelIdWithDot="true" QuickAddGlossaryTermParentModelId="default" />
+			<InstantReverseOptions CalculateGeneralizationAndRealization="false" CreateShapeForParentModelOfDraggedClassPackage="false" ReverseGetterSetter="\u0000" ReverseOperationImplementation="false" ShowPackageForNewDiagram="\u0001" ShowPackageOwner="\u0000" />
+			<ModelQualityOptions EnableModelQualityChecking="false" />
+			<ORMOptions AlterColumnUserType="true" DecimalPrecision="19" DecimalScale="0" ExportCommentToDatabase="true" FormattedSQL="false" GenerateAssociationWithAttribute="false" GenerateDiagramFromORMWizards="true" GetterSetterVisibility="\u0000" IdGeneratorType="native" MappingFileColumnOrder="\u0000" NumericToClassType="\u0000" QuoteSQLIdentifier="\u0000" RecreateShapeWhenSync="false" SyncToClassDiagramAttributeName="\u0001" SyncToClassDiagramAttributeNamePrefix="" SyncToClassDiagramAttributeNameSuffix="" SyncToClassDiagramClassName="\u0000" SyncToClassDiagramClassNamePrefix="" SyncToClassDiagramClassNameSuffix="" SyncToERDColumnName="\u0000" SyncToERDColumnNamePrefix="" SyncToERDColumnNameSuffix="" SyncToERDTableName="\u0004" SyncToERDTableNamePrefix="" SyncToERDTableNameSuffix="" SynchronizeDefaultValueToColumn="false" SynchronizeName="\u0002" TablePerSubclassFKMapping="\u0000" UpperCaseSQL="true" UseDefaultDecimal="true" WrappingServletRequest="\u0001" />
+			<RequirementDiagramOptions DefaultWrapMember="true" ShowAttributes="\u0001" SupportHTMLAttribute="false" />
+			<StateCodeEngineOptions AutoCreateInitialStateInStateDiagram="true" AutoCreateTransitionMethods="true" DefaultInitialStateLocationX="-1" DefaultInitialStateLocationY="-1" GenerateDebugMessage="false" GenerateSample="true" GenerateTryCatch="true" Language="\u0000" RegenerateTransitionMethods="false" SyncTransitionMethods="true" />
+			<WarningOptions CreateORMClassInDefaultPackage="true" />
+			<PORepository>
+				<POUserIDFormats>
+					<POUserIDFormat Digits="2" Guid="false" Id="4g_aDLmA00G0yBCe" LastNumericValue="0" ModelType="BPMNElement" Prefix="BP" Suffix="" />
+					<POUserIDFormat Digits="2" Guid="false" Id="6g_aDLmA00G0yBCf" LastNumericValue="2" ModelType="Actor" Prefix="AC" Suffix="" />
+					<POUserIDFormat Digits="2" Guid="false" Id="6g_aDLmA00G0yBCg" LastNumericValue="8" ModelType="UseCase" Prefix="UC" Suffix="" />
+					<POUserIDFormat Digits="3" Guid="false" Id="6g_aDLmA00G0yBCh" LastNumericValue="0" ModelType="Requirement" Prefix="REQ" Suffix="" />
+					<POUserIDFormat Digits="3" Guid="false" Id="6g_aDLmA00G0yBCi" LastNumericValue="0" ModelType="BusinessRule" Prefix="BR" Suffix="" />
+					<POUserIDFormat Digits="-1" Guid="false" Id="6g_aDLmA00G0yBCj" LastNumericValue="0" ModelType="BusinessProcessDiagram" Prefix="" Suffix="" />
+				</POUserIDFormats>
+			</PORepository>
+		</ProjectOptions>
+	</ProjectInfo>
+	<Models>
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0G" Name="boolean" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0H" Name="byte" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0I" Name="char" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0J" Name="double" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0K" Name="float" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0L" Name="int" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0M" Name="long" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0N" Name="short" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0O" Name="void" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0P" Name="string" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType Idref="irfaDLmA00G0yA0G" Name="boolean" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<DataType Idref="irfaDLmA00G0yA0G" Name="boolean" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<Frame BacklogActivityId="0" BaseY="40" Documentation_plain="" Id="CVSeqClient_Frame_0045" Name="AI CV Generation - Client" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Type="sd" UserIDLastNumericValue="0" UserID_IsNull="true">
+			<ModelChildren>
+				<InteractionActor Abstract="false" Active="false" BacklogActivityId="0" BusinessModel="false" Documentation_plain="" FinalSpecialization="false" Id="CVSeqClient_LL_0001" Leaf="false" Name="Candidate" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public">
+					<MasterView>
+						<InteractionActor Idref="CVSeqClient_LLSh_0002" Name="Candidate" />
+					</MasterView>
+				</InteractionActor>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="CVSeqClient_LL_0003" MultiObject="false" Multiplicity="Unspecified" Name="CareerProfilePage.tsx" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="2cYwibmA0vG2mwxl" Name="boundary" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0013" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0014" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="CVSeqClient_LLSh_0004" Name="CareerProfilePage.tsx" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="CVSeqClient_LL_0005" MultiObject="false" Multiplicity="Unspecified" Name="careerProfileApi" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="y5IwibmA0vG2mwxX" Name="control" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0015" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0016" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="CVSeqClient_LLSh_0006" Name="careerProfileApi" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="CVSeqClient_LL_0007" MultiObject="false" Multiplicity="Unspecified" Name="CVEditorPage.tsx" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="2cYwibmA0vG2mwxl" Name="boundary" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0019" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0020" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0025" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Activations>
+								<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0027" Name="Activation" OverlappingExecutionOccurrence="true" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+									<MasterView>
+										<Activation Idref="CVSeqClient_ActSh_0028" Name="Activation" />
+									</MasterView>
+								</Activation>
+							</Activations>
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0026" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0033" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0034" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0039" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0040" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="CVSeqClient_LLSh_0008" Name="CVEditorPage.tsx" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="CVSeqClient_LL_0009" MultiObject="false" Multiplicity="Unspecified" Name="cvApi" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="y5IwibmA0vG2mwxX" Name="control" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0021" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0022" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0029" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0030" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0035" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0036" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0041" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0042" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="CVSeqClient_LLSh_0010" Name="cvApi" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="CVSeqClient_LL_0011" MultiObject="false" Multiplicity="Unspecified" Name="Server" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="y5IwibmA0vG2mwxX" Name="control" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0017" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0018" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0023" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0024" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0031" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0032" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0037" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0038" Name="Activation" />
+							</MasterView>
+						</Activation>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Act_0043" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="CVSeqClient_ActSh_0044" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="CVSeqClient_LLSh_0012" Name="Server" />
+					</MasterView>
+				</InteractionLifeLine>
+				<CombinedFragment BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_CF_0106" Name="CombinedFragment_source" OperatorKind="alt" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<CoveredLifeLines>
+						<InteractionActor Idref="CVSeqClient_LL_0001" Name="Candidate" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0003" Name="CareerProfilePage.tsx" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0005" Name="careerProfileApi" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0007" Name="CVEditorPage.tsx" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0009" Name="cvApi" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0011" Name="Server" />
+					</CoveredLifeLines>
+					<MasterView>
+						<CombinedFragment Idref="CVSeqClient_CFSh_0107" Name="CombinedFragment_source" />
+					</MasterView>
+					<ModelChildren>
+						<InteractionOperand BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Op_0108" Name="Operand" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Messages>
+								<Message Idref="CVSeqClient_Msg_0046" Name="Tạo CV từ hồ sơ nghề nghiệp" />
+								<Message Idref="CVSeqClient_Msg_0048" Name="Gọi generateCvJob(request)" />
+								<Message Idref="CVSeqClient_Msg_0050" Name="Gửi POST /online-cvs/generation-jobs/from-career-profile" />
+								<Message Idref="CVSeqClient_Msg_0052" Name="HTTP 202: Đã tiếp nhận yêu cầu" />
+								<Message Idref="CVSeqClient_Msg_0054" Name="Trả về tác vụ đã tiếp nhận" />
+								<Message Idref="CVSeqClient_Msg_0056" Name="Mở trình chỉnh sửa theo ID tác vụ" />
+							</Messages>
+							<Guard>
+								<InteractionConstraint BacklogActivityId="0" Constraint="From career profile" Documentation_plain="" Id="CVSeqClient_Guard_0110" Maxint_IsNull="true" Minint_IsNull="true" Name="From career profile" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</Guard>
+							<MasterView>
+								<InteractionOperand Idref="CVSeqClient_OpSh_0109" Name="Operand" />
+							</MasterView>
+						</InteractionOperand>
+						<InteractionOperand BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Op_0111" Name="Operand" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Messages>
+								<Message Idref="CVSeqClient_Msg_0058" Name="Tạo CV từ CV hiện có" />
+								<Message Idref="CVSeqClient_Msg_0060" Name="Gọi createGenerationJob(cvId, request)" />
+								<Message Idref="CVSeqClient_Msg_0062" Name="Gửi POST /online-cvs/:id/generation-jobs" />
+								<Message Idref="CVSeqClient_Msg_0064" Name="HTTP 202: Đã tiếp nhận yêu cầu" />
+								<Message Idref="CVSeqClient_Msg_0066" Name="Trả về tác vụ đã tiếp nhận" />
+								<Message Idref="CVSeqClient_Msg_0068" Name="Hiện tiến độ tạo CV" />
+							</Messages>
+							<Guard>
+								<InteractionConstraint BacklogActivityId="0" Constraint="From existing CV" Documentation_plain="" Id="CVSeqClient_Guard_0113" Maxint_IsNull="true" Minint_IsNull="true" Name="From existing CV" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</Guard>
+							<MasterView>
+								<InteractionOperand Idref="CVSeqClient_OpSh_0112" Name="Operand" />
+							</MasterView>
+						</InteractionOperand>
+					</ModelChildren>
+				</CombinedFragment>
+				<CombinedFragment BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_CF_0114" Name="CombinedFragment_poll" OperatorKind="loop" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<CoveredLifeLines>
+						<InteractionActor Idref="CVSeqClient_LL_0001" Name="Candidate" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0003" Name="CareerProfilePage.tsx" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0005" Name="careerProfileApi" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0007" Name="CVEditorPage.tsx" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0009" Name="cvApi" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0011" Name="Server" />
+					</CoveredLifeLines>
+					<MasterView>
+						<CombinedFragment Idref="CVSeqClient_CFSh_0115" Name="CombinedFragment_poll" />
+					</MasterView>
+					<ModelChildren>
+						<InteractionOperand BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Op_0116" Name="Operand" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Messages>
+								<Message Idref="CVSeqClient_Msg_0070" Name="Thăm dò qua pollGenerationJob()" />
+								<Message Idref="CVSeqClient_Msg_0072" Name="Gọi getGenerationJob(cvId, operationId)" />
+								<Message Idref="CVSeqClient_Msg_0074" Name="Gửi GET /online-cvs/:id/generation-jobs/:operationId" />
+								<Message Idref="CVSeqClient_Msg_0076" Name="HTTP 200: Trạng thái tác vụ" />
+								<Message Idref="CVSeqClient_Msg_0078" Name="Trả trạng thái tác vụ và siêu dữ liệu duyệt CV" />
+								<Message Idref="CVSeqClient_Msg_0080" Name="Hiện trạng thái hoặc bản nháp chờ duyệt" />
+							</Messages>
+							<Guard>
+								<InteractionConstraint BacklogActivityId="0" Constraint="Until terminal status" Documentation_plain="" Id="CVSeqClient_Guard_0118" Maxint_IsNull="true" Minint_IsNull="true" Name="Until terminal status" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</Guard>
+							<MasterView>
+								<InteractionOperand Idref="CVSeqClient_OpSh_0117" Name="Operand" />
+							</MasterView>
+						</InteractionOperand>
+					</ModelChildren>
+				</CombinedFragment>
+				<CombinedFragment BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_CF_0119" Name="CombinedFragment_review" OperatorKind="alt" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<CoveredLifeLines>
+						<InteractionActor Idref="CVSeqClient_LL_0001" Name="Candidate" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0003" Name="CareerProfilePage.tsx" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0005" Name="careerProfileApi" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0007" Name="CVEditorPage.tsx" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0009" Name="cvApi" />
+						<InteractionLifeLine Idref="CVSeqClient_LL_0011" Name="Server" />
+					</CoveredLifeLines>
+					<MasterView>
+						<CombinedFragment Idref="CVSeqClient_CFSh_0120" Name="CombinedFragment_review" />
+					</MasterView>
+					<ModelChildren>
+						<InteractionOperand BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Op_0121" Name="Operand" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Messages>
+								<Message Idref="CVSeqClient_Msg_0082" Name="Xem lại và lưu bản nháp" />
+								<Message Idref="CVSeqClient_Msg_0084" Name="Gọi update(cvId, payload)" />
+								<Message Idref="CVSeqClient_Msg_0086" Name="Gửi PATCH /online-cvs/:id" />
+								<Message Idref="CVSeqClient_Msg_0088" Name="HTTP 200: CV đã cập nhật" />
+								<Message Idref="CVSeqClient_Msg_0090" Name="Trả về CV đã cập nhật" />
+								<Message Idref="CVSeqClient_Msg_0092" Name="Hiện CV đã lưu" />
+							</Messages>
+							<Guard>
+								<InteractionConstraint BacklogActivityId="0" Constraint="Draft pending and candidate saves" Documentation_plain="" Id="CVSeqClient_Guard_0123" Maxint_IsNull="true" Minint_IsNull="true" Name="Draft pending and candidate saves" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</Guard>
+							<MasterView>
+								<InteractionOperand Idref="CVSeqClient_OpSh_0122" Name="Operand" />
+							</MasterView>
+						</InteractionOperand>
+						<InteractionOperand BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Op_0124" Name="Operand" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Messages>
+								<Message Idref="CVSeqClient_Msg_0094" Name="Bỏ bản nháp" />
+								<Message Idref="CVSeqClient_Msg_0096" Name="Gọi discardGenerationDraft()" />
+								<Message Idref="CVSeqClient_Msg_0098" Name="Gửi DELETE /online-cvs/:id/generation-jobs/:operationId/draft" />
+								<Message Idref="CVSeqClient_Msg_0100" Name="HTTP 204: Không có nội dung" />
+								<Message Idref="CVSeqClient_Msg_0102" Name="Xác nhận đã bỏ bản nháp" />
+								<Message Idref="CVSeqClient_Msg_0104" Name="Hiện CV hiện tại" />
+							</Messages>
+							<Guard>
+								<InteractionConstraint BacklogActivityId="0" Constraint="Draft pending and candidate discards" Documentation_plain="" Id="CVSeqClient_Guard_0126" Maxint_IsNull="true" Minint_IsNull="true" Name="Draft pending and candidate discards" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</Guard>
+							<MasterView>
+								<InteractionOperand Idref="CVSeqClient_OpSh_0125" Name="Operand" />
+							</MasterView>
+						</InteractionOperand>
+					</ModelChildren>
+				</CombinedFragment>
+			</ModelChildren>
+		</Frame>
+		<ModelRelationshipContainer BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_RelRoot_0127" Name="relationships" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+			<ModelChildren>
+				<ModelRelationshipContainer BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_MsgCont_0128" Name="Message" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<ModelChildren>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0001" EndRelationshipToMetaModelElement="CVSeqClient_LL_0003" Id="CVSeqClient_Msg_0046" Name="Tạo CV từ hồ sơ nghề nghiệp" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="1" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" ToActivation="CVSeqClient_Act_0013">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MEF_0129" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0003" Id="CVSeqClient_MET_0130" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0047" Name="Tạo CV từ hồ sơ nghề nghiệp" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0003" EndRelationshipToMetaModelElement="CVSeqClient_LL_0005" Id="CVSeqClient_Msg_0048" Name="Gọi generateCvJob(request)" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="2" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0013" ToActivation="CVSeqClient_Act_0015">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0003" Id="CVSeqClient_MEF_0131" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0005" Id="CVSeqClient_MET_0132" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0049" Name="Gọi generateCvJob(request)" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0005" EndRelationshipToMetaModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_Msg_0050" Name="Gửi POST /online-cvs/generation-jobs/from-career-profile" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="3" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0015" ToActivation="CVSeqClient_Act_0017">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0005" Id="CVSeqClient_MEF_0133" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MET_0134" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0051" Name="Gửi POST /online-cvs/generation-jobs/from-career-profile" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0011" EndRelationshipToMetaModelElement="CVSeqClient_LL_0005" Id="CVSeqClient_Msg_0052" Name="HTTP 202: Đã tiếp nhận yêu cầu" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="4" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0017" ToActivation="CVSeqClient_Act_0015">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0135" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MEF_0136" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0005" Id="CVSeqClient_MET_0137" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0053" Name="HTTP 202: Đã tiếp nhận yêu cầu" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0005" EndRelationshipToMetaModelElement="CVSeqClient_LL_0003" Id="CVSeqClient_Msg_0054" Name="Trả về tác vụ đã tiếp nhận" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="5" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0015" ToActivation="CVSeqClient_Act_0013">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0138" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0005" Id="CVSeqClient_MEF_0139" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0003" Id="CVSeqClient_MET_0140" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0055" Name="Trả về tác vụ đã tiếp nhận" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0003" EndRelationshipToMetaModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_Msg_0056" Name="Mở trình chỉnh sửa theo ID tác vụ" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="6" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0013">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0141" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0003" Id="CVSeqClient_MEF_0142" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MET_0143" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0057" Name="Mở trình chỉnh sửa theo ID tác vụ" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0001" EndRelationshipToMetaModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_Msg_0058" Name="Tạo CV từ CV hiện có" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="7" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" ToActivation="CVSeqClient_Act_0019">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MEF_0144" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MET_0145" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0059" Name="Tạo CV từ CV hiện có" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_Msg_0060" Name="Gọi createGenerationJob(cvId, request)" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="8" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0019" ToActivation="CVSeqClient_Act_0021">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0146" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MET_0147" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0061" Name="Gọi createGenerationJob(cvId, request)" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0009" EndRelationshipToMetaModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_Msg_0062" Name="Gửi POST /online-cvs/:id/generation-jobs" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="9" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0021" ToActivation="CVSeqClient_Act_0023">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MEF_0148" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MET_0149" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0063" Name="Gửi POST /online-cvs/:id/generation-jobs" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0011" EndRelationshipToMetaModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_Msg_0064" Name="HTTP 202: Đã tiếp nhận yêu cầu" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="10" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0023" ToActivation="CVSeqClient_Act_0021">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0150" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MEF_0151" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MET_0152" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0065" Name="HTTP 202: Đã tiếp nhận yêu cầu" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0009" EndRelationshipToMetaModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_Msg_0066" Name="Trả về tác vụ đã tiếp nhận" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="11" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0021" ToActivation="CVSeqClient_Act_0019">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0153" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MEF_0154" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MET_0155" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0067" Name="Trả về tác vụ đã tiếp nhận" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_Msg_0068" Name="Hiện tiến độ tạo CV" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="12" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0019">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0156" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0157" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MET_0158" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0069" Name="Hiện tiến độ tạo CV" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_Msg_0070" Name="Thăm dò qua pollGenerationJob()" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="13" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0027" ToActivation="CVSeqClient_Act_0027">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0159" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MET_0160" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0071" Name="Thăm dò qua pollGenerationJob()" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_Msg_0072" Name="Gọi getGenerationJob(cvId, operationId)" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="14" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0027" ToActivation="CVSeqClient_Act_0029">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0161" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MET_0162" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0073" Name="Gọi getGenerationJob(cvId, operationId)" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0009" EndRelationshipToMetaModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_Msg_0074" Name="Gửi GET /online-cvs/:id/generation-jobs/:operationId" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="15" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0029" ToActivation="CVSeqClient_Act_0031">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MEF_0163" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MET_0164" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0075" Name="Gửi GET /online-cvs/:id/generation-jobs/:operationId" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0011" EndRelationshipToMetaModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_Msg_0076" Name="HTTP 200: Trạng thái tác vụ" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="16" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0031" ToActivation="CVSeqClient_Act_0029">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0165" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MEF_0166" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MET_0167" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0077" Name="HTTP 200: Trạng thái tác vụ" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0009" EndRelationshipToMetaModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_Msg_0078" Name="Trả trạng thái tác vụ và siêu dữ liệu duyệt CV" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="17" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0029" ToActivation="CVSeqClient_Act_0027">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0168" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MEF_0169" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MET_0170" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0079" Name="Trả trạng thái tác vụ và siêu dữ liệu duyệt CV" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_Msg_0080" Name="Hiện trạng thái hoặc bản nháp chờ duyệt" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="18" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0027">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0171" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0172" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MET_0173" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0081" Name="Hiện trạng thái hoặc bản nháp chờ duyệt" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0001" EndRelationshipToMetaModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_Msg_0082" Name="Xem lại và lưu bản nháp" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="19" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" ToActivation="CVSeqClient_Act_0033">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MEF_0174" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MET_0175" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0083" Name="Xem lại và lưu bản nháp" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_Msg_0084" Name="Gọi update(cvId, payload)" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="20" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0033" ToActivation="CVSeqClient_Act_0035">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0176" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MET_0177" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0085" Name="Gọi update(cvId, payload)" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0009" EndRelationshipToMetaModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_Msg_0086" Name="Gửi PATCH /online-cvs/:id" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="21" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0035" ToActivation="CVSeqClient_Act_0037">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MEF_0178" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MET_0179" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0087" Name="Gửi PATCH /online-cvs/:id" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0011" EndRelationshipToMetaModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_Msg_0088" Name="HTTP 200: CV đã cập nhật" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="22" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0037" ToActivation="CVSeqClient_Act_0035">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0180" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MEF_0181" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MET_0182" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0089" Name="HTTP 200: CV đã cập nhật" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0009" EndRelationshipToMetaModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_Msg_0090" Name="Trả về CV đã cập nhật" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="23" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0035" ToActivation="CVSeqClient_Act_0033">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0183" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MEF_0184" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MET_0185" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0091" Name="Trả về CV đã cập nhật" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_Msg_0092" Name="Hiện CV đã lưu" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="24" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0033">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0186" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0187" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MET_0188" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0093" Name="Hiện CV đã lưu" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0001" EndRelationshipToMetaModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_Msg_0094" Name="Bỏ bản nháp" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="25" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" ToActivation="CVSeqClient_Act_0039">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MEF_0189" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MET_0190" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0095" Name="Bỏ bản nháp" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_Msg_0096" Name="Gọi discardGenerationDraft()" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="26" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0039" ToActivation="CVSeqClient_Act_0041">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0191" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MET_0192" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0097" Name="Gọi discardGenerationDraft()" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0009" EndRelationshipToMetaModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_Msg_0098" Name="Gửi DELETE /online-cvs/:id/generation-jobs/:operationId/draft" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="27" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0041" ToActivation="CVSeqClient_Act_0043">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MEF_0193" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MET_0194" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0099" Name="Gửi DELETE /online-cvs/:id/generation-jobs/:operationId/draft" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0011" EndRelationshipToMetaModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_Msg_0100" Name="HTTP 204: Không có nội dung" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="28" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0043" ToActivation="CVSeqClient_Act_0041">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0195" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0011" Id="CVSeqClient_MEF_0196" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MET_0197" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0101" Name="HTTP 204: Không có nội dung" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0009" EndRelationshipToMetaModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_Msg_0102" Name="Xác nhận đã bỏ bản nháp" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="29" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0041" ToActivation="CVSeqClient_Act_0039">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0198" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0009" Id="CVSeqClient_MEF_0199" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MET_0200" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0103" Name="Xác nhận đã bỏ bản nháp" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="CVSeqClient_LL_0007" EndRelationshipToMetaModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_Msg_0104" Name="Hiện CV hiện tại" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="30" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="CVSeqClient_Act_0039">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="CVSeqClient_Ret_0201" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0007" Id="CVSeqClient_MEF_0202" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="CVSeqClient_LL_0001" Id="CVSeqClient_MET_0203" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="CVSeqClient_MsgConn_0105" Name="Hiện CV hiện tại" />
+							</MasterView>
+						</Message>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+			</ModelChildren>
+		</ModelRelationshipContainer>
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000686" Leaf="false" Name="API" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000687" Leaf="false" Name="Adapter" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000688" Leaf="false" Name="Controller" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000689" Leaf="false" Name="DTO" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000690" Leaf="false" Name="Helper" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000691" Leaf="false" Name="Processor" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000692" Leaf="false" Name="Protocol" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000693" Leaf="false" Name="Router" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000694" Leaf="false" Name="Schema" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000695" Leaf="false" Name="Service" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Id="y5IwibmA0vG2mwxX" Name="control" BaseType="InteractionLifeLine" Visibility="public" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<Stereotype Id="2cYwibmA0vG2mwxl" Name="boundary" BaseType="InteractionLifeLine" Visibility="public" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<Stereotype Id="nYHIibmA0vG2mw1j" Name="entity" BaseType="InteractionLifeLine" Visibility="public" UserIDLastNumericValue="0" BacklogActivityId="0" />
+	</Models>
+	<Diagrams>
+		<InteractionDiagram ShowActivations="true" ShowSequenceNumbers="true" ShowStereotypes="true" Id="CVSeqClient_Diag_0204" Name="AI CV Generation - Client" Width="1678" Height="1782" AutoExtendActivations="false" _rootFrame="CVSeqClient_Frame_0045" _requestRecalculateSequenceNumbers="false">
+			<Shapes>
+				<InteractionOperand Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="278" Id="CVSeqClient_OpSh_0109" MetaModelElement="CVSeqClient_Op_0108" Model="CVSeqClient_Op_0108" ModelElementNameAlignment="9" Name="Operand" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="1483" X="70" Y="148" ZOrder="2">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="50" Side="Invisible" Visible="false" Width="20" X="10" Y="26" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionOperand>
+				<InteractionOperand Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="284" Id="CVSeqClient_OpSh_0112" MetaModelElement="CVSeqClient_Op_0111" Model="CVSeqClient_Op_0111" ModelElementNameAlignment="9" Name="Operand" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="1483" X="70" Y="426" ZOrder="4">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="50" Side="Invisible" Visible="false" Width="20" X="10" Y="26" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionOperand>
+				<CombinedFragment Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="580" Id="CVSeqClient_CFSh_0107" MetaModelElement="CVSeqClient_CF_0106" Model="CVSeqClient_CF_0106" ModelElementNameAlignment="9" Name="CombinedFragment_source" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="1483" X="70" Y="130" ZOrder="6">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" Side="FreeMove" Visible="true" Width="34" X="0" Y="0" />
+					<FillColor Color="rgba(122, 207, 245, 0.0)" Style="1" Transparency="100" Type="1" />
+				</CombinedFragment>
+				<InteractionOperand Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="292" Id="CVSeqClient_OpSh_0117" MetaModelElement="CVSeqClient_Op_0116" Model="CVSeqClient_Op_0116" ModelElementNameAlignment="9" Name="Operand" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="1483" X="70" Y="752" ZOrder="8">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="50" Side="Invisible" Visible="false" Width="20" X="10" Y="26" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionOperand>
+				<CombinedFragment Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="310" Id="CVSeqClient_CFSh_0115" MetaModelElement="CVSeqClient_CF_0114" Model="CVSeqClient_CF_0114" ModelElementNameAlignment="9" Name="CombinedFragment_poll" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="1483" X="70" Y="734" ZOrder="10">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" Side="FreeMove" Visible="true" Width="34" X="0" Y="0" />
+					<FillColor Color="rgba(122, 207, 245, 0.0)" Style="1" Transparency="100" Type="1" />
+				</CombinedFragment>
+				<InteractionOperand Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="278" Id="CVSeqClient_OpSh_0122" MetaModelElement="CVSeqClient_Op_0121" Model="CVSeqClient_Op_0121" ModelElementNameAlignment="9" Name="Operand" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="1483" X="70" Y="1086" ZOrder="12">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="50" Side="Invisible" Visible="false" Width="20" X="10" Y="26" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionOperand>
+				<InteractionOperand Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="284" Id="CVSeqClient_OpSh_0125" MetaModelElement="CVSeqClient_Op_0124" Model="CVSeqClient_Op_0124" ModelElementNameAlignment="9" Name="Operand" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="1483" X="70" Y="1364" ZOrder="14">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="50" Side="Invisible" Visible="false" Width="20" X="10" Y="26" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionOperand>
+				<CombinedFragment Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="580" Id="CVSeqClient_CFSh_0120" MetaModelElement="CVSeqClient_CF_0119" Model="CVSeqClient_CF_0119" ModelElementNameAlignment="9" Name="CombinedFragment_review" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="1483" X="70" Y="1068" ZOrder="16">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" Side="FreeMove" Visible="true" Width="34" X="0" Y="0" />
+					<FillColor Color="rgba(122, 207, 245, 0.0)" Style="1" Transparency="100" Type="1" />
+				</CombinedFragment>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="189" Id="CVSeqClient_ActSh_0014" MetaModelElement="CVSeqClient_Act_0013" Model="CVSeqClient_Act_0013" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="374" Y="190" ZOrder="200">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="119" Id="CVSeqClient_ActSh_0016" MetaModelElement="CVSeqClient_Act_0015" Model="CVSeqClient_Act_0015" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="580" Y="225" ZOrder="204">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="189" Id="CVSeqClient_ActSh_0020" MetaModelElement="CVSeqClient_Act_0019" Model="CVSeqClient_Act_0019" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="744" Y="474" ZOrder="208">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="209" Id="CVSeqClient_ActSh_0026" MetaModelElement="CVSeqClient_Act_0025" Model="CVSeqClient_Act_0025" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="744" Y="788" ZOrder="212">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="199" Id="CVSeqClient_ActSh_0028" MetaModelElement="CVSeqClient_Act_0027" Model="CVSeqClient_Act_0027" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="748" Y="792" ZOrder="218">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="189" Id="CVSeqClient_ActSh_0034" MetaModelElement="CVSeqClient_Act_0033" Model="CVSeqClient_Act_0033" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="744" Y="1128" ZOrder="220">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="189" Id="CVSeqClient_ActSh_0040" MetaModelElement="CVSeqClient_Act_0039" Model="CVSeqClient_Act_0039" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="744" Y="1412" ZOrder="224">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="119" Id="CVSeqClient_ActSh_0022" MetaModelElement="CVSeqClient_Act_0021" Model="CVSeqClient_Act_0021" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1036" Y="509" ZOrder="228">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="119" Id="CVSeqClient_ActSh_0030" MetaModelElement="CVSeqClient_Act_0029" Model="CVSeqClient_Act_0029" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1036" Y="843" ZOrder="232">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="119" Id="CVSeqClient_ActSh_0036" MetaModelElement="CVSeqClient_Act_0035" Model="CVSeqClient_Act_0035" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1036" Y="1163" ZOrder="236">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="119" Id="CVSeqClient_ActSh_0042" MetaModelElement="CVSeqClient_Act_0041" Model="CVSeqClient_Act_0041" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1036" Y="1447" ZOrder="240">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="49" Id="CVSeqClient_ActSh_0018" MetaModelElement="CVSeqClient_Act_0017" Model="CVSeqClient_Act_0017" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1464" Y="260" ZOrder="244">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="49" Id="CVSeqClient_ActSh_0024" MetaModelElement="CVSeqClient_Act_0023" Model="CVSeqClient_Act_0023" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1464" Y="544" ZOrder="248">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="49" Id="CVSeqClient_ActSh_0032" MetaModelElement="CVSeqClient_Act_0031" Model="CVSeqClient_Act_0031" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1464" Y="878" ZOrder="252">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="49" Id="CVSeqClient_ActSh_0038" MetaModelElement="CVSeqClient_Act_0037" Model="CVSeqClient_Act_0037" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1464" Y="1198" ZOrder="256">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="49" Id="CVSeqClient_ActSh_0044" MetaModelElement="CVSeqClient_Act_0043" Model="CVSeqClient_Act_0043" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1464" Y="1482" ZOrder="260">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<InteractionActor Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="1722" Id="CVSeqClient_LLSh_0002" MetaModelElement="CVSeqClient_LL_0001" Model="CVSeqClient_LL_0001" ModelElementNameAlignment="9" Name="Candidate" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="CVSeqClient_Frame_0045" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="60" X="105" Y="40" ZOrder="700">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="73" X="99" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionActor>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="1722" Id="CVSeqClient_LLSh_0004" MetaModelElement="CVSeqClient_LL_0003" Model="CVSeqClient_LL_0003" ModelElementNameAlignment="1" Name="CareerProfilePage.tsx" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="CVSeqClient_Frame_0045" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="343" Y="40" ZOrder="702">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="147" X="305" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="1722" Id="CVSeqClient_LLSh_0006" MetaModelElement="CVSeqClient_LL_0005" Model="CVSeqClient_LL_0005" ModelElementNameAlignment="1" Name="careerProfileApi" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="CVSeqClient_Frame_0045" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="549" Y="40" ZOrder="704">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="117" X="526" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="1722" Id="CVSeqClient_LLSh_0008" MetaModelElement="CVSeqClient_LL_0007" Model="CVSeqClient_LL_0007" ModelElementNameAlignment="1" Name="CVEditorPage.tsx" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="CVSeqClient_Frame_0045" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="713" Y="40" ZOrder="706">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="117" X="690" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="1722" Id="CVSeqClient_LLSh_0010" MetaModelElement="CVSeqClient_LL_0009" Model="CVSeqClient_LL_0009" ModelElementNameAlignment="1" Name="cvApi" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="CVSeqClient_Frame_0045" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="1005" Y="40" ZOrder="708">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="49" X="1016" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="1722" Id="CVSeqClient_LLSh_0012" MetaModelElement="CVSeqClient_LL_0011" Model="CVSeqClient_LL_0011" ModelElementNameAlignment="1" Name="Server" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="CVSeqClient_Frame_0045" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="1433" Y="40" ZOrder="710">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="55" X="1441" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+			</Shapes>
+			<Connectors>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0002" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0047" MetaModelElement="CVSeqClient_Msg_0046" Model="CVSeqClient_Msg_0046" ModelElementNameAlignment="9" Name="Tạo CV từ hồ sơ nghề nghiệp" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="316" X="98" Y="154" ZOrder="1200">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="183" X="164" Y="177" />
+					<Points>
+						<Point X="138.0" Y="194.0" />
+						<Point X="374.0" Y="194.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0049" MetaModelElement="CVSeqClient_Msg_0048" Model="CVSeqClient_Msg_0048" ModelElementNameAlignment="9" Name="Gọi generateCvJob(request)" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0006" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="278" X="342" Y="189" ZOrder="1202">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="177" X="392" Y="212" />
+					<Points>
+						<Point X="382.0" Y="229.0" />
+						<Point X="580.0" Y="229.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0006" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0051" MetaModelElement="CVSeqClient_Msg_0050" Model="CVSeqClient_Msg_0050" ModelElementNameAlignment="9" Name="Gửi POST /online-cvs/generation-jobs/from-career-profile" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="956" X="548" Y="224" ZOrder="1204">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="334" X="858" Y="247" />
+					<Points>
+						<Point X="588.0" Y="264.0" />
+						<Point X="1464.0" Y="264.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0053" MetaModelElement="CVSeqClient_Msg_0052" Model="CVSeqClient_Msg_0052" ModelElementNameAlignment="9" Name="HTTP 202: Đã tiếp nhận yêu cầu" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0006" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="956" X="548" Y="259" ZOrder="1206">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="202" X="924" Y="282" />
+					<Points>
+						<Point X="1464.0" Y="299.0" />
+						<Point X="588.0" Y="299.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0006" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0055" MetaModelElement="CVSeqClient_Msg_0054" Model="CVSeqClient_Msg_0054" ModelElementNameAlignment="9" Name="Trả về tác vụ đã tiếp nhận" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="278" X="342" Y="294" ZOrder="1208">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="167" X="398" Y="317" />
+					<Points>
+						<Point X="580.0" Y="334.0" />
+						<Point X="382.0" Y="334.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0057" MetaModelElement="CVSeqClient_Msg_0056" Model="CVSeqClient_Msg_0056" ModelElementNameAlignment="9" Name="Mở trình chỉnh sửa theo ID tác vụ" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0002" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="316" X="98" Y="329" ZOrder="1210">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="207" X="152" Y="352" />
+					<Points>
+						<Point X="374.0" Y="369.0" />
+						<Point X="138.0" Y="369.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0002" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0059" MetaModelElement="CVSeqClient_Msg_0058" Model="CVSeqClient_Msg_0058" ModelElementNameAlignment="9" Name="Tạo CV từ CV hiện có" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="686" X="98" Y="438" ZOrder="1212">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="140" X="371" Y="461" />
+					<Points>
+						<Point X="138.0" Y="478.0" />
+						<Point X="744.0" Y="478.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0061" MetaModelElement="CVSeqClient_Msg_0060" Model="CVSeqClient_Msg_0060" ModelElementNameAlignment="9" Name="Gọi createGenerationJob(cvId, request)" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="364" X="712" Y="473" ZOrder="1214">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="239" X="774" Y="496" />
+					<Points>
+						<Point X="752.0" Y="513.0" />
+						<Point X="1036.0" Y="513.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0063" MetaModelElement="CVSeqClient_Msg_0062" Model="CVSeqClient_Msg_0062" ModelElementNameAlignment="9" Name="Gửi POST /online-cvs/:id/generation-jobs" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="500" X="1004" Y="508" ZOrder="1216">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="245" X="1132" Y="531" />
+					<Points>
+						<Point X="1044.0" Y="548.0" />
+						<Point X="1464.0" Y="548.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0065" MetaModelElement="CVSeqClient_Msg_0064" Model="CVSeqClient_Msg_0064" ModelElementNameAlignment="9" Name="HTTP 202: Đã tiếp nhận yêu cầu" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="500" X="1004" Y="543" ZOrder="1218">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="209" X="1149" Y="566" />
+					<Points>
+						<Point X="1464.0" Y="583.0" />
+						<Point X="1044.0" Y="583.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0067" MetaModelElement="CVSeqClient_Msg_0066" Model="CVSeqClient_Msg_0066" ModelElementNameAlignment="9" Name="Trả về tác vụ đã tiếp nhận" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="364" X="712" Y="578" ZOrder="1220">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="174" X="806" Y="601" />
+					<Points>
+						<Point X="1036.0" Y="618.0" />
+						<Point X="752.0" Y="618.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0069" MetaModelElement="CVSeqClient_Msg_0068" Model="CVSeqClient_Msg_0068" ModelElementNameAlignment="9" Name="Hiện tiến độ tạo CV" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0002" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="686" X="98" Y="613" ZOrder="1222">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="138" X="372" Y="636" />
+					<Points>
+						<Point X="744.0" Y="653.0" />
+						<Point X="138.0" Y="653.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0071" MetaModelElement="CVSeqClient_Msg_0070" Model="CVSeqClient_Msg_0070" ModelElementNameAlignment="9" Name="Thăm dò qua pollGenerationJob()" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="716" Y="768" ZOrder="1224">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="214" X="790" Y="799" />
+					<Points>
+						<Point X="756.0" Y="798.0" />
+						<Point X="786.0" Y="798.0" />
+						<Point X="786.0" Y="818.0" />
+						<Point X="756.0" Y="818.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0073" MetaModelElement="CVSeqClient_Msg_0072" Model="CVSeqClient_Msg_0072" ModelElementNameAlignment="9" Name="Gọi getGenerationJob(cvId, operationId)" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="360" X="716" Y="807" ZOrder="1226">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="250" X="771" Y="830" />
+					<Points>
+						<Point X="756.0" Y="847.0" />
+						<Point X="1036.0" Y="847.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0075" MetaModelElement="CVSeqClient_Msg_0074" Model="CVSeqClient_Msg_0074" ModelElementNameAlignment="9" Name="Gửi GET /online-cvs/:id/generation-jobs/:operationId" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="500" X="1004" Y="842" ZOrder="1228">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="316" X="1096" Y="865" />
+					<Points>
+						<Point X="1044.0" Y="882.0" />
+						<Point X="1464.0" Y="882.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0077" MetaModelElement="CVSeqClient_Msg_0076" Model="CVSeqClient_Msg_0076" ModelElementNameAlignment="9" Name="HTTP 200: Trạng thái tác vụ" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="500" X="1004" Y="877" ZOrder="1230">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="183" X="1162" Y="900" />
+					<Points>
+						<Point X="1464.0" Y="917.0" />
+						<Point X="1044.0" Y="917.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0079" MetaModelElement="CVSeqClient_Msg_0078" Model="CVSeqClient_Msg_0078" ModelElementNameAlignment="9" Name="Trả trạng thái tác vụ và siêu dữ liệu duyệt CV" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="360" X="716" Y="912" ZOrder="1232">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="280" X="756" Y="935" />
+					<Points>
+						<Point X="1036.0" Y="952.0" />
+						<Point X="756.0" Y="952.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0081" MetaModelElement="CVSeqClient_Msg_0080" Model="CVSeqClient_Msg_0080" ModelElementNameAlignment="9" Name="Hiện trạng thái hoặc bản nháp chờ duyệt" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0002" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="690" X="98" Y="947" ZOrder="1234">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="257" X="314" Y="970" />
+					<Points>
+						<Point X="748.0" Y="987.0" />
+						<Point X="138.0" Y="987.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0002" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0083" MetaModelElement="CVSeqClient_Msg_0082" Model="CVSeqClient_Msg_0082" ModelElementNameAlignment="9" Name="Xem lại và lưu bản nháp" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="686" X="98" Y="1092" ZOrder="1236">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="164" X="359" Y="1115" />
+					<Points>
+						<Point X="138.0" Y="1132.0" />
+						<Point X="744.0" Y="1132.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0085" MetaModelElement="CVSeqClient_Msg_0084" Model="CVSeqClient_Msg_0084" ModelElementNameAlignment="9" Name="Gọi update(cvId, payload)" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="364" X="712" Y="1127" ZOrder="1238">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="173" X="808" Y="1150" />
+					<Points>
+						<Point X="752.0" Y="1167.0" />
+						<Point X="1036.0" Y="1167.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0087" MetaModelElement="CVSeqClient_Msg_0086" Model="CVSeqClient_Msg_0086" ModelElementNameAlignment="9" Name="Gửi PATCH /online-cvs/:id" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="500" X="1004" Y="1162" ZOrder="1240">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="168" X="1170" Y="1185" />
+					<Points>
+						<Point X="1044.0" Y="1202.0" />
+						<Point X="1464.0" Y="1202.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0089" MetaModelElement="CVSeqClient_Msg_0088" Model="CVSeqClient_Msg_0088" ModelElementNameAlignment="9" Name="HTTP 200: CV đã cập nhật" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="500" X="1004" Y="1197" ZOrder="1242">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="175" X="1166" Y="1220" />
+					<Points>
+						<Point X="1464.0" Y="1237.0" />
+						<Point X="1044.0" Y="1237.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0091" MetaModelElement="CVSeqClient_Msg_0090" Model="CVSeqClient_Msg_0090" ModelElementNameAlignment="9" Name="Trả về CV đã cập nhật" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="364" X="712" Y="1232" ZOrder="1244">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="152" X="818" Y="1255" />
+					<Points>
+						<Point X="1036.0" Y="1272.0" />
+						<Point X="752.0" Y="1272.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0093" MetaModelElement="CVSeqClient_Msg_0092" Model="CVSeqClient_Msg_0092" ModelElementNameAlignment="9" Name="Hiện CV đã lưu" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0002" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="686" X="98" Y="1267" ZOrder="1246">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="112" X="384" Y="1290" />
+					<Points>
+						<Point X="744.0" Y="1307.0" />
+						<Point X="138.0" Y="1307.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0002" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0095" MetaModelElement="CVSeqClient_Msg_0094" Model="CVSeqClient_Msg_0094" ModelElementNameAlignment="9" Name="Bỏ bản nháp" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="686" X="98" Y="1376" ZOrder="1248">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="100" X="390" Y="1399" />
+					<Points>
+						<Point X="138.0" Y="1416.0" />
+						<Point X="744.0" Y="1416.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0097" MetaModelElement="CVSeqClient_Msg_0096" Model="CVSeqClient_Msg_0096" ModelElementNameAlignment="9" Name="Gọi discardGenerationDraft()" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="364" X="712" Y="1411" ZOrder="1250">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="190" X="799" Y="1434" />
+					<Points>
+						<Point X="752.0" Y="1451.0" />
+						<Point X="1036.0" Y="1451.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0099" MetaModelElement="CVSeqClient_Msg_0098" Model="CVSeqClient_Msg_0098" ModelElementNameAlignment="9" Name="Gửi DELETE /online-cvs/:id/generation-jobs/:operationId/draft" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="500" X="1004" Y="1446" ZOrder="1252">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="366" X="1071" Y="1469" />
+					<Points>
+						<Point X="1044.0" Y="1486.0" />
+						<Point X="1464.0" Y="1486.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0101" MetaModelElement="CVSeqClient_Msg_0100" Model="CVSeqClient_Msg_0100" ModelElementNameAlignment="9" Name="HTTP 204: Không có nội dung" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="500" X="1004" Y="1481" ZOrder="1254">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="193" X="1158" Y="1504" />
+					<Points>
+						<Point X="1464.0" Y="1521.0" />
+						<Point X="1044.0" Y="1521.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0103" MetaModelElement="CVSeqClient_Msg_0102" Model="CVSeqClient_Msg_0102" ModelElementNameAlignment="9" Name="Xác nhận đã bỏ bản nháp" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="364" X="712" Y="1516" ZOrder="1256">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="172" X="808" Y="1539" />
+					<Points>
+						<Point X="1036.0" Y="1556.0" />
+						<Point X="752.0" Y="1556.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="CVSeqClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="CVSeqClient_MsgConn_0105" MetaModelElement="CVSeqClient_Msg_0104" Model="CVSeqClient_Msg_0104" ModelElementNameAlignment="9" Name="Hiện CV hiện tại" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="CVSeqClient_LLSh_0002" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="686" X="98" Y="1551" ZOrder="1258">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="119" X="381" Y="1574" />
+					<Points>
+						<Point X="744.0" Y="1591.0" />
+						<Point X="138.0" Y="1591.0" />
+					</Points>
+				</Message>
+			</Connectors>
+		</InteractionDiagram>
+	</Diagrams>
+</Project>

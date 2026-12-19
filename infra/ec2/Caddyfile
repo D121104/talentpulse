@@ -1,0 +1,34 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	@api path /api /api/* /socket.io /socket.io/*
+	handle @api {
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy backend:8000
+	}
+
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		header Cache-Control "no-cache"
+		file_server
+	}
+}
+
+# Container-local health check; this listener is not published to the host.
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond /healthz "ok"
+	reverse_proxy /api/v1/health/ready backend:8000
+	root * /srv
+	try_files {path} /index.html
+	file_server
+}

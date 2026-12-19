@@ -1,0 +1,633 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<Project Author="PCM" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" Description="&lt;html&gt;&#13;&#10;  &lt;head&gt;&#13;&#10;    &lt;style type=&quot;text/css&quot;&gt;&#10;      &lt;!--&#10;        body { color: #000000; font-family: Dialog; font-size: 12px }&#10;      --&gt;&#10;    &lt;/style&gt;&#13;&#10;    &#13;&#10;  &lt;/head&gt;&#13;&#10;  &lt;body&gt;&#13;&#10;  &lt;/body&gt;&#13;&#10;&lt;/html&gt;&#13;&#10;" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="Career Assistant Chatbot" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+	<ProjectInfo>
+		<OrmInfo DefaultDatabase="256" SupportDatabases="256" />
+		<LogicalView />
+		<ProjectOptions>
+			<DiagramOptions ActivityDiagramControlFlowDisplayOption="\u0000" ActivityDiagramShowActionCallBehaviorOption="\u0000" ActivityDiagramShowActivityEdgeWeight="true" ActivityDiagramShowDiagramFrame="true" ActivityDiagramShowObjectNodeType="true" ActivityDiagramShowPartitionHandle="\u0000" AddDataStoresExtEntitiesToDecomposedDFD="\u0002" AlignColumnProperties="true" AllowConfigShowInOutFlowButtonsInDataFlowDiagram="false" AutoGenerateRoleName="false" AutoSetAttributeType="true" AutoSetColumnType="true" AutoSyncRoleName="true" BlockDefinitionDiagramShowDiagramFrame="true" BpPoolLaneDefaultOrientation="\u0000" BpdAutoStretchPools="true" BpdConnectGatewayWithFlowObjectInDifferentPool="\u0000" BpdDefaultConnectionPointStyle="\u0001" BpdDefaultConnectorStyle="\u0005" BpdDhowIdOption="\u0000" BpdShowActivitiesTypeIcon="true" BusinessProcessDiagramDefaultLanguage="English" ClassVisibilityStyle="\u0001" ConnectorLabelOrientation="\u0000" CreateOneMessagePerDirection="true" DecisionMergeNodeConnectionPointStyle="\u0000" DefaultAssociationEndNavigable="\u0001" DefaultAssociationEndVisibility="\u0000" DefaultAssociationShowFromMultiplicity="true" DefaultAssociationShowFromRoleName="true" DefaultAssociationShowFromRoleVisibility="true" DefaultAssociationShowStereotypes="true" DefaultAssociationShowToMultiplicity="true" DefaultAssociationShowToRoleName="true" DefaultAssociationShowToRoleVisibility="true" DefaultAttributeMultiplicity="false" DefaultAttributeType="" DefaultAttributeVisibility="\u0001" DefaultClassAttributeMultiplicity="" DefaultClassAttributeMultiplicityOrdered="false" DefaultClassAttributeMultiplicityUnique="true" DefaultClassInterfaceBall="false" DefaultClassVisibility="\u0004" DefaultColumnType="integer(10)" DefaultConnectionPointStyle="\u0000" DefaultConnectorStyle="\u0001" DefaultDiagramBackground="rgb(255, 255, 255)" DefaultDisplayAsRobustnessAnalysisIcon="true" DefaultDisplayAsRobustnessAnalysisIconInSequenceDiagram="true" DefaultDisplayAsStereotypeIcon="false" DefaultFontColor="rgb(0, 0, 0)" DefaultGenDiagramTypeFromScenario="\u0000" DefaultHtmlDocFontColor="rgb(0, 0, 0)" DefaultLineJumps="\u0000" DefaultOperationVisibility="\u0004" DefaultParameterDirection="\u0002" DefaultShowAttributeInitialValue="true" DefaultShowAttributeOption="\u0001" DefaultShowClassMemberStereotype="true" DefaultShowDirection="false" DefaultShowMultiplicityConstraints="false" DefaultShowOperationOption="\u0001" DefaultShowOperationSignature="true" DefaultShowOrderedMultiplicityConstraint="true" DefaultShowOwnedAssociationEndAsAttribute="true" DefaultShowOwner="false" DefaultShowOwnerSkipModelInFullyQualifiedOwnerSignature="true" DefaultShowReceptionOption="\u0001" DefaultShowTemplateParameter="true" DefaultShowTypeOption="\u0001" DefaultShowUniqueMultiplicityConstraint="true" DefaultTypeOfSubProcess="\u0000" DefaultWrapClassMember="false" DrawTextAnnotationOpenRectangleFollowConnectorEnd="true" EnableMinimumSize="true" EntityColumnConstraintsPresentation="\u0002" ErdIndexNumOfDigits="-1" ErdIndexPattern="{table_name}" ErdIndexPatternSyncAutomatically="true" ErdManyToManyJoinTableDelimiter="_" EtlTableDiagramFontSize="14" ExpandedSubProcessDiagramContent="\u0001" ForeignKeyArrowHeadSize="\u0002" ForeignKeyConnectorEndPointAssociatedColumn="false" ForeignKeyNamePattern="{reference_table_name}{reference_column_name}" ForeignKeyNamePatternCaseHandling="0" ForeignKeyRelationshipPattern="{association_name}" FractionalMetrics="true" GeneralizationSetNotation="\u0001" GraphicAntiAliasing="true" GridDiagramFontSize="14" InteractionDiagramShowDiagramFrame="true" InternalBlockDiagramShowDiagramFrame="true" LineJumpSize="\u0000" ModelElementNameAlignment="\u0004" MultipleLineClassName="\u0001" PackageDiagramShowDiagramFrame="true" PaintConnectorThroughLabel="false" ParametricDiagramShowDiagramFrame="true" PointConnectorEndToCompartmentMember="true" PrimaryKeyConstraintPattern="" PrimaryKeyNamePattern="ID" RenameConstructorAfterRenameClass="\u0000" RenameExtensionPointToFollowExtendUseCase="\u0000" RequirementDiagramShowDiagramFrame="true" ShapeAutoFitSize="false" ShowActivationsInSequenceDiagram="true" ShowActivityStateNodeCaption="524287" ShowArtifactOption="\u0002" ShowAssociatedDiagramNameOfInteraction="false" ShowAssociationRoleStereotypes="true" ShowAttributeGetterSetter="false" ShowBSElementCode="true" ShowClassEmptyCompartments="false" ShowColumnDefaultValue="false" ShowColumnNullable="true" ShowColumnType="true" ShowColumnUniqueConstraintName="false" ShowColumnUserType="false" ShowComponentOption="\u0002" ShowExtraColumnProperties="true" ShowInOutFlowButtonsInDataFlowDiagram="false" ShowInOutFlowsInSubLevelDiagram="true" ShowMessageOperationSignatureForSequenceAndCommunicationDiagram="true" ShowMessageStereotypeInSequenceAndCommunicationDiagram="true" ShowNumberInCollaborationDiagram="true" ShowNumberInSequenceDiagram="true" ShowPackageNameStyle="\u0000" ShowParameterNameInOperationSignature="true" ShowRowGridLineWithinCompClassDiagram="false" ShowRowGridLineWithinCompERD="true" ShowRowGridLineWithinORMDiagram="true" ShowSchemaNameInERD="true" ShowTransitionTrigger="\u0000" ShowUseCaseExtensionPoint="true" ShowUseCaseID="false" SnapConnectorsAfterZoom="false" StateDiagramShowDiagramFrame="true" StateShowParametersOfInternalActivities="false" StateShowPrePostConditionAndBodyOfInternalActivities="true" StopTargetLifelineOnCreateDestroyMessage="\u0002" SupportHtmlTaggedValue="true" SupportMultipleLineAttribute="true" SuppressImpliedMultiplicityForAttributeAssociationEnd="false" SyncAssociationNameWithAssociationClass="\u0000" SyncAssociationRoleNameWithReferencedAttributeName="true" SyncDocOfInterfaceToSubClass="\u0000" TextAntiAliasing="true" TextualAnalysisGenerateRequirementTextOption="\u0001" TextualAnalysisHighlightOption="\u0000" UnnamedIndexPattern="{table_name}_{column_name}" UseCaseDiagramShowDiagramFrame="true" UseStateNameTab="false" WireflowDiagramDevice="0" WireflowDiagramShowActiveFlowLabel="true" WireflowDiagramTheme="0" WireflowDiagramWireflowShowPreview="true" WireflowDiagramWireflowShowScreenId="true">
+				<DefaultHtmlDocFont Family="Dialog" Size="12" Style="0" />
+			</DiagramOptions>
+			<GeneralOptions ConfirmSubLevelIdWithDot="true" QuickAddGlossaryTermParentModelId="default" />
+			<InstantReverseOptions CalculateGeneralizationAndRealization="false" CreateShapeForParentModelOfDraggedClassPackage="false" ReverseGetterSetter="\u0000" ReverseOperationImplementation="false" ShowPackageForNewDiagram="\u0001" ShowPackageOwner="\u0000" />
+			<ModelQualityOptions EnableModelQualityChecking="false" />
+			<ORMOptions AlterColumnUserType="true" DecimalPrecision="19" DecimalScale="0" ExportCommentToDatabase="true" FormattedSQL="false" GenerateAssociationWithAttribute="false" GenerateDiagramFromORMWizards="true" GetterSetterVisibility="\u0000" IdGeneratorType="native" MappingFileColumnOrder="\u0000" NumericToClassType="\u0000" QuoteSQLIdentifier="\u0000" RecreateShapeWhenSync="false" SyncToClassDiagramAttributeName="\u0001" SyncToClassDiagramAttributeNamePrefix="" SyncToClassDiagramAttributeNameSuffix="" SyncToClassDiagramClassName="\u0000" SyncToClassDiagramClassNamePrefix="" SyncToClassDiagramClassNameSuffix="" SyncToERDColumnName="\u0000" SyncToERDColumnNamePrefix="" SyncToERDColumnNameSuffix="" SyncToERDTableName="\u0004" SyncToERDTableNamePrefix="" SyncToERDTableNameSuffix="" SynchronizeDefaultValueToColumn="false" SynchronizeName="\u0002" TablePerSubclassFKMapping="\u0000" UpperCaseSQL="true" UseDefaultDecimal="true" WrappingServletRequest="\u0001" />
+			<RequirementDiagramOptions DefaultWrapMember="true" ShowAttributes="\u0001" SupportHTMLAttribute="false" />
+			<StateCodeEngineOptions AutoCreateInitialStateInStateDiagram="true" AutoCreateTransitionMethods="true" DefaultInitialStateLocationX="-1" DefaultInitialStateLocationY="-1" GenerateDebugMessage="false" GenerateSample="true" GenerateTryCatch="true" Language="\u0000" RegenerateTransitionMethods="false" SyncTransitionMethods="true" />
+			<WarningOptions CreateORMClassInDefaultPackage="true" />
+			<PORepository>
+				<POUserIDFormats>
+					<POUserIDFormat Digits="2" Guid="false" Id="WpPj1EWD.AACARA1" LastNumericValue="0" ModelType="BPMNElement" Prefix="BP" Suffix="" />
+					<POUserIDFormat Digits="2" Guid="false" Id="WpPj1EWD.AACARA2" LastNumericValue="2" ModelType="Actor" Prefix="AC" Suffix="" />
+					<POUserIDFormat Digits="2" Guid="false" Id="WpPj1EWD.AACARA3" LastNumericValue="11" ModelType="UseCase" Prefix="UC" Suffix="" />
+					<POUserIDFormat Digits="3" Guid="false" Id="WpPj1EWD.AACARA4" LastNumericValue="0" ModelType="Requirement" Prefix="REQ" Suffix="" />
+					<POUserIDFormat Digits="3" Guid="false" Id="WpPj1EWD.AACARA5" LastNumericValue="0" ModelType="BusinessRule" Prefix="BR" Suffix="" />
+					<POUserIDFormat Digits="-1" Guid="false" Id="WpPj1EWD.AACARA6" LastNumericValue="0" ModelType="BusinessProcessDiagram" Prefix="" Suffix="" />
+				</POUserIDFormats>
+			</PORepository>
+		</ProjectOptions>
+	</ProjectInfo>
+	<Models>
+		<DataType BacklogActivityId="0" Id="b.Pj1EWD.AACAQxx" Name="boolean" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-12-02T19:00:01.342" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="b.Pj1EWD.AACAQxy" Name="byte" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.448" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="7.Pj1EWD.AACAQxz" Name="char" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.451" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="7.Pj1EWD.AACAQx0" Name="double" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.451" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="7.Pj1EWD.AACAQx1" Name="float" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.451" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="7.Pj1EWD.AACAQx2" Name="int" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.451" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="H.Pj1EWD.AACAQx3" Name="long" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.450" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="H.Pj1EWD.AACAQx4" Name="short" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.450" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="H.Pj1EWD.AACAQx5" Name="void" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.450" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="H.Pj1EWD.AACAQx6" Name="string" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-11-30T17:51:25.450" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<Stereotype Id="CHUC000000000001" Name="UseCase" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" BaseType="UseCase" UserIDLastNumericValue="0" />
+		<Stereotype Id="CHUC000000000002" Name="Include" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" BaseType="Include" UserIDLastNumericValue="0" />
+		<Stereotype Id="CHUC000000000003" Name="Extend" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" BaseType="Extend" UserIDLastNumericValue="0" />
+		<System Id="CHUC000000000005" Name="Career Assistant Chatbot" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+			<MasterView>
+				<System Idref="CHUC000000000006" Name="Career Assistant Chatbot" />
+			</MasterView>
+			<ModelChildren>
+				<UseCase Id="CHUC000000000011" Name="Chat with Career Assistant" Documentation_plain="Gửi câu hỏi theo chế độ đã chọn, nhận phản hồi và tiếp tục trao đổi trong phiên hiện tại." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC01" Abstract="true" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Ứng viên đã đăng nhập; đồng ý cho trợ lý AI xử lý dữ liệu còn hiệu lực.">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000012" Name="Chat with Career Assistant" />
+					</MasterView>
+					<PrimaryActors>
+						<Actor Idref="CHUC000000000009" Name="Candidate" />
+					</PrimaryActors>
+					<FromSimpleRelationships>
+						<Generalization Idref="CHUC000000000052" />
+						<Generalization Idref="CHUC000000000054" />
+						<Generalization Idref="CHUC000000000056" />
+						<Generalization Idref="CHUC000000000058" />
+						<Extend Idref="CHUC000000000070" />
+					</FromSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000013" Name="Search for Jobs" Documentation_plain="Tìm việc bằng câu hỏi tự nhiên và xem các gợi ý có căn cứ từ tin tuyển dụng." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC02" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Ứng viên đã đăng nhập; đồng ý cho trợ lý AI xử lý dữ liệu còn hiệu lực.">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000014" Name="Search for Jobs" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Generalization Idref="CHUC000000000052" />
+					</ToSimpleRelationships>
+					<FromSimpleRelationships>
+						<Extend Idref="CHUC000000000064" />
+						<Extend Idref="CHUC000000000067" />
+					</FromSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000015" Name="Get Career Advice" Documentation_plain="Hỏi về định hướng nghề nghiệp, kỹ năng hoặc chuẩn bị phỏng vấn." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC03" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Ứng viên đã đăng nhập; đồng ý cho trợ lý AI xử lý dữ liệu còn hiệu lực.">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000016" Name="Get Career Advice" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Generalization Idref="CHUC000000000054" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000017" Name="Analyze CV" Documentation_plain="Hỏi về nội dung và các điểm cần cải thiện của CV đã chọn." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC04" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Ứng viên đã đăng nhập; đồng ý cho trợ lý AI xử lý dữ liệu còn hiệu lực.">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000018" Name="Analyze CV" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Generalization Idref="CHUC000000000056" />
+					</ToSimpleRelationships>
+					<FromSimpleRelationships>
+						<Include Idref="CHUC000000000060" />
+					</FromSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000019" Name="Compare CV with Job" Documentation_plain="Nhập mã của một tin tuyển dụng đang hoạt động và hỏi mức độ phù hợp với CV đã chọn." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC05" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Ứng viên đã đăng nhập; đồng ý cho trợ lý AI xử lý dữ liệu còn hiệu lực.">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000020" Name="Compare CV with Job" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Generalization Idref="CHUC000000000058" />
+					</ToSimpleRelationships>
+					<FromSimpleRelationships>
+						<Include Idref="CHUC000000000062" />
+					</FromSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000021" Name="Select CV" Documentation_plain="Chọn một CV của ứng viên có nội dung đọc được từ danh sách CV hiện có." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC06" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000022" Name="Select CV" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Include Idref="CHUC000000000060" />
+						<Include Idref="CHUC000000000062" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000023" Name="Apply Job Filters" Documentation_plain="Tùy chọn giới hạn theo địa điểm, hình thức làm việc, kinh nghiệm hoặc kỹ năng." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC07" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000024" Name="Apply Job Filters" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Extend Idref="CHUC000000000064" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000025" Name="Open Referenced Job" Documentation_plain="Mở trang chi tiết từ liên kết tin tuyển dụng có trong phản hồi." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC08" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000026" Name="Open Referenced Job" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Extend Idref="CHUC000000000067" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000027" Name="Retry Failed Message" Documentation_plain="Gửi lại câu hỏi gần nhất khi giao diện hiển thị lỗi và nút Thử lại." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC09" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000028" Name="Retry Failed Message" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Extend Idref="CHUC000000000070" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CHUC000000000029" Name="View Daily AI Quota" Documentation_plain="Xem số lượt AI còn lại trong ngày, hoặc trạng thái không giới hạn, theo UTC+7." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC10" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000030" Name="View Daily AI Quota" />
+					</MasterView>
+					<PrimaryActors>
+						<Actor Idref="CHUC000000000009" Name="Candidate" />
+					</PrimaryActors>
+				</UseCase>
+				<UseCase Id="CHUC000000000031" Name="Manage AI Consent" Documentation_plain="Xem trạng thái, cấp hoặc thu hồi đồng ý cho trợ lý AI trong trang Quản lý CV." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC11" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CHUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CHUC000000000032" Name="Manage AI Consent" />
+					</MasterView>
+					<PrimaryActors>
+						<Actor Idref="CHUC000000000009" Name="Candidate" />
+					</PrimaryActors>
+				</UseCase>
+			</ModelChildren>
+		</System>
+		<Actor Id="CHUC000000000007" Name="User" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="AC01" Visibility="public" Abstract="false" Leaf="false" FontSize="0" UserIDLastNumericValue="0">
+			<MasterView>
+				<Actor Idref="CHUC000000000008" Name="User" />
+			</MasterView>
+			<FromSimpleRelationships>
+				<Generalization Idref="CHUC000000000038" />
+			</FromSimpleRelationships>
+		</Actor>
+		<Actor Id="CHUC000000000009" Name="Candidate" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="AC02" Visibility="public" Abstract="false" Leaf="false" FontSize="0" UserIDLastNumericValue="0">
+			<MasterView>
+				<Actor Idref="CHUC000000000010" Name="Candidate" />
+			</MasterView>
+			<ToSimpleRelationships>
+				<Generalization Idref="CHUC000000000038" />
+			</ToSimpleRelationships>
+		</Actor>
+		<ModelRelationshipContainer Id="CHUC000000000033" Name="relationships" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+			<ModelChildren>
+				<ModelRelationshipContainer Id="CHUC000000000034" Name="Association" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+					<ModelChildren>
+						<Association Id="CHUC000000000040" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndRelationshipFromMetaModelElement="CHUC000000000009" EndRelationshipToMetaModelElement="CHUC000000000011" Direction="From To" Visibility="Unspecified" Abstract="false" Leaf="false" OrderingInProfile="-1" UserIDLastNumericValue="0">
+							<FromEnd>
+								<AssociationEnd Id="CHUC000000000041" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CHUC000000000009" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<Actor Idref="CHUC000000000009" Name="Candidate" />
+									</Type>
+								</AssociationEnd>
+							</FromEnd>
+							<ToEnd>
+								<AssociationEnd Id="CHUC000000000042" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CHUC000000000011" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<UseCase Idref="CHUC000000000011" Name="Chat with Career Assistant" />
+									</Type>
+								</AssociationEnd>
+							</ToEnd>
+							<MasterView>
+								<Association Idref="CHUC000000000043" />
+							</MasterView>
+						</Association>
+						<Association Id="CHUC000000000044" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndRelationshipFromMetaModelElement="CHUC000000000009" EndRelationshipToMetaModelElement="CHUC000000000029" Direction="From To" Visibility="Unspecified" Abstract="false" Leaf="false" OrderingInProfile="-1" UserIDLastNumericValue="0">
+							<FromEnd>
+								<AssociationEnd Id="CHUC000000000045" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CHUC000000000009" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<Actor Idref="CHUC000000000009" Name="Candidate" />
+									</Type>
+								</AssociationEnd>
+							</FromEnd>
+							<ToEnd>
+								<AssociationEnd Id="CHUC000000000046" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CHUC000000000029" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<UseCase Idref="CHUC000000000029" Name="View Daily AI Quota" />
+									</Type>
+								</AssociationEnd>
+							</ToEnd>
+							<MasterView>
+								<Association Idref="CHUC000000000047" />
+							</MasterView>
+						</Association>
+						<Association Id="CHUC000000000048" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndRelationshipFromMetaModelElement="CHUC000000000009" EndRelationshipToMetaModelElement="CHUC000000000031" Direction="From To" Visibility="Unspecified" Abstract="false" Leaf="false" OrderingInProfile="-1" UserIDLastNumericValue="0">
+							<FromEnd>
+								<AssociationEnd Id="CHUC000000000049" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CHUC000000000009" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<Actor Idref="CHUC000000000009" Name="Candidate" />
+									</Type>
+								</AssociationEnd>
+							</FromEnd>
+							<ToEnd>
+								<AssociationEnd Id="CHUC000000000050" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CHUC000000000031" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<UseCase Idref="CHUC000000000031" Name="Manage AI Consent" />
+									</Type>
+								</AssociationEnd>
+							</ToEnd>
+							<MasterView>
+								<Association Idref="CHUC000000000051" />
+							</MasterView>
+						</Association>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+				<ModelRelationshipContainer Id="CHUC000000000035" Name="Generalization" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+					<ModelChildren>
+						<Generalization Id="CHUC000000000038" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000007" To="CHUC000000000009" Visibility="Unspecified" UserIDLastNumericValue="0" Substitutable="true" ConnectToCodeModel="1">
+							<MasterView>
+								<Generalization Idref="CHUC000000000039" />
+							</MasterView>
+						</Generalization>
+						<Generalization Id="CHUC000000000052" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000011" To="CHUC000000000013" Visibility="Unspecified" UserIDLastNumericValue="0" Substitutable="true" ConnectToCodeModel="1">
+							<MasterView>
+								<Generalization Idref="CHUC000000000053" />
+							</MasterView>
+						</Generalization>
+						<Generalization Id="CHUC000000000054" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000011" To="CHUC000000000015" Visibility="Unspecified" UserIDLastNumericValue="0" Substitutable="true" ConnectToCodeModel="1">
+							<MasterView>
+								<Generalization Idref="CHUC000000000055" />
+							</MasterView>
+						</Generalization>
+						<Generalization Id="CHUC000000000056" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000011" To="CHUC000000000017" Visibility="Unspecified" UserIDLastNumericValue="0" Substitutable="true" ConnectToCodeModel="1">
+							<MasterView>
+								<Generalization Idref="CHUC000000000057" />
+							</MasterView>
+						</Generalization>
+						<Generalization Id="CHUC000000000058" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000011" To="CHUC000000000019" Visibility="Unspecified" UserIDLastNumericValue="0" Substitutable="true" ConnectToCodeModel="1">
+							<MasterView>
+								<Generalization Idref="CHUC000000000059" />
+							</MasterView>
+						</Generalization>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+				<ModelRelationshipContainer Id="CHUC000000000036" Name="Include" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+					<ModelChildren>
+						<Include Id="CHUC000000000060" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000017" To="CHUC000000000021" Visibility="Unspecified" UserIDLastNumericValue="0">
+							<Stereotypes>
+								<Stereotype Idref="CHUC000000000002" Name="Include" />
+							</Stereotypes>
+							<MasterView>
+								<Include Idref="CHUC000000000061" />
+							</MasterView>
+						</Include>
+						<Include Id="CHUC000000000062" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000019" To="CHUC000000000021" Visibility="Unspecified" UserIDLastNumericValue="0">
+							<Stereotypes>
+								<Stereotype Idref="CHUC000000000002" Name="Include" />
+							</Stereotypes>
+							<MasterView>
+								<Include Idref="CHUC000000000063" />
+							</MasterView>
+						</Include>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+				<ModelRelationshipContainer Id="CHUC000000000037" Name="Extend" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+					<ModelChildren>
+						<Extend Id="CHUC000000000064" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000013" To="CHUC000000000023" Visibility="Unspecified" UserIDLastNumericValue="0" Condition="Ứng viên đặt bộ lọc trước khi gửi câu hỏi tìm việc.">
+							<Stereotypes>
+								<Stereotype Idref="CHUC000000000003" Name="Extend" />
+							</Stereotypes>
+							<ExtensionPoint>
+								<ExtensionPoint Id="CHUC000000000065" Name="Specify search criteria" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" SequenceNumber="-1" UserIDLastNumericValue="0" />
+							</ExtensionPoint>
+							<MasterView>
+								<Extend Idref="CHUC000000000066" />
+							</MasterView>
+						</Extend>
+						<Extend Id="CHUC000000000067" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000013" To="CHUC000000000025" Visibility="Unspecified" UserIDLastNumericValue="0" Condition="Phản hồi có liên kết việc làm và ứng viên mở liên kết.">
+							<Stereotypes>
+								<Stereotype Idref="CHUC000000000003" Name="Extend" />
+							</Stereotypes>
+							<ExtensionPoint>
+								<ExtensionPoint Id="CHUC000000000068" Name="Read job recommendations" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" SequenceNumber="-1" UserIDLastNumericValue="0" />
+							</ExtensionPoint>
+							<MasterView>
+								<Extend Idref="CHUC000000000069" />
+							</MasterView>
+						</Extend>
+						<Extend Id="CHUC000000000070" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CHUC000000000011" To="CHUC000000000027" Visibility="Unspecified" UserIDLastNumericValue="0" Condition="Có lỗi và nút Thử lại cho tin nhắn gần nhất đang hiển thị.">
+							<Stereotypes>
+								<Stereotype Idref="CHUC000000000003" Name="Extend" />
+							</Stereotypes>
+							<ExtensionPoint>
+								<ExtensionPoint Id="CHUC000000000071" Name="Handle send error" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" SequenceNumber="-1" UserIDLastNumericValue="0" />
+							</ExtensionPoint>
+							<MasterView>
+								<Extend Idref="CHUC000000000072" />
+							</MasterView>
+						</Extend>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+			</ModelChildren>
+		</ModelRelationshipContainer>
+	</Models>
+	<Diagrams>
+		<UseCaseDiagram Id="CHUC000000000004" Name="Career Assistant Chatbot" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" AlignToGrid="false" AutoFitShapesSize="false" ConnectorStyle="1" ConnectorLineJumps="0" ConnectorLabelOrientation="0" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridVisible="false" ShowDiagramFrame="false" ShowConnectorName="0" ShowStereotypes="true" ShowUseCaseExtensionPoint="false" ShowUseCaseId="false" ZoomRatio="1.0" Width="1510" Height="780">
+			<Shapes>
+				<System Id="CHUC000000000006" Name="Career Assistant Chatbot" Model="CHUC000000000005" MetaModelElement="CHUC000000000005" X="207" Y="47" Width="1254" Height="677" ZOrder="10" Background="rgb(168, 224, 245)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="1" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" CaptionAlignment="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="1" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="677" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="1254" X="0" Y="0" />
+					<FillColor Color="rgb(168, 224, 245)" Style="1" Transparency="0" Type="1" />
+					<DiagramElementChildren>
+						<UseCase Id="CHUC000000000012" Name="Chat with Career Assistant" Model="CHUC000000000011" MetaModelElement="CHUC000000000011" X="550" Y="360" Width="242" Height="100" ZOrder="13" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="100" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="242" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000014" Name="Search for Jobs" Model="CHUC000000000013" MetaModelElement="CHUC000000000013" X="884" Y="102" Width="216" Height="56" ZOrder="14" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="216" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000016" Name="Get Career Advice" Model="CHUC000000000015" MetaModelElement="CHUC000000000015" X="884" Y="287" Width="216" Height="56" ZOrder="15" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="216" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000018" Name="Analyze CV" Model="CHUC000000000017" MetaModelElement="CHUC000000000017" X="884" Y="462" Width="216" Height="56" ZOrder="16" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="216" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000020" Name="Compare CV with Job" Model="CHUC000000000019" MetaModelElement="CHUC000000000019" X="884" Y="627" Width="216" Height="56" ZOrder="17" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="216" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000022" Name="Select CV" Model="CHUC000000000021" MetaModelElement="CHUC000000000021" X="1210" Y="544" Width="213" Height="66" ZOrder="18" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="66" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="213" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000024" Name="Apply Job Filters" Model="CHUC000000000023" MetaModelElement="CHUC000000000023" X="1210" Y="102" Width="213" Height="56" ZOrder="19" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="213" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000026" Name="Open Referenced Job" Model="CHUC000000000025" MetaModelElement="CHUC000000000025" X="1210" Y="211" Width="213" Height="56" ZOrder="20" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="213" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000028" Name="Retry Failed Message" Model="CHUC000000000027" MetaModelElement="CHUC000000000027" X="563" Y="210" Width="216" Height="56" ZOrder="21" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="216" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000030" Name="View Daily AI Quota" Model="CHUC000000000029" MetaModelElement="CHUC000000000029" X="258" Y="270" Width="211" Height="56" ZOrder="22" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="211" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CHUC000000000032" Name="Manage AI Consent" Model="CHUC000000000031" MetaModelElement="CHUC000000000031" X="258" Y="500" Width="211" Height="56" ZOrder="23" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="56" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="211" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+					</DiagramElementChildren>
+				</System>
+				<Actor Id="CHUC000000000008" Name="User" Model="CHUC000000000007" MetaModelElement="CHUC000000000007" X="61" Y="153" Width="47" Height="72" ZOrder="11" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="20" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="South" Visible="true" Width="68" X="51" Y="225" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Actor>
+				<Actor Id="CHUC000000000010" Name="Candidate" Model="CHUC000000000009" MetaModelElement="CHUC000000000009" X="61" Y="374" Width="47" Height="72" ZOrder="12" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="20" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="South" Visible="true" Width="68" X="51" Y="446" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Actor>
+			</Shapes>
+			<Connectors>
+				<Generalization Id="CHUC000000000039" Model="CHUC000000000038" MetaModelElement="CHUC000000000038" From="CHUC000000000008" To="CHUC000000000010" X="78" Y="166" Width="67" Height="232" ZOrder="80" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="102.0" Y="181.0" />
+						<Point X="130.0" Y="181.0" />
+						<Point X="130.0" Y="383.0" />
+						<Point X="93.0" Y="383.0" />
+					</Points>
+				</Generalization>
+				<Association Id="CHUC000000000043" Model="CHUC000000000040" MetaModelElement="CHUC000000000040" From="CHUC000000000010" To="CHUC000000000012" X="69" Y="395" Width="495" Height="35" ZOrder="81" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowNavigationArrows="0" ShowDirection="false" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="84.0" Y="410.0" />
+						<Point X="549.0" Y="410.0" />
+					</Points>
+				</Association>
+				<Association Id="CHUC000000000047" Model="CHUC000000000044" MetaModelElement="CHUC000000000044" From="CHUC000000000010" To="CHUC000000000030" X="87" Y="283" Width="185" Height="134" ZOrder="82" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowNavigationArrows="0" ShowDirection="false" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="102.0" Y="402.0" />
+						<Point X="154.0" Y="402.0" />
+						<Point X="154.0" Y="298.0" />
+						<Point X="257.0" Y="298.0" />
+					</Points>
+				</Association>
+				<Association Id="CHUC000000000051" Model="CHUC000000000048" MetaModelElement="CHUC000000000048" From="CHUC000000000010" To="CHUC000000000032" X="74" Y="413" Width="198" Height="130" ZOrder="83" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowNavigationArrows="0" ShowDirection="false" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="89.0" Y="428.0" />
+						<Point X="154.0" Y="428.0" />
+						<Point X="154.0" Y="528.0" />
+						<Point X="257.0" Y="528.0" />
+					</Points>
+				</Association>
+				<Generalization Id="CHUC000000000053" Model="CHUC000000000052" MetaModelElement="CHUC000000000052" From="CHUC000000000012" To="CHUC000000000014" X="748" Y="115" Width="150" Height="277" ZOrder="84" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="763.0" Y="377.0" />
+						<Point X="817.0" Y="377.0" />
+						<Point X="817.0" Y="130.0" />
+						<Point X="883.0" Y="130.0" />
+					</Points>
+				</Generalization>
+				<Generalization Id="CHUC000000000055" Model="CHUC000000000054" MetaModelElement="CHUC000000000054" From="CHUC000000000012" To="CHUC000000000016" X="774" Y="300" Width="124" Height="113" ZOrder="85" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="789.0" Y="398.0" />
+						<Point X="851.0" Y="398.0" />
+						<Point X="851.0" Y="315.0" />
+						<Point X="883.0" Y="315.0" />
+					</Points>
+				</Generalization>
+				<Generalization Id="CHUC000000000057" Model="CHUC000000000056" MetaModelElement="CHUC000000000056" From="CHUC000000000012" To="CHUC000000000018" X="774" Y="407" Width="124" Height="98" ZOrder="86" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="789.0" Y="422.0" />
+						<Point X="851.0" Y="422.0" />
+						<Point X="851.0" Y="490.0" />
+						<Point X="883.0" Y="490.0" />
+					</Points>
+				</Generalization>
+				<Generalization Id="CHUC000000000059" Model="CHUC000000000058" MetaModelElement="CHUC000000000058" From="CHUC000000000012" To="CHUC000000000020" X="748" Y="428" Width="150" Height="242" ZOrder="87" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="763.0" Y="443.0" />
+						<Point X="817.0" Y="443.0" />
+						<Point X="817.0" Y="655.0" />
+						<Point X="883.0" Y="655.0" />
+					</Points>
+				</Generalization>
+				<Include Id="CHUC000000000061" Model="CHUC000000000060" MetaModelElement="CHUC000000000060" From="CHUC000000000018" To="CHUC000000000022" X="1086" Y="475" Width="155" Height="99" ZOrder="88" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="1105" Y="469" />
+					<Points>
+						<Point X="1101.0" Y="490.0" />
+						<Point X="1149.0" Y="490.0" />
+						<Point X="1149.0" Y="559.0" />
+						<Point X="1226.0" Y="559.0" />
+					</Points>
+				</Include>
+				<Include Id="CHUC000000000063" Model="CHUC000000000062" MetaModelElement="CHUC000000000062" From="CHUC000000000020" To="CHUC000000000022" X="1086" Y="580" Width="155" Height="90" ZOrder="89" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="1105" Y="634" />
+					<Points>
+						<Point X="1101.0" Y="655.0" />
+						<Point X="1149.0" Y="655.0" />
+						<Point X="1149.0" Y="595.0" />
+						<Point X="1226.0" Y="595.0" />
+					</Points>
+				</Include>
+				<Extend Id="CHUC000000000066" Model="CHUC000000000064" MetaModelElement="CHUC000000000064" From="CHUC000000000014" To="CHUC000000000024" X="1086" Y="115" Width="138" Height="35" ZOrder="90" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowCondition="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="1117" Y="106" />
+					<Points>
+						<Point X="1101.0" Y="130.0" />
+						<Point X="1209.0" Y="130.0" />
+					</Points>
+				</Extend>
+				<Extend Id="CHUC000000000069" Model="CHUC000000000067" MetaModelElement="CHUC000000000067" From="CHUC000000000014" To="CHUC000000000026" X="1008" Y="143" Width="216" Height="111" ZOrder="91" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowCondition="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="1081" Y="216" />
+					<Points>
+						<Point X="1023.0" Y="158.0" />
+						<Point X="1023.0" Y="239.0" />
+						<Point X="1209.0" Y="239.0" />
+					</Points>
+				</Extend>
+				<Extend Id="CHUC000000000072" Model="CHUC000000000070" MetaModelElement="CHUC000000000070" From="CHUC000000000012" To="CHUC000000000028" X="656" Y="252" Width="35" Height="122" ZOrder="92" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowCondition="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="684" Y="307" />
+					<Points>
+						<Point X="671.0" Y="359.0" />
+						<Point X="671.0" Y="267.0" />
+					</Points>
+				</Extend>
+			</Connectors>
+		</UseCaseDiagram>
+	</Diagrams>
+</Project>

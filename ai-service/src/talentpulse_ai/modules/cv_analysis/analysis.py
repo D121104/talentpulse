@@ -4,7 +4,7 @@ import re
 import time
 from collections.abc import Callable
 from copy import deepcopy
-from typing import cast
+from typing import Literal, cast
 
 from pydantic import ValidationError
 
@@ -238,7 +238,7 @@ class MatchAnalysisService:
         exc: Exception,
         duration_ms: int,
         *,
-        attempt: str = "single",
+        attempt: Literal["initial", "repair", "single"] = "single",
     ) -> None:
         model_name = getattr(self.provider, "model_name", None)
         details = ProviderFailureDetails(

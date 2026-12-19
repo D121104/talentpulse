@@ -52,7 +52,10 @@ components:
       - payments/**
     components: ["#identity-and-access", "#online-cv-ai-generation"]
   platform-infrastructure:
-    description: Shared configuration, persistence, queueing, cache, observability, and application bootstrap.
+    description: >-
+      Shared configuration, persistence, queueing, cache, observability, and application bootstrap.
+      Explicit compiled database initialization creates a transactional PostGIS baseline only on
+      empty databases, rejects untracked schemas, and migrates tracked databases without synchronization.
     paths:
       - app.module.ts
       - app.controller.ts

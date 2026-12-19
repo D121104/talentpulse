@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     # Bedrock identifies Cohere Embed Multilingual v3 as cohere.embed-multilingual-v3.
     cohere_model: str = "cohere.embed-multilingual-v3"
     cohere_dimensions: int = Field(default=1024, ge=1, le=4096)
-    # Ollama is supported only by the local/development/test provider tuple.
+    # Ollama is supported by local/development/test and explicit single-host ec2 mode.
     ollama_url: str = "http://127.0.0.1:11435"
     ollama_embedding_model: str = "qwen3-embedding:4b"
     # Qwen3-Embedding-4B exposes 2560 dimensions by default.

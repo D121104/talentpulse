@@ -80,7 +80,13 @@ export function matchOwnedSkillMembers(
       if (!text.startsWith(display, offset)) continue;
       const end = offset + display.length;
       if (end === text.length) return [original];
-      if (!text.startsWith('; ', end)) continue;
+      // Match whole source members before accepting a current or legacy separator.
+      if (
+        end + 2 >= text.length ||
+        (!text.startsWith(', ', end) && !text.startsWith('; ', end))
+      ) {
+        continue;
+      }
       const rest = match(end + 2);
       if (rest) return [original, ...rest];
     }
@@ -542,6 +548,7 @@ export function validateCvDraftResponse(
     },
     'response',
   );
+  const ownedSkills = ownedSkillLiterals(request.candidate);
   for (const skill of value.skills as unknown[]) {
     if (
       !isRecord(skill) ||
@@ -553,6 +560,20 @@ export function validateCvDraftResponse(
         'Invalid CV draft response',
       );
     assertExactKeys(skill, ['name', 'description']);
+    if (
+      typeof skill.description === 'string'
+        ? !matchOwnedSkillMembers(
+            skill.description,
+            ownedSkills,
+            request.candidate.skills,
+          )
+        : ownedSkills.length > 0
+    ) {
+      throw new AiServiceError(
+        'AI_INVALID_RESPONSE',
+        'Invalid CV draft skill membership',
+      );
+    }
   }
   for (const [entries, sourceCount] of [
     [value.work_experience, request.candidate.experience.length],

@@ -54,10 +54,13 @@ class QdrantAdminAdapter:
         self._collection = _required(settings.qdrant_collection, "collection")
         self._alias = _required(settings.qdrant_alias, "alias")
         self._index_version = _required(settings.qdrant_index_version, "index version")
-        self._embedding_provider = "ollama" if settings.embedding_provider == "ollama" else "cohere"
+        self._embedding_provider = settings.embedding_provider
         if self._embedding_provider == "ollama":
             self._embedding_model = _required(settings.ollama_embedding_model, "embedding model")
             self._dimensions = settings.ollama_embedding_dimensions
+        elif self._embedding_provider == "deterministic":
+            self._embedding_model = "deterministic-v1"
+            self._dimensions = settings.cohere_dimensions
         else:
             self._embedding_model = _required(settings.cohere_model, "embedding model")
             self._dimensions = settings.cohere_dimensions

@@ -21,6 +21,7 @@ from talentpulse_ai.dependencies import (
     _local_environment,
 )
 from talentpulse_ai.infrastructure.agent_checkpointer import AgentCheckpointer
+from talentpulse_ai.infrastructure.provider_factory import validate_ec2_qdrant_url
 from talentpulse_ai.modules.agent_foundation.router import router as agent_foundation_router
 from talentpulse_ai.modules.cv_analysis.analysis import MatchAnalysisService
 from talentpulse_ai.modules.cv_analysis.matching import EmbeddingSemanticScorer, MatchService
@@ -112,26 +113,69 @@ def _readiness_failure(settings: Settings, application: FastAPI) -> str | None:
     except Exception:
         return "service_auth"
 
-    parsed_url = urlparse(settings.qdrant_url or "")
-    if parsed_url.scheme != "https" or not parsed_url.hostname:
-        return "qdrant_url"
-    if not all(
-        isinstance(value, str) and value.strip()
-        for value in (
+    ec2 = settings.environment.casefold() == "ec2"
+    if ec2:
+        try:
+            validate_ec2_qdrant_url(settings.qdrant_url or "")
+        except RuntimeError:
+            return "qdrant_url"
+        embedding_model = (
+            settings.ollama_embedding_model
+            if settings.embedding_provider == "ollama"
+            else settings.cohere_model
+        )
+        dimensions = (
+            settings.ollama_embedding_dimensions
+            if settings.embedding_provider == "ollama"
+            else settings.cohere_dimensions
+        )
+        generation_model = {
+            "bedrock": settings.bedrock_model,
+            "gemini": settings.gemini_model,
+            "ollama": settings.ollama_generation_model,
+        }.get(settings.generation_provider)
+        if settings.embedding_provider not in {"cohere", "ollama"}:
+            return "embedding_provider"
+        if getattr(generation, "provider_name", None) != settings.generation_provider:
+            return "generation_provider"
+        if not generation_model or getattr(generation, "model_name", None) != generation_model:
+            return "generation_model"
+        required = [
+            embedding_model,
+            settings.qdrant_collection,
+            settings.qdrant_alias,
+            settings.qdrant_index_version,
+        ]
+        if settings.embedding_provider == "cohere" or settings.generation_provider == "bedrock":
+            required.append(settings.bedrock_region)
+        if "ollama" in {settings.embedding_provider, settings.generation_provider}:
+            parsed_ollama = urlparse(settings.ollama_url)
+            if parsed_ollama.scheme not in {"http", "https"} or not parsed_ollama.hostname:
+                return "ollama_url"
+        if settings.generation_provider == "gemini" and not settings.gemini_api_key:
+            return "provider_configuration"
+    else:
+        parsed_url = urlparse(settings.qdrant_url or "")
+        if parsed_url.scheme != "https" or not parsed_url.hostname:
+            return "qdrant_url"
+        embedding_model = settings.cohere_model
+        dimensions = settings.cohere_dimensions
+        required = [
             settings.cohere_model,
             settings.bedrock_region,
             settings.bedrock_model,
             settings.qdrant_collection,
             settings.qdrant_alias,
             settings.qdrant_index_version,
-        )
-    ):
+        ]
+    if not all(isinstance(value, str) and value.strip() for value in required):
         return "provider_configuration"
-    if getattr(embedding, "provider_name", None) != "cohere":
+    expected_embedding = settings.embedding_provider if ec2 else "cohere"
+    if getattr(embedding, "provider_name", None) != expected_embedding:
         return "embedding_provider"
-    if getattr(embedding, "model_name", None) != settings.cohere_model:
+    if getattr(embedding, "model_name", None) != embedding_model:
         return "embedding_model"
-    if embedding_dimensions != settings.cohere_dimensions:
+    if embedding_dimensions != dimensions:
         return "provider_dimensions"
     if getattr(vector, "provider_name", None) != "qdrant":
         return "vector_provider"

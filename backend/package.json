@@ -21,6 +21,7 @@
     "package:lambda-image": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/package-lambda-image.ps1",
     "migration:show": "node -r ts-node/register -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:show -d src/database/data-source.ts",
     "migration:run": "node -r ts-node/register -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:run -d src/database/data-source.ts",
+    "db:initialize:prod": "node dist/database/bootstrap.js",
     "migration:revert": "node -r ts-node/register -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:revert -d src/database/data-source.ts",
     "migration:generate": "node -r ts-node/register -r tsconfig-paths/register ./node_modules/typeorm/cli.js migration:generate -d src/database/data-source.ts",
     "index:jobs": "ts-node -r tsconfig-paths/register src/commands/job-index.ts",
@@ -86,6 +87,7 @@
     "socket.io": "^4.8.3",
     "streamifier": "^0.1.1",
     "swagger-ui-express": "^5.0.1",
+    "tsconfig-paths": "4.2.0",
     "typeorm": "^0.3.20",
     "uuid": "^9.0.1"
   },
@@ -119,7 +121,6 @@
     "ts-jest": "29.0.5",
     "ts-loader": "9.2.3",
     "ts-node": "^10.9.2",
-    "tsconfig-paths": "4.2.0",
     "typescript": "5.0.4"
   },
   "jest": {

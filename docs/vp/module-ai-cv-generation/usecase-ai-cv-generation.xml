@@ -1,0 +1,506 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<Project Author="PCM" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" Description="&lt;html&gt;&#13;&#10;  &lt;head&gt;&#13;&#10;    &lt;style type=&quot;text/css&quot;&gt;&#10;      &lt;!--&#10;        body { color: #000000; font-family: Dialog; font-size: 12px }&#10;      --&gt;&#10;    &lt;/style&gt;&#13;&#10;    &#13;&#10;  &lt;/head&gt;&#13;&#10;  &lt;body&gt;&#13;&#10;  &lt;/body&gt;&#13;&#10;&lt;/html&gt;&#13;&#10;" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="AI CV Generation" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+	<ProjectInfo>
+		<LogicalView />
+		<ProjectOptions>
+			<DiagramOptions ActivityDiagramControlFlowDisplayOption="\u0000" ActivityDiagramShowActionCallBehaviorOption="\u0000" ActivityDiagramShowActivityEdgeWeight="true" ActivityDiagramShowDiagramFrame="true" ActivityDiagramShowObjectNodeType="true" ActivityDiagramShowPartitionHandle="\u0000" AddDataStoresExtEntitiesToDecomposedDFD="\u0002" AlignColumnProperties="true" AllowConfigShowInOutFlowButtonsInDataFlowDiagram="false" AutoGenerateRoleName="false" AutoSetAttributeType="true" AutoSetColumnType="true" AutoSyncRoleName="true" BlockDefinitionDiagramShowDiagramFrame="true" BpPoolLaneDefaultOrientation="\u0000" BpdAutoStretchPools="true" BpdConnectGatewayWithFlowObjectInDifferentPool="\u0000" BpdDefaultConnectionPointStyle="\u0001" BpdDefaultConnectorStyle="\u0005" BpdDhowIdOption="\u0000" BpdShowActivitiesTypeIcon="true" BusinessProcessDiagramDefaultLanguage="English" ClassVisibilityStyle="\u0001" ConnectorLabelOrientation="\u0000" CreateOneMessagePerDirection="true" DecisionMergeNodeConnectionPointStyle="\u0000" DefaultAssociationEndNavigable="\u0001" DefaultAssociationEndVisibility="\u0000" DefaultAssociationShowFromMultiplicity="true" DefaultAssociationShowFromRoleName="true" DefaultAssociationShowFromRoleVisibility="true" DefaultAssociationShowStereotypes="true" DefaultAssociationShowToMultiplicity="true" DefaultAssociationShowToRoleName="true" DefaultAssociationShowToRoleVisibility="true" DefaultAttributeMultiplicity="false" DefaultAttributeType="" DefaultAttributeVisibility="\u0001" DefaultClassAttributeMultiplicity="" DefaultClassAttributeMultiplicityOrdered="false" DefaultClassAttributeMultiplicityUnique="true" DefaultClassInterfaceBall="false" DefaultClassVisibility="\u0004" DefaultColumnType="integer(10)" DefaultConnectionPointStyle="\u0000" DefaultConnectorStyle="\u0001" DefaultDiagramBackground="rgb(255, 255, 255)" DefaultDisplayAsRobustnessAnalysisIcon="true" DefaultDisplayAsRobustnessAnalysisIconInSequenceDiagram="true" DefaultDisplayAsStereotypeIcon="false" DefaultFontColor="rgb(0, 0, 0)" DefaultGenDiagramTypeFromScenario="\u0000" DefaultHtmlDocFontColor="rgb(0, 0, 0)" DefaultLineJumps="\u0000" DefaultOperationVisibility="\u0004" DefaultParameterDirection="\u0002" DefaultShowAttributeInitialValue="true" DefaultShowAttributeOption="\u0001" DefaultShowClassMemberStereotype="true" DefaultShowDirection="false" DefaultShowMultiplicityConstraints="false" DefaultShowOperationOption="\u0001" DefaultShowOperationSignature="true" DefaultShowOrderedMultiplicityConstraint="true" DefaultShowOwnedAssociationEndAsAttribute="true" DefaultShowOwner="false" DefaultShowOwnerSkipModelInFullyQualifiedOwnerSignature="true" DefaultShowReceptionOption="\u0001" DefaultShowTemplateParameter="true" DefaultShowTypeOption="\u0001" DefaultShowUniqueMultiplicityConstraint="true" DefaultTypeOfSubProcess="\u0000" DefaultWrapClassMember="false" DrawTextAnnotationOpenRectangleFollowConnectorEnd="true" EnableMinimumSize="true" EntityColumnConstraintsPresentation="\u0002" ErdIndexNumOfDigits="-1" ErdIndexPattern="{table_name}" ErdIndexPatternSyncAutomatically="true" ErdManyToManyJoinTableDelimiter="_" EtlTableDiagramFontSize="14" ExpandedSubProcessDiagramContent="\u0001" ForeignKeyArrowHeadSize="\u0002" ForeignKeyConnectorEndPointAssociatedColumn="false" ForeignKeyNamePattern="{reference_table_name}{reference_column_name}" ForeignKeyNamePatternCaseHandling="0" ForeignKeyRelationshipPattern="{association_name}" FractionalMetrics="true" GeneralizationSetNotation="\u0001" GraphicAntiAliasing="true" GridDiagramFontSize="14" InteractionDiagramShowDiagramFrame="true" InternalBlockDiagramShowDiagramFrame="true" LineJumpSize="\u0000" ModelElementNameAlignment="\u0004" MultipleLineClassName="\u0001" PackageDiagramShowDiagramFrame="true" PaintConnectorThroughLabel="false" ParametricDiagramShowDiagramFrame="true" PointConnectorEndToCompartmentMember="true" PrimaryKeyConstraintPattern="" PrimaryKeyNamePattern="ID" RenameConstructorAfterRenameClass="\u0000" RenameExtensionPointToFollowExtendUseCase="\u0000" RequirementDiagramShowDiagramFrame="true" ShapeAutoFitSize="false" ShowActivationsInSequenceDiagram="true" ShowActivityStateNodeCaption="524287" ShowArtifactOption="\u0002" ShowAssociatedDiagramNameOfInteraction="false" ShowAssociationRoleStereotypes="true" ShowAttributeGetterSetter="false" ShowBSElementCode="true" ShowClassEmptyCompartments="false" ShowColumnDefaultValue="false" ShowColumnNullable="true" ShowColumnType="true" ShowColumnUniqueConstraintName="false" ShowColumnUserType="false" ShowComponentOption="\u0002" ShowExtraColumnProperties="true" ShowInOutFlowButtonsInDataFlowDiagram="false" ShowInOutFlowsInSubLevelDiagram="true" ShowMessageOperationSignatureForSequenceAndCommunicationDiagram="true" ShowMessageStereotypeInSequenceAndCommunicationDiagram="true" ShowNumberInCollaborationDiagram="true" ShowNumberInSequenceDiagram="true" ShowPackageNameStyle="\u0000" ShowParameterNameInOperationSignature="true" ShowRowGridLineWithinCompClassDiagram="false" ShowRowGridLineWithinCompERD="true" ShowRowGridLineWithinORMDiagram="true" ShowSchemaNameInERD="true" ShowTransitionTrigger="\u0000" ShowUseCaseExtensionPoint="true" ShowUseCaseID="false" SnapConnectorsAfterZoom="false" StateDiagramShowDiagramFrame="true" StateShowParametersOfInternalActivities="false" StateShowPrePostConditionAndBodyOfInternalActivities="true" StopTargetLifelineOnCreateDestroyMessage="\u0002" SupportHtmlTaggedValue="true" SupportMultipleLineAttribute="true" SuppressImpliedMultiplicityForAttributeAssociationEnd="false" SyncAssociationNameWithAssociationClass="\u0000" SyncAssociationRoleNameWithReferencedAttributeName="true" SyncDocOfInterfaceToSubClass="\u0000" TextAntiAliasing="true" TextualAnalysisGenerateRequirementTextOption="\u0001" TextualAnalysisHighlightOption="\u0000" UnnamedIndexPattern="{table_name}_{column_name}" UseCaseDiagramShowDiagramFrame="true" UseStateNameTab="false" WireflowDiagramDevice="0" WireflowDiagramShowActiveFlowLabel="true" WireflowDiagramTheme="0" WireflowDiagramWireflowShowPreview="true" WireflowDiagramWireflowShowScreenId="true">
+				<DefaultHtmlDocFont Family="Dialog" Size="12" Style="0" />
+			</DiagramOptions>
+			<GeneralOptions ConfirmSubLevelIdWithDot="true" QuickAddGlossaryTermParentModelId="default" />
+			<InstantReverseOptions CalculateGeneralizationAndRealization="false" CreateShapeForParentModelOfDraggedClassPackage="false" ReverseGetterSetter="\u0000" ReverseOperationImplementation="false" ShowPackageForNewDiagram="\u0001" ShowPackageOwner="\u0000" />
+			<ModelQualityOptions EnableModelQualityChecking="false" />
+			<ORMOptions AlterColumnUserType="true" DecimalPrecision="19" DecimalScale="0" ExportCommentToDatabase="true" FormattedSQL="false" GenerateAssociationWithAttribute="false" GenerateDiagramFromORMWizards="true" GetterSetterVisibility="\u0000" IdGeneratorType="native" MappingFileColumnOrder="\u0000" NumericToClassType="\u0000" QuoteSQLIdentifier="\u0000" RecreateShapeWhenSync="false" SyncToClassDiagramAttributeName="\u0001" SyncToClassDiagramAttributeNamePrefix="" SyncToClassDiagramAttributeNameSuffix="" SyncToClassDiagramClassName="\u0000" SyncToClassDiagramClassNamePrefix="" SyncToClassDiagramClassNameSuffix="" SyncToERDColumnName="\u0000" SyncToERDColumnNamePrefix="" SyncToERDColumnNameSuffix="" SyncToERDTableName="\u0004" SyncToERDTableNamePrefix="" SyncToERDTableNameSuffix="" SynchronizeDefaultValueToColumn="false" SynchronizeName="\u0002" TablePerSubclassFKMapping="\u0000" UpperCaseSQL="true" UseDefaultDecimal="true" WrappingServletRequest="\u0001" />
+			<RequirementDiagramOptions DefaultWrapMember="true" ShowAttributes="\u0001" SupportHTMLAttribute="false" />
+			<StateCodeEngineOptions AutoCreateInitialStateInStateDiagram="true" AutoCreateTransitionMethods="true" DefaultInitialStateLocationX="-1" DefaultInitialStateLocationY="-1" GenerateDebugMessage="false" GenerateSample="true" GenerateTryCatch="true" Language="\u0000" RegenerateTransitionMethods="false" SyncTransitionMethods="true" />
+			<WarningOptions CreateORMClassInDefaultPackage="true" />
+			<PORepository>
+				<POUserIDFormats>
+					<POUserIDFormat Digits="2" Guid="false" Id="4g_aDLmA00G0yBCe" LastNumericValue="0" ModelType="BPMNElement" Prefix="BP" Suffix="" />
+					<POUserIDFormat Digits="2" Guid="false" Id="6g_aDLmA00G0yBCf" LastNumericValue="2" ModelType="Actor" Prefix="AC" Suffix="" />
+					<POUserIDFormat Digits="2" Guid="false" Id="6g_aDLmA00G0yBCg" LastNumericValue="8" ModelType="UseCase" Prefix="UC" Suffix="" />
+					<POUserIDFormat Digits="3" Guid="false" Id="6g_aDLmA00G0yBCh" LastNumericValue="0" ModelType="Requirement" Prefix="REQ" Suffix="" />
+					<POUserIDFormat Digits="3" Guid="false" Id="6g_aDLmA00G0yBCi" LastNumericValue="0" ModelType="BusinessRule" Prefix="BR" Suffix="" />
+					<POUserIDFormat Digits="-1" Guid="false" Id="6g_aDLmA00G0yBCj" LastNumericValue="0" ModelType="BusinessProcessDiagram" Prefix="" Suffix="" />
+				</POUserIDFormats>
+			</PORepository>
+		</ProjectOptions>
+	</ProjectInfo>
+	<Models>
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0G" Name="boolean" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0H" Name="byte" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0I" Name="char" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0J" Name="double" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0K" Name="float" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0L" Name="int" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0M" Name="long" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0N" Name="short" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0O" Name="void" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0P" Name="string" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType Idref="irfaDLmA00G0yA0G" Name="boolean" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<DataType Idref="irfaDLmA00G0yA0G" Name="boolean" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<Stereotype Id="CVUC000000000001" Name="UseCase" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" BaseType="UseCase" UserIDLastNumericValue="0" />
+		<Stereotype Id="CVUC000000000002" Name="Include" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" BaseType="Include" UserIDLastNumericValue="0" />
+		<Stereotype Id="CVUC000000000003" Name="Extend" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" BaseType="Extend" UserIDLastNumericValue="0" />
+		<System Id="CVUC000000000005" Name="AI CV Generation" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+			<MasterView>
+				<System Idref="CVUC000000000006" Name="AI CV Generation" />
+			</MasterView>
+			<ModelChildren>
+				<UseCase Id="CVUC000000000011" Name="Generate AI CV Draft from Profile" Documentation_plain="Dùng hồ sơ nghề nghiệp đã lưu để tạo bản nháp CV mới. Nếu hồ sơ có thay đổi chưa lưu, giao diện lưu hồ sơ trước khi gửi yêu cầu." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC01" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Ứng viên đã đăng nhập, có hồ sơ nghề nghiệp hợp lệ để lưu hoặc đã lưu, đồng ý tạo CV bằng AI còn hiệu lực, có quyền dùng mẫu đã chọn và còn hạn mức." PostConditions="Khi thành công, bản nháp xuất hiện trong trình chỉnh sửa và chờ ứng viên duyệt; nội dung bản nháp chưa trở thành CV chính thức.">
+					<Stereotypes>
+						<Stereotype Idref="CVUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CVUC000000000012" Name="Generate AI CV Draft from Profile" />
+					</MasterView>
+					<PrimaryActors>
+						<Actor Idref="CVUC000000000009" Name="Candidate" />
+					</PrimaryActors>
+					<FromSimpleRelationships>
+						<Include Idref="CVUC000000000046" />
+						<Extend Idref="CVUC000000000048" />
+						<Extend Idref="CVUC000000000051" />
+					</FromSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CVUC000000000013" Name="Configure CV Template and Language" Documentation_plain="Chọn hoặc giữ mẫu mặc định; chọn ngôn ngữ nội dung CV là tiếng Việt hoặc tiếng Anh." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC02" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CVUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CVUC000000000014" Name="Configure CV Template and Language" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Include Idref="CVUC000000000046" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CVUC000000000015" Name="Tailor Draft to a Job" Documentation_plain="Nhập mã của một tin tuyển dụng đang hoạt động để dùng vị trí đó làm ngữ cảnh tạo CV. Có thể để trống mã." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC03" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CVUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CVUC000000000016" Name="Tailor Draft to a Job" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Extend Idref="CVUC000000000048" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CVUC000000000017" Name="Cancel Draft Generation" Documentation_plain="Yêu cầu hủy khi trình chỉnh sửa đang hiển thị trạng thái tạo bản nháp. Nếu yêu cầu đã hoàn tất, hệ thống hiển thị kết quả thay vì hủy." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC04" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CVUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CVUC000000000018" Name="Cancel Draft Generation" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Extend Idref="CVUC000000000051" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CVUC000000000019" Name="Review AI CV Draft" Documentation_plain="Xem nội dung bản nháp trong trình chỉnh sửa, kiểm tra lưu ý và chỉnh nội dung nếu cần trước khi quyết định." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC05" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Bản nháp đã có kết quả và đang chờ duyệt." PostConditions="Việc rà soát không tự lưu bản nháp thành CV chính thức.">
+					<Stereotypes>
+						<Stereotype Idref="CVUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CVUC000000000020" Name="Review AI CV Draft" />
+					</MasterView>
+					<PrimaryActors>
+						<Actor Idref="CVUC000000000009" Name="Candidate" />
+					</PrimaryActors>
+					<FromSimpleRelationships>
+						<Extend Idref="CVUC000000000054" />
+						<Extend Idref="CVUC000000000057" />
+					</FromSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CVUC000000000021" Name="Approve and Save CV" Documentation_plain="Nhấn Lưu CV để xác nhận và lưu nội dung đã rà soát vào CV online. Thao tác không cập nhật hồ sơ nghề nghiệp nguồn." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC06" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Bản nháp còn hợp lệ, đồng ý tạo CV bằng AI còn hiệu lực và dữ liệu nguồn chưa thay đổi." PostConditions="CV online lưu nội dung đã duyệt; bản nháp không còn ở trạng thái chờ duyệt.">
+					<Stereotypes>
+						<Stereotype Idref="CVUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CVUC000000000022" Name="Approve and Save CV" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Extend Idref="CVUC000000000054" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CVUC000000000023" Name="Reject AI CV Draft" Documentation_plain="Chọn Từ chối bản nháp để bỏ kết quả đang chờ duyệt và giữ nguyên nội dung CV đã lưu, nếu có." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC07" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0">
+					<Stereotypes>
+						<Stereotype Idref="CVUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CVUC000000000024" Name="Reject AI CV Draft" />
+					</MasterView>
+					<ToSimpleRelationships>
+						<Extend Idref="CVUC000000000057" />
+					</ToSimpleRelationships>
+				</UseCase>
+				<UseCase Id="CVUC000000000025" Name="Manage AI CV Generation Consent" Documentation_plain="Xem trạng thái, cấp hoặc thu hồi quyền tạo CV bằng AI tại trang Quản lý CV." BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="UC08" Abstract="false" Leaf="false" Status="Identify" UseCaseDescriptionDiagramId_IsNull="true" TaskPoolId="0" DescNameColumnWidth="0" DescValueColumnWidth="0" ScheduleRowHeight="24" UcRank="Unspecified" UserIDLastNumericValue="0" PreConditions="Ứng viên đã đăng nhập.">
+					<Stereotypes>
+						<Stereotype Idref="CVUC000000000001" Name="UseCase" />
+					</Stereotypes>
+					<MasterView>
+						<UseCase Idref="CVUC000000000026" Name="Manage AI CV Generation Consent" />
+					</MasterView>
+					<PrimaryActors>
+						<Actor Idref="CVUC000000000009" Name="Candidate" />
+					</PrimaryActors>
+				</UseCase>
+			</ModelChildren>
+		</System>
+		<Actor Id="CVUC000000000007" Name="User" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="AC01" Visibility="public" Abstract="false" Leaf="false" FontSize="0" UserIDLastNumericValue="0">
+			<MasterView>
+				<Actor Idref="CVUC000000000008" Name="User" />
+			</MasterView>
+			<FromSimpleRelationships>
+				<Generalization Idref="CVUC000000000032" />
+			</FromSimpleRelationships>
+		</Actor>
+		<Actor Id="CVUC000000000009" Name="Candidate" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserID="AC02" Visibility="public" Abstract="false" Leaf="false" FontSize="0" UserIDLastNumericValue="0">
+			<MasterView>
+				<Actor Idref="CVUC000000000010" Name="Candidate" />
+			</MasterView>
+			<ToSimpleRelationships>
+				<Generalization Idref="CVUC000000000032" />
+			</ToSimpleRelationships>
+		</Actor>
+		<ModelRelationshipContainer Id="CVUC000000000027" Name="relationships" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+			<ModelChildren>
+				<ModelRelationshipContainer Id="CVUC000000000028" Name="Association" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+					<ModelChildren>
+						<Association Id="CVUC000000000034" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndRelationshipFromMetaModelElement="CVUC000000000009" EndRelationshipToMetaModelElement="CVUC000000000011" Direction="From To" Visibility="Unspecified" Abstract="false" Leaf="false" OrderingInProfile="-1" UserIDLastNumericValue="0">
+							<FromEnd>
+								<AssociationEnd Id="CVUC000000000035" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CVUC000000000009" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<Actor Idref="CVUC000000000009" Name="Candidate" />
+									</Type>
+								</AssociationEnd>
+							</FromEnd>
+							<ToEnd>
+								<AssociationEnd Id="CVUC000000000036" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CVUC000000000011" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<UseCase Idref="CVUC000000000011" Name="Generate AI CV Draft from Profile" />
+									</Type>
+								</AssociationEnd>
+							</ToEnd>
+							<MasterView>
+								<Association Idref="CVUC000000000037" />
+							</MasterView>
+						</Association>
+						<Association Id="CVUC000000000038" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndRelationshipFromMetaModelElement="CVUC000000000009" EndRelationshipToMetaModelElement="CVUC000000000019" Direction="From To" Visibility="Unspecified" Abstract="false" Leaf="false" OrderingInProfile="-1" UserIDLastNumericValue="0">
+							<FromEnd>
+								<AssociationEnd Id="CVUC000000000039" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CVUC000000000009" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<Actor Idref="CVUC000000000009" Name="Candidate" />
+									</Type>
+								</AssociationEnd>
+							</FromEnd>
+							<ToEnd>
+								<AssociationEnd Id="CVUC000000000040" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CVUC000000000019" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<UseCase Idref="CVUC000000000019" Name="Review AI CV Draft" />
+									</Type>
+								</AssociationEnd>
+							</ToEnd>
+							<MasterView>
+								<Association Idref="CVUC000000000041" />
+							</MasterView>
+						</Association>
+						<Association Id="CVUC000000000042" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndRelationshipFromMetaModelElement="CVUC000000000009" EndRelationshipToMetaModelElement="CVUC000000000025" Direction="From To" Visibility="Unspecified" Abstract="false" Leaf="false" OrderingInProfile="-1" UserIDLastNumericValue="0">
+							<FromEnd>
+								<AssociationEnd Id="CVUC000000000043" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CVUC000000000009" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<Actor Idref="CVUC000000000009" Name="Candidate" />
+									</Type>
+								</AssociationEnd>
+							</FromEnd>
+							<ToEnd>
+								<AssociationEnd Id="CVUC000000000044" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" EndModelElement="CVUC000000000025" AggregationKind="None" Navigable="Unspecified" Multiplicity="Unspecified" Visibility="Unspecified" ConnectToCodeModel="1" UserIDLastNumericValue="0">
+									<Type>
+										<UseCase Idref="CVUC000000000025" Name="Manage AI CV Generation Consent" />
+									</Type>
+								</AssociationEnd>
+							</ToEnd>
+							<MasterView>
+								<Association Idref="CVUC000000000045" />
+							</MasterView>
+						</Association>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+				<ModelRelationshipContainer Id="CVUC000000000029" Name="Generalization" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+					<ModelChildren>
+						<Generalization Id="CVUC000000000032" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CVUC000000000007" To="CVUC000000000009" Visibility="Unspecified" UserIDLastNumericValue="0" Substitutable="true" ConnectToCodeModel="1">
+							<MasterView>
+								<Generalization Idref="CVUC000000000033" />
+							</MasterView>
+						</Generalization>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+				<ModelRelationshipContainer Id="CVUC000000000030" Name="Include" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+					<ModelChildren>
+						<Include Id="CVUC000000000046" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CVUC000000000011" To="CVUC000000000013" Visibility="Unspecified" UserIDLastNumericValue="0">
+							<Stereotypes>
+								<Stereotype Idref="CVUC000000000002" Name="Include" />
+							</Stereotypes>
+							<MasterView>
+								<Include Idref="CVUC000000000047" />
+							</MasterView>
+						</Include>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+				<ModelRelationshipContainer Id="CVUC000000000031" Name="Extend" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" UserIDLastNumericValue="0">
+					<ModelChildren>
+						<Extend Id="CVUC000000000048" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CVUC000000000011" To="CVUC000000000015" Visibility="Unspecified" UserIDLastNumericValue="0" Condition="Ứng viên nhập mã công việc trước khi gửi yêu cầu.">
+							<Stereotypes>
+								<Stereotype Idref="CVUC000000000003" Name="Extend" />
+							</Stereotypes>
+							<ExtensionPoint>
+								<ExtensionPoint Id="CVUC000000000049" Name="Specify generation context" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" SequenceNumber="-1" UserIDLastNumericValue="0" />
+							</ExtensionPoint>
+							<MasterView>
+								<Extend Idref="CVUC000000000050" />
+							</MasterView>
+						</Extend>
+						<Extend Id="CVUC000000000051" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CVUC000000000011" To="CVUC000000000017" Visibility="Unspecified" UserIDLastNumericValue="0" Condition="Yêu cầu đang xử lý và ứng viên nhấn Hủy tạo bản nháp.">
+							<Stereotypes>
+								<Stereotype Idref="CVUC000000000003" Name="Extend" />
+							</Stereotypes>
+							<ExtensionPoint>
+								<ExtensionPoint Id="CVUC000000000052" Name="Wait for draft" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" SequenceNumber="-1" UserIDLastNumericValue="0" />
+							</ExtensionPoint>
+							<MasterView>
+								<Extend Idref="CVUC000000000053" />
+							</MasterView>
+						</Extend>
+						<Extend Id="CVUC000000000054" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CVUC000000000019" To="CVUC000000000021" Visibility="Unspecified" UserIDLastNumericValue="0" Condition="Ứng viên chọn Lưu CV để duyệt bản nháp còn hợp lệ.">
+							<Stereotypes>
+								<Stereotype Idref="CVUC000000000003" Name="Extend" />
+							</Stereotypes>
+							<ExtensionPoint>
+								<ExtensionPoint Id="CVUC000000000055" Name="Choose what to do with the draft" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" SequenceNumber="-1" UserIDLastNumericValue="0" />
+							</ExtensionPoint>
+							<MasterView>
+								<Extend Idref="CVUC000000000056" />
+							</MasterView>
+						</Extend>
+						<Extend Id="CVUC000000000057" Name="" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" From="CVUC000000000019" To="CVUC000000000023" Visibility="Unspecified" UserIDLastNumericValue="0" Condition="Ứng viên chọn Từ chối bản nháp khi nút này hiển thị.">
+							<Stereotypes>
+								<Stereotype Idref="CVUC000000000003" Name="Extend" />
+							</Stereotypes>
+							<ExtensionPoint>
+								<ExtensionPoint Id="CVUC000000000058" Name="Choose what to do with the draft" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" SequenceNumber="-1" UserIDLastNumericValue="0" />
+							</ExtensionPoint>
+							<MasterView>
+								<Extend Idref="CVUC000000000059" />
+							</MasterView>
+						</Extend>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+			</ModelChildren>
+		</ModelRelationshipContainer>
+	</Models>
+	<Diagrams>
+		<UseCaseDiagram Id="CVUC000000000004" Name="AI CV Generation" Documentation_plain="" BacklogActivityId="0" QualityScore="-1" PmAuthor="PCM" PmCreateDateTime="2026-12-03T15:45:36.000" AlignToGrid="false" AutoFitShapesSize="false" ConnectorStyle="1" ConnectorLineJumps="0" ConnectorLabelOrientation="0" DiagramBackground="rgb(255, 255, 255)" Editable="true" GridVisible="false" ShowDiagramFrame="false" ShowConnectorName="0" ShowStereotypes="true" ShowUseCaseExtensionPoint="false" ShowUseCaseId="false" ZoomRatio="1.0" Width="1220" Height="655">
+			<Shapes>
+				<System Id="CVUC000000000006" Name="AI CV Generation" Model="CVUC000000000005" MetaModelElement="CVUC000000000005" X="207" Y="47" Width="969" Height="558" ZOrder="10" Background="rgb(168, 224, 245)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="1" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" CaptionAlignment="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="1" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="558" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="969" X="0" Y="0" />
+					<FillColor Color="rgb(168, 224, 245)" Style="1" Transparency="0" Type="1" />
+					<DiagramElementChildren>
+						<UseCase Id="CVUC000000000012" Name="Generate AI CV Draft from Profile" Model="CVUC000000000011" MetaModelElement="CVUC000000000011" X="400" Y="160" Width="302" Height="70" ZOrder="13" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="70" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="302" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CVUC000000000014" Name="Configure CV Template and Language" Model="CVUC000000000013" MetaModelElement="CVUC000000000013" X="870" Y="165" Width="274" Height="60" ZOrder="14" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="60" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="274" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CVUC000000000016" Name="Tailor Draft to a Job" Model="CVUC000000000015" MetaModelElement="CVUC000000000015" X="870" Y="67" Width="274" Height="60" ZOrder="15" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="60" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="274" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CVUC000000000018" Name="Cancel Draft Generation" Model="CVUC000000000017" MetaModelElement="CVUC000000000017" X="870" Y="263" Width="274" Height="60" ZOrder="16" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="60" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="274" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CVUC000000000020" Name="Review AI CV Draft" Model="CVUC000000000019" MetaModelElement="CVUC000000000019" X="400" Y="400" Width="302" Height="70" ZOrder="17" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="70" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="302" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CVUC000000000022" Name="Approve and Save CV" Model="CVUC000000000021" MetaModelElement="CVUC000000000021" X="870" Y="347" Width="274" Height="60" ZOrder="18" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="60" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="274" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CVUC000000000024" Name="Reject AI CV Draft" Model="CVUC000000000023" MetaModelElement="CVUC000000000023" X="870" Y="463" Width="274" Height="60" ZOrder="19" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="60" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="274" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+						<UseCase Id="CVUC000000000026" Name="Manage AI CV Generation Consent" Model="CVUC000000000025" MetaModelElement="CVUC000000000025" X="400" Y="514" Width="302" Height="60" ZOrder="20" Background="rgb(242, 251, 255)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" ShowExtensionPoint="false">
+							<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+							<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+								<Stroke />
+							</Line>
+							<Caption Height="60" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="Center" Visible="true" Width="302" X="0" Y="0" />
+							<FillColor Color="rgb(242, 251, 255)" Style="1" Transparency="0" Type="1" />
+						</UseCase>
+					</DiagramElementChildren>
+				</System>
+				<Actor Id="CVUC000000000008" Name="User" Model="CVUC000000000007" MetaModelElement="CVUC000000000007" X="61" Y="153" Width="47" Height="72" ZOrder="11" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="20" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="South" Visible="true" Width="68" X="51" Y="225" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Actor>
+				<Actor Id="CVUC000000000010" Name="Candidate" Model="CVUC000000000009" MetaModelElement="CVUC000000000009" X="61" Y="399" Width="47" Height="72" ZOrder="12" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" DisplayOption="3" PresentationOption="4" PrimitiveShapeType="0" ModelElementNameAlignment="9" RequestFitSize="false" RequestDefaultSize="false" RequestResetCaption="false" Selectable="true" ShowStereotypeIconName="0" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="13" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="20" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="South" Visible="true" Width="68" X="51" Y="471" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Actor>
+			</Shapes>
+			<Connectors>
+				<Generalization Id="CVUC000000000033" Model="CVUC000000000032" MetaModelElement="CVUC000000000032" From="CVUC000000000008" To="CVUC000000000010" X="78" Y="166" Width="67" Height="257" ZOrder="80" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="102.0" Y="181.0" />
+						<Point X="130.0" Y="181.0" />
+						<Point X="130.0" Y="408.0" />
+						<Point X="93.0" Y="408.0" />
+					</Points>
+				</Generalization>
+				<Association Id="CVUC000000000037" Model="CVUC000000000034" MetaModelElement="CVUC000000000034" From="CVUC000000000010" To="CVUC000000000012" X="87" Y="180" Width="327" Height="262" ZOrder="81" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowNavigationArrows="0" ShowDirection="false" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="102.0" Y="427.0" />
+						<Point X="159.0" Y="427.0" />
+						<Point X="159.0" Y="195.0" />
+						<Point X="399.0" Y="195.0" />
+					</Points>
+				</Association>
+				<Association Id="CVUC000000000041" Model="CVUC000000000038" MetaModelElement="CVUC000000000038" From="CVUC000000000010" To="CVUC000000000020" X="69" Y="420" Width="345" Height="35" ZOrder="82" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowNavigationArrows="0" ShowDirection="false" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="84.0" Y="435.0" />
+						<Point X="399.0" Y="435.0" />
+					</Points>
+				</Association>
+				<Association Id="CVUC000000000045" Model="CVUC000000000042" MetaModelElement="CVUC000000000042" From="CVUC000000000010" To="CVUC000000000026" X="74" Y="438" Width="340" Height="121" ZOrder="83" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowNavigationArrows="0" ShowDirection="false" CreatorDiagramType="UseCaseDiagram">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Points>
+						<Point X="89.0" Y="453.0" />
+						<Point X="159.0" Y="453.0" />
+						<Point X="159.0" Y="544.0" />
+						<Point X="399.0" Y="544.0" />
+					</Points>
+				</Association>
+				<Include Id="CVUC000000000047" Model="CVUC000000000046" MetaModelElement="CVUC000000000046" From="CVUC000000000012" To="CVUC000000000014" X="688" Y="180" Width="196" Height="35" ZOrder="84" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="775" Y="172" />
+					<Points>
+						<Point X="703.0" Y="195.0" />
+						<Point X="869.0" Y="195.0" />
+					</Points>
+				</Include>
+				<Extend Id="CVUC000000000050" Model="CVUC000000000048" MetaModelElement="CVUC000000000048" From="CVUC000000000012" To="CVUC000000000016" X="664" Y="82" Width="220" Height="109" ZOrder="85" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowCondition="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="797" Y="74" />
+					<Points>
+						<Point X="679.0" Y="176.0" />
+						<Point X="774.0" Y="176.0" />
+						<Point X="774.0" Y="97.0" />
+						<Point X="869.0" Y="97.0" />
+					</Points>
+				</Extend>
+				<Extend Id="CVUC000000000053" Model="CVUC000000000051" MetaModelElement="CVUC000000000051" From="CVUC000000000012" To="CVUC000000000018" X="664" Y="199" Width="220" Height="109" ZOrder="86" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowCondition="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="797" Y="270" />
+					<Points>
+						<Point X="679.0" Y="214.0" />
+						<Point X="774.0" Y="214.0" />
+						<Point X="774.0" Y="293.0" />
+						<Point X="869.0" Y="293.0" />
+					</Points>
+				</Extend>
+				<Extend Id="CVUC000000000056" Model="CVUC000000000054" MetaModelElement="CVUC000000000054" From="CVUC000000000020" To="CVUC000000000022" X="669" Y="362" Width="215" Height="71" ZOrder="87" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowCondition="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="797" Y="354" />
+					<Points>
+						<Point X="684.0" Y="418.0" />
+						<Point X="774.0" Y="418.0" />
+						<Point X="774.0" Y="377.0" />
+						<Point X="869.0" Y="377.0" />
+					</Points>
+				</Extend>
+				<Extend Id="CVUC000000000059" Model="CVUC000000000057" MetaModelElement="CVUC000000000057" From="CVUC000000000020" To="CVUC000000000024" X="669" Y="437" Width="215" Height="71" ZOrder="88" Background="rgb(122, 207, 245)" Foreground="rgb(0, 0, 0)" ConnectorStyle="Follow Diagram" ConnectorLabelOrientation="4" ConnectorLineJumps="0" FromConnectType="0" ToConnectType="0" FromPinType="1" ToPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="false" UseToShapeCenter="false" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" ShowConnectorName="2" PaintThroughLabel="2" Selectable="true" ShowCondition="0">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="12" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="18" InternalHeight="-2147483648" InternalWidth="-2147483648" Side="None" Visible="true" Width="92" X="797" Y="470" />
+					<Points>
+						<Point X="684.0" Y="452.0" />
+						<Point X="774.0" Y="452.0" />
+						<Point X="774.0" Y="493.0" />
+						<Point X="869.0" Y="493.0" />
+					</Points>
+				</Extend>
+			</Connectors>
+		</UseCaseDiagram>
+	</Diagrams>
+</Project>

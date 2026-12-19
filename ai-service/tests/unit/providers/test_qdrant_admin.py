@@ -169,6 +169,16 @@ def test_ollama_marker_uses_local_embedding_metadata() -> None:
     assert client.marker_payload["embedding_dimensions"] == 2560
 
 
+def test_smoke_marker_does_not_claim_to_use_cohere() -> None:
+    settings = _settings(embedding_provider="deterministic")
+    client = FakeAdminClient(collection_exists=False, info=_info(schema={}))
+    QdrantAdminAdapter(client, settings).initialize_and_verify()
+    assert client.marker_payload is not None
+    assert client.marker_payload["embedding_provider"] == "deterministic"
+    assert client.marker_payload["embedding_model"] == "deterministic-v1"
+    assert client.marker_payload["embedding_dimensions"] == settings.cohere_dimensions
+
+
 def test_compatible_marker_is_idempotent() -> None:
     first = FakeAdminClient(aliases=[("jobs_current_demo", "jobs_demo")])
     QdrantAdminAdapter(first, _settings()).initialize_and_verify()

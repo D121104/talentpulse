@@ -11,9 +11,11 @@ from qdrant_client import QdrantClient
 from talentpulse_ai.core.config import Settings
 from talentpulse_ai.infrastructure.embeddings.model import (
     CohereEmbeddingAdapter,
+    DeterministicEmbeddingProvider,
     OllamaEmbeddingAdapter,
 )
 from talentpulse_ai.infrastructure.llm.bedrock import BedrockNovaGenerationAdapter
+from talentpulse_ai.infrastructure.llm.deterministic import DeterministicGenerationProvider
 from talentpulse_ai.infrastructure.llm.gemini import GeminiGenerationAdapter
 from talentpulse_ai.infrastructure.llm.ollama import OllamaGenerationAdapter
 from talentpulse_ai.infrastructure.vectorstore.qdrant import QdrantVectorRetriever
@@ -47,6 +49,12 @@ def _validate_http_url(value: str, label: str) -> None:
         raise RuntimeError(f"{label} must be a valid HTTP(S) URL.")
 
 
+def validate_ec2_qdrant_url(value: str) -> None:
+    _validate_http_url(value, "Qdrant URL")
+    if urlparse(value).scheme != "https" and value != "http://qdrant:6333":
+        raise RuntimeError("Qdrant URL must use HTTPS or exactly http://qdrant:6333 in ec2 mode.")
+
+
 def create_bedrock_client_with_timeout(region: str, timeout: float) -> object:
     if not isfinite(timeout) or timeout <= 0:
         raise ValueError("agent provider timeout must be positive and finite")
@@ -70,14 +78,42 @@ def create_provider_bundle(
 ) -> ProviderBundle:
     """Construct configured adapters without making provider calls during startup."""
     local = settings.environment.casefold() in {"local", "development", "test"}
+    ec2 = settings.environment.casefold() == "ec2"
     providers = (
         settings.embedding_provider,
         settings.vector_store_provider,
         settings.generation_provider,
     )
-    if "ollama" in providers and not local:
+    if ec2:
+        validate_ec2_qdrant_url(_required(settings, "qdrant_url", "Qdrant URL"))
+    if "ollama" in providers and not (local or ec2):
         raise RuntimeError(
-            "Ollama providers are only allowed in local/development/test environments."
+            "Ollama providers are only allowed in local/development/test or ec2 environments."
+        )
+
+    if local and providers == ("deterministic", "qdrant", "deterministic"):
+        qdrant_url = _required(settings, "qdrant_url", "Qdrant URL")
+        collection = _required(settings, "qdrant_collection", "Qdrant collection")
+        alias = _required(settings, "qdrant_alias", "Qdrant alias")
+        index_version = _required(settings, "qdrant_index_version", "Qdrant index version")
+        _validate_http_url(qdrant_url, "Qdrant URL")
+        return ProviderBundle(
+            embedding=DeterministicEmbeddingProvider(settings.cohere_dimensions),
+            retriever=QdrantVectorRetriever(
+                qdrant_client
+                if qdrant_client is not None
+                else QdrantClient(
+                    url=qdrant_url,
+                    api_key=settings.qdrant_api_key,
+                    timeout=30,
+                    check_compatibility=False,
+                ),
+                collection,
+                collection_alias=alias,
+                index_version=index_version,
+                dimensions=settings.cohere_dimensions,
+            ),
+            generation=DeterministicGenerationProvider(),
         )
 
     if providers in {
@@ -171,7 +207,7 @@ def create_provider_bundle(
     collection = _required(settings, "qdrant_collection", "Qdrant collection")
     alias = _required(settings, "qdrant_alias", "Qdrant alias")
     index_version = _required(settings, "qdrant_index_version", "Qdrant index version")
-    if not qdrant_url.startswith("https://"):
+    if not qdrant_url.startswith("https://") and not ec2:
         raise RuntimeError("Qdrant URL must use HTTPS for the configured cloud provider.")
 
     active_bedrock = (

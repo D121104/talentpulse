@@ -1,0 +1,212 @@
+name: talentpulse-ec2
+
+x-common: &common
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  frontend:
+    <<: *common
+    image: ${FRONTEND_IMAGE:?FRONTEND_IMAGE is required}
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?SITE_ADDRESS is required}
+    ports:
+      - "${HTTP_BIND:-80}:80"
+      - "${HTTPS_BIND:-443}:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [edge]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:8081/healthz]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    <<: *common
+    image: ${BACKEND_IMAGE:?BACKEND_IMAGE is required}
+    env_file:
+      - ${RUNTIME_DIR:?RUNTIME_DIR is required}/backend.env
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+      URL_FRONTEND: ${SITE_ORIGIN:?SITE_ORIGIN is required}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      COOKIE_SAME_SITE: lax
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USERNAME: talentpulse
+      DB_DATABASE: talentpulse
+      DB_SSL_CA_FILE: /run/secrets/db-ca
+      DB_SYNCHRONIZE: "false"
+      REDIS_ENABLED: "true"
+      REDIS_TLS: "false"
+      REDIS_HOST: valkey
+      REDIS_PORT: "6379"
+      ELASTICSEARCH_NODE: http://elasticsearch:9200
+      AI_SERVICE_URL: https://ai-service:8000
+      NODE_EXTRA_CA_CERTS: /run/secrets/ai-ca
+      AI_SERVICE_ISSUER: talentpulse-backend
+      AI_SERVICE_AUDIENCE: talentpulse-ai
+      AI_SERVICE_JWT_ALGORITHM: RS256
+      AI_SERVICE_JWT_TTL_SECONDS: "60"
+      AI_INDEX_ENVIRONMENT: ${AI_INDEX_ENVIRONMENT:-ec2}
+      AI_INDEX_OUTBOX_ENVIRONMENT: ${AI_INDEX_ENVIRONMENT:-ec2}
+      LOG_FILE_ENABLED: "false"
+    secrets: [db-ca, ai-ca]
+    networks: [edge, business, ai-api]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8000/api/v1/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 12
+
+  ai-service:
+    <<: *common
+    image: ${AI_SERVICE_IMAGE:?AI_SERVICE_IMAGE is required}
+    command: [uvicorn, 'talentpulse_ai.main:app', --app-dir, src, --host, '0.0.0.0', --port, '8000', --ssl-keyfile, /run/secrets/ai-key, --ssl-certfile, /run/secrets/ai-ca]
+    env_file:
+      - ${RUNTIME_DIR}/ai.env
+    environment:
+      AI_AUTH_REQUIRED: "true"
+      AI_JWT_ALGORITHMS: '["RS256"]'
+      AI_JWT_ISSUER: talentpulse-backend
+      AI_JWT_AUDIENCE: talentpulse-ai
+      AI_JWT_SUBJECT: talentpulse-backend
+      AI_VECTOR_STORE_PROVIDER: qdrant
+      AI_QDRANT_URL: http://qdrant:6333
+      AWS_EC2_METADATA_DISABLED: "true"
+    secrets: [ai-ca, ai-key]
+    networks: [ai-api, vectors]
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request as u, ssl; u.urlopen('https://localhost:8000/health/ready', context=ssl.create_default_context(cafile='/run/secrets/ai-ca'), timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 12
+
+  postgres:
+    <<: *common
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: talentpulse
+      POSTGRES_DB: talentpulse
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        # The backend bootstrap installs the two required extensions atomically.
+        # Skip the image's optional topology/tiger sample schema on first boot.
+        rm -f /docker-entrypoint-initdb.d/10_postgis.sh
+        install -o postgres -g postgres -m 0600 /run/secrets/db-key /tmp/talentpulse-db.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/secrets/db-ca -c ssl_key_file=/tmp/talentpulse-db.key
+    secrets: [db-ca, db-key, db-password]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [business]
+    healthcheck:
+      test: [CMD, pg_isready, -h, '127.0.0.1', -U, talentpulse, -d, talentpulse]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+
+  valkey:
+    <<: *common
+    image: valkey/valkey:8.0.2-alpine
+    command: [valkey-server, /run/secrets/valkey-config]
+    secrets: [valkey-config, valkey-password]
+    volumes:
+      - valkey-data:/data
+    networks: [business]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH="$$(cat /run/secrets/valkey-password)" valkey-cli ping | grep -qx PONG']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  elasticsearch:
+    <<: *common
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.4
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      node.store.allow_mmap: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    networks: [business]
+    healthcheck:
+      test: [CMD, curl, -fsS, 'http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow&timeout=3s']
+      interval: 10s
+      timeout: 5s
+      start_period: 40s
+      retries: 12
+
+  qdrant:
+    <<: *common
+    image: qdrant/qdrant:v1.16.3
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    networks: [vectors]
+    healthcheck:
+      test: [CMD, bash, -ec, 'exec 3<>/dev/tcp/127.0.0.1/6333; printf "GET /readyz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3; read -r status <&3; [[ "$$status" == "HTTP/1.1 200 "* ]]']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+networks:
+  edge:
+  ai-api:
+  business:
+    internal: true
+  vectors:
+    internal: true
+
+secrets:
+  db-ca:
+    file: ${RUNTIME_DIR}/db.crt
+  db-key:
+    file: ${RUNTIME_DIR}/db.key
+  db-password:
+    file: ${RUNTIME_DIR}/db-password
+  ai-ca:
+    file: ${RUNTIME_DIR}/ai.crt
+  ai-key:
+    file: ${RUNTIME_DIR}/ai.key
+  valkey-config:
+    file: ${RUNTIME_DIR}/valkey.conf
+  valkey-password:
+    file: ${RUNTIME_DIR}/valkey-password
+
+volumes:
+  caddy-data:
+  caddy-config:
+  postgres-data:
+  valkey-data:
+  elasticsearch-data:
+  qdrant-data:

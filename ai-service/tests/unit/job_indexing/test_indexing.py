@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
+from io import BytesIO
 from unittest.mock import Mock
 from uuid import uuid4
 
@@ -386,6 +388,30 @@ def test_cohere_document_embedding_uses_search_document_input_type() -> None:
     assert adapter.embed_document("job document") == [0.1, 0.2]
     assert client.calls[0]["input_type"] == "search_document"
     assert client.calls[0]["embedding_types"] == ["float"]
+
+
+def test_bedrock_cohere_embed_v4_passes_dimensions_and_right_truncation() -> None:
+    class Client:
+        def __init__(self) -> None:
+            self.calls: list[dict[str, object]] = []
+
+        def invoke_model(self, **kwargs: object) -> object:
+            self.calls.append(kwargs)
+            return {"body": BytesIO(json.dumps({"embeddings": [[0.1, 0.2]]}).encode())}
+
+    client = Client()
+    adapter = CohereEmbeddingAdapter(client, "cohere.embed-v4:0", dimensions=2)
+
+    assert adapter.embed_query("candidate query") == [0.1, 0.2]
+    assert client.calls[0]["modelId"] == "cohere.embed-v4:0"
+    body = json.loads(client.calls[0]["body"])
+    assert body == {
+        "texts": ["candidate query"],
+        "input_type": "search_query",
+        "embedding_types": ["float"],
+        "output_dimension": 2,
+        "truncate": "RIGHT",
+    }
 
 
 def test_qdrant_adapter_search_filters_to_configured_index_version() -> None:

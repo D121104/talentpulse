@@ -1,0 +1,836 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project Author="PCM" CommentTableSortAscending="false" CommentTableSortColumn="Date Time" Description="&lt;html&gt;&#13;&#10;  &lt;head&gt;&#13;&#10;    &lt;style type=&quot;text/css&quot;&gt;&#10;      &lt;!--&#10;        body { color: #000000; font-family: Dialog; font-size: 12px }&#10;      --&gt;&#10;    &lt;/style&gt;&#13;&#10;    &#13;&#10;  &lt;/head&gt;&#13;&#10;  &lt;body&gt;&#13;&#10;  &lt;/body&gt;&#13;&#10;&lt;/html&gt;&#13;&#10;" DocumentationType="html" ExportedFromDifferentName="false" ExporterVersion="16.1.1" Name="Candidate AI Chatbot - Client" TextualAnalysisHighlightOptionCaseSensitive="false" UmlVersion="2.x" Xml_structure="simple">
+	<ProjectInfo>
+		<LogicalView />
+		<ProjectOptions>
+			<DiagramOptions ActivityDiagramControlFlowDisplayOption="\u0000" ActivityDiagramShowActionCallBehaviorOption="\u0000" ActivityDiagramShowActivityEdgeWeight="true" ActivityDiagramShowDiagramFrame="true" ActivityDiagramShowObjectNodeType="true" ActivityDiagramShowPartitionHandle="\u0000" AddDataStoresExtEntitiesToDecomposedDFD="\u0002" AlignColumnProperties="true" AllowConfigShowInOutFlowButtonsInDataFlowDiagram="false" AutoGenerateRoleName="false" AutoSetAttributeType="true" AutoSetColumnType="true" AutoSyncRoleName="true" BlockDefinitionDiagramShowDiagramFrame="true" BpPoolLaneDefaultOrientation="\u0000" BpdAutoStretchPools="true" BpdConnectGatewayWithFlowObjectInDifferentPool="\u0000" BpdDefaultConnectionPointStyle="\u0001" BpdDefaultConnectorStyle="\u0005" BpdDhowIdOption="\u0000" BpdShowActivitiesTypeIcon="true" BusinessProcessDiagramDefaultLanguage="English" ClassVisibilityStyle="\u0001" ConnectorLabelOrientation="\u0000" CreateOneMessagePerDirection="true" DecisionMergeNodeConnectionPointStyle="\u0000" DefaultAssociationEndNavigable="\u0001" DefaultAssociationEndVisibility="\u0000" DefaultAssociationShowFromMultiplicity="true" DefaultAssociationShowFromRoleName="true" DefaultAssociationShowFromRoleVisibility="true" DefaultAssociationShowStereotypes="true" DefaultAssociationShowToMultiplicity="true" DefaultAssociationShowToRoleName="true" DefaultAssociationShowToRoleVisibility="true" DefaultAttributeMultiplicity="false" DefaultAttributeType="" DefaultAttributeVisibility="\u0001" DefaultClassAttributeMultiplicity="" DefaultClassAttributeMultiplicityOrdered="false" DefaultClassAttributeMultiplicityUnique="true" DefaultClassInterfaceBall="false" DefaultClassVisibility="\u0004" DefaultColumnType="integer(10)" DefaultConnectionPointStyle="\u0000" DefaultConnectorStyle="\u0001" DefaultDiagramBackground="rgb(255, 255, 255)" DefaultDisplayAsRobustnessAnalysisIcon="true" DefaultDisplayAsRobustnessAnalysisIconInSequenceDiagram="true" DefaultDisplayAsStereotypeIcon="false" DefaultFontColor="rgb(0, 0, 0)" DefaultGenDiagramTypeFromScenario="\u0000" DefaultHtmlDocFontColor="rgb(0, 0, 0)" DefaultLineJumps="\u0000" DefaultOperationVisibility="\u0004" DefaultParameterDirection="\u0002" DefaultShowAttributeInitialValue="true" DefaultShowAttributeOption="\u0001" DefaultShowClassMemberStereotype="true" DefaultShowDirection="false" DefaultShowMultiplicityConstraints="false" DefaultShowOperationOption="\u0001" DefaultShowOperationSignature="true" DefaultShowOrderedMultiplicityConstraint="true" DefaultShowOwnedAssociationEndAsAttribute="true" DefaultShowOwner="false" DefaultShowOwnerSkipModelInFullyQualifiedOwnerSignature="true" DefaultShowReceptionOption="\u0001" DefaultShowTemplateParameter="true" DefaultShowTypeOption="\u0001" DefaultShowUniqueMultiplicityConstraint="true" DefaultTypeOfSubProcess="\u0000" DefaultWrapClassMember="false" DrawTextAnnotationOpenRectangleFollowConnectorEnd="true" EnableMinimumSize="true" EntityColumnConstraintsPresentation="\u0002" ErdIndexNumOfDigits="-1" ErdIndexPattern="{table_name}" ErdIndexPatternSyncAutomatically="true" ErdManyToManyJoinTableDelimiter="_" EtlTableDiagramFontSize="14" ExpandedSubProcessDiagramContent="\u0001" ForeignKeyArrowHeadSize="\u0002" ForeignKeyConnectorEndPointAssociatedColumn="false" ForeignKeyNamePattern="{reference_table_name}{reference_column_name}" ForeignKeyNamePatternCaseHandling="0" ForeignKeyRelationshipPattern="{association_name}" FractionalMetrics="true" GeneralizationSetNotation="\u0001" GraphicAntiAliasing="true" GridDiagramFontSize="14" InteractionDiagramShowDiagramFrame="true" InternalBlockDiagramShowDiagramFrame="true" LineJumpSize="\u0000" ModelElementNameAlignment="\u0004" MultipleLineClassName="\u0001" PackageDiagramShowDiagramFrame="true" PaintConnectorThroughLabel="false" ParametricDiagramShowDiagramFrame="true" PointConnectorEndToCompartmentMember="true" PrimaryKeyConstraintPattern="" PrimaryKeyNamePattern="ID" RenameConstructorAfterRenameClass="\u0000" RenameExtensionPointToFollowExtendUseCase="\u0000" RequirementDiagramShowDiagramFrame="true" ShapeAutoFitSize="false" ShowActivationsInSequenceDiagram="true" ShowActivityStateNodeCaption="524287" ShowArtifactOption="\u0002" ShowAssociatedDiagramNameOfInteraction="false" ShowAssociationRoleStereotypes="true" ShowAttributeGetterSetter="false" ShowBSElementCode="true" ShowClassEmptyCompartments="false" ShowColumnDefaultValue="false" ShowColumnNullable="true" ShowColumnType="true" ShowColumnUniqueConstraintName="false" ShowColumnUserType="false" ShowComponentOption="\u0002" ShowExtraColumnProperties="true" ShowInOutFlowButtonsInDataFlowDiagram="false" ShowInOutFlowsInSubLevelDiagram="true" ShowMessageOperationSignatureForSequenceAndCommunicationDiagram="true" ShowMessageStereotypeInSequenceAndCommunicationDiagram="true" ShowNumberInCollaborationDiagram="true" ShowNumberInSequenceDiagram="true" ShowPackageNameStyle="\u0000" ShowParameterNameInOperationSignature="true" ShowRowGridLineWithinCompClassDiagram="false" ShowRowGridLineWithinCompERD="true" ShowRowGridLineWithinORMDiagram="true" ShowSchemaNameInERD="true" ShowTransitionTrigger="\u0000" ShowUseCaseExtensionPoint="true" ShowUseCaseID="false" SnapConnectorsAfterZoom="false" StateDiagramShowDiagramFrame="true" StateShowParametersOfInternalActivities="false" StateShowPrePostConditionAndBodyOfInternalActivities="true" StopTargetLifelineOnCreateDestroyMessage="\u0002" SupportHtmlTaggedValue="true" SupportMultipleLineAttribute="true" SuppressImpliedMultiplicityForAttributeAssociationEnd="false" SyncAssociationNameWithAssociationClass="\u0000" SyncAssociationRoleNameWithReferencedAttributeName="true" SyncDocOfInterfaceToSubClass="\u0000" TextAntiAliasing="true" TextualAnalysisGenerateRequirementTextOption="\u0001" TextualAnalysisHighlightOption="\u0000" UnnamedIndexPattern="{table_name}_{column_name}" UseCaseDiagramShowDiagramFrame="true" UseStateNameTab="false" WireflowDiagramDevice="0" WireflowDiagramShowActiveFlowLabel="true" WireflowDiagramTheme="0" WireflowDiagramWireflowShowPreview="true" WireflowDiagramWireflowShowScreenId="true">
+				<DefaultHtmlDocFont Family="Dialog" Size="12" Style="0" />
+			</DiagramOptions>
+			<GeneralOptions ConfirmSubLevelIdWithDot="true" QuickAddGlossaryTermParentModelId="default" />
+			<InstantReverseOptions CalculateGeneralizationAndRealization="false" CreateShapeForParentModelOfDraggedClassPackage="false" ReverseGetterSetter="\u0000" ReverseOperationImplementation="false" ShowPackageForNewDiagram="\u0001" ShowPackageOwner="\u0000" />
+			<ModelQualityOptions EnableModelQualityChecking="false" />
+			<ORMOptions AlterColumnUserType="true" DecimalPrecision="19" DecimalScale="0" ExportCommentToDatabase="true" FormattedSQL="false" GenerateAssociationWithAttribute="false" GenerateDiagramFromORMWizards="true" GetterSetterVisibility="\u0000" IdGeneratorType="native" MappingFileColumnOrder="\u0000" NumericToClassType="\u0000" QuoteSQLIdentifier="\u0000" RecreateShapeWhenSync="false" SyncToClassDiagramAttributeName="\u0001" SyncToClassDiagramAttributeNamePrefix="" SyncToClassDiagramAttributeNameSuffix="" SyncToClassDiagramClassName="\u0000" SyncToClassDiagramClassNamePrefix="" SyncToClassDiagramClassNameSuffix="" SyncToERDColumnName="\u0000" SyncToERDColumnNamePrefix="" SyncToERDColumnNameSuffix="" SyncToERDTableName="\u0004" SyncToERDTableNamePrefix="" SyncToERDTableNameSuffix="" SynchronizeDefaultValueToColumn="false" SynchronizeName="\u0002" TablePerSubclassFKMapping="\u0000" UpperCaseSQL="true" UseDefaultDecimal="true" WrappingServletRequest="\u0001" />
+			<RequirementDiagramOptions DefaultWrapMember="true" ShowAttributes="\u0001" SupportHTMLAttribute="false" />
+			<StateCodeEngineOptions AutoCreateInitialStateInStateDiagram="true" AutoCreateTransitionMethods="true" DefaultInitialStateLocationX="-1" DefaultInitialStateLocationY="-1" GenerateDebugMessage="false" GenerateSample="true" GenerateTryCatch="true" Language="\u0000" RegenerateTransitionMethods="false" SyncTransitionMethods="true" />
+			<WarningOptions CreateORMClassInDefaultPackage="true" />
+			<PORepository>
+				<POUserIDFormats>
+					<POUserIDFormat Digits="2" Guid="false" Id="4g_aDLmA00G0yBCe" LastNumericValue="0" ModelType="BPMNElement" Prefix="BP" Suffix="" />
+					<POUserIDFormat Digits="2" Guid="false" Id="6g_aDLmA00G0yBCf" LastNumericValue="2" ModelType="Actor" Prefix="AC" Suffix="" />
+					<POUserIDFormat Digits="2" Guid="false" Id="6g_aDLmA00G0yBCg" LastNumericValue="8" ModelType="UseCase" Prefix="UC" Suffix="" />
+					<POUserIDFormat Digits="3" Guid="false" Id="6g_aDLmA00G0yBCh" LastNumericValue="0" ModelType="Requirement" Prefix="REQ" Suffix="" />
+					<POUserIDFormat Digits="3" Guid="false" Id="6g_aDLmA00G0yBCi" LastNumericValue="0" ModelType="BusinessRule" Prefix="BR" Suffix="" />
+					<POUserIDFormat Digits="-1" Guid="false" Id="6g_aDLmA00G0yBCj" LastNumericValue="0" ModelType="BusinessProcessDiagram" Prefix="" Suffix="" />
+				</POUserIDFormats>
+			</PORepository>
+		</ProjectOptions>
+	</ProjectInfo>
+	<Models>
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0G" Name="boolean" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0H" Name="byte" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0I" Name="char" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0J" Name="double" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0K" Name="float" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0L" Name="int" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0M" Name="long" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0N" Name="short" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0O" Name="void" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType BacklogActivityId="0" Documentation_plain="" Id="irfaDLmA00G0yA0P" Name="string" PmAuthor="PCM" PmCreateDateTime="2026-03-28T00:33:44.145" PmLastModified="2026-03-28T00:33:55.040" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+		<DataType Idref="irfaDLmA00G0yA0G" Name="boolean" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<DataType Idref="irfaDLmA00G0yA0G" Name="boolean" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<Frame BacklogActivityId="0" BaseY="40" Documentation_plain="" Id="ChatbotClient_Frame_0039" Name="Candidate AI Chatbot - Client" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Type="sd" UserIDLastNumericValue="0" UserID_IsNull="true">
+			<ModelChildren>
+				<InteractionActor Abstract="false" Active="false" BacklogActivityId="0" BusinessModel="false" Documentation_plain="" FinalSpecialization="false" Id="ChatbotClient_LL_0001" Leaf="false" Name="Candidate" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public">
+					<MasterView>
+						<InteractionActor Idref="ChatbotClient_LLSh_0002" Name="Candidate" />
+					</MasterView>
+				</InteractionActor>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="ChatbotClient_LL_0003" MultiObject="false" Multiplicity="Unspecified" Name="CandidateAssistant.tsx" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="2cYwibmA0vG2mwxl" Name="boundary" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0015" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Activations>
+								<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0017" Name="Activation" OverlappingExecutionOccurrence="true" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+									<MasterView>
+										<Activation Idref="ChatbotClient_ActSh_0018" Name="Activation" />
+									</MasterView>
+								</Activation>
+								<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0037" Name="Activation" OverlappingExecutionOccurrence="true" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+									<MasterView>
+										<Activation Idref="ChatbotClient_ActSh_0038" Name="Activation" />
+									</MasterView>
+								</Activation>
+							</Activations>
+							<MasterView>
+								<Activation Idref="ChatbotClient_ActSh_0016" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="ChatbotClient_LLSh_0004" Name="CandidateAssistant.tsx" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="ChatbotClient_LL_0005" MultiObject="false" Multiplicity="Unspecified" Name="AssistantFilterInput" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="nYHIibmA0vG2mw1j" Name="entity" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0019" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Activations>
+								<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0021" Name="Activation" OverlappingExecutionOccurrence="true" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+									<MasterView>
+										<Activation Idref="ChatbotClient_ActSh_0022" Name="Activation" />
+									</MasterView>
+								</Activation>
+							</Activations>
+							<MasterView>
+								<Activation Idref="ChatbotClient_ActSh_0020" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="ChatbotClient_LLSh_0006" Name="AssistantFilterInput" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="ChatbotClient_LL_0007" MultiObject="false" Multiplicity="Unspecified" Name="AssistantMessage" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="nYHIibmA0vG2mw1j" Name="entity" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0033" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Activations>
+								<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0035" Name="Activation" OverlappingExecutionOccurrence="true" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+									<MasterView>
+										<Activation Idref="ChatbotClient_ActSh_0036" Name="Activation" />
+									</MasterView>
+								</Activation>
+							</Activations>
+							<MasterView>
+								<Activation Idref="ChatbotClient_ActSh_0034" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="ChatbotClient_LLSh_0008" Name="AssistantMessage" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="ChatbotClient_LL_0009" MultiObject="false" Multiplicity="Unspecified" Name="AssistantSessionResponse" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="nYHIibmA0vG2mw1j" Name="entity" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0029" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Activations>
+								<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0031" Name="Activation" OverlappingExecutionOccurrence="true" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+									<MasterView>
+										<Activation Idref="ChatbotClient_ActSh_0032" Name="Activation" />
+									</MasterView>
+								</Activation>
+							</Activations>
+							<MasterView>
+								<Activation Idref="ChatbotClient_ActSh_0030" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="ChatbotClient_LLSh_0010" Name="AssistantSessionResponse" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="ChatbotClient_LL_0011" MultiObject="false" Multiplicity="Unspecified" Name="assistantApi" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="y5IwibmA0vG2mwxX" Name="control" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0023" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<Activations>
+								<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0025" Name="Activation" OverlappingExecutionOccurrence="true" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+									<MasterView>
+										<Activation Idref="ChatbotClient_ActSh_0026" Name="Activation" />
+									</MasterView>
+								</Activation>
+							</Activations>
+							<MasterView>
+								<Activation Idref="ChatbotClient_ActSh_0024" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="ChatbotClient_LLSh_0012" Name="assistantApi" />
+					</MasterView>
+				</InteractionLifeLine>
+				<InteractionLifeLine Active="false" BacklogActivityId="0" Class="false" ClassLevelStereotype="false" Documentation_plain="" Id="ChatbotClient_LL_0013" MultiObject="false" Multiplicity="Unspecified" Name="Server" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Stopped="false" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<Stereotypes>
+						<Stereotype Idref="y5IwibmA0vG2mwxX" Name="control" />
+					</Stereotypes>
+					<Activations>
+						<Activation BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Act_0027" Name="Activation" OverlappingExecutionOccurrence="false" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+							<MasterView>
+								<Activation Idref="ChatbotClient_ActSh_0028" Name="Activation" />
+							</MasterView>
+						</Activation>
+					</Activations>
+					<MasterView>
+						<InteractionLifeLine Idref="ChatbotClient_LLSh_0014" Name="Server" />
+					</MasterView>
+				</InteractionLifeLine>
+			</ModelChildren>
+		</Frame>
+		<ModelRelationshipContainer BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_RelRoot_0080" Name="relationships" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+			<ModelChildren>
+				<ModelRelationshipContainer BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_MsgCont_0081" Name="Message" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true">
+					<ModelChildren>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0001" EndRelationshipToMetaModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_Msg_0040" Name="Bấm Gửi" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="1" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" ToActivation="ChatbotClient_Act_0015">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0001" Id="ChatbotClient_MEF_0082" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MET_0083" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0041" Name="Bấm Gửi" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0003" EndRelationshipToMetaModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_Msg_0042" Name="Gọi sendMessage()" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="2" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0017" ToActivation="ChatbotClient_Act_0017">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MEF_0084" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MET_0085" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0043" Name="Gọi sendMessage()" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0003" EndRelationshipToMetaModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_Msg_0044" Name="Thêm câu hỏi, bật chờ" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="3" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0017" ToActivation="ChatbotClient_Act_0017">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MEF_0086" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MET_0087" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0045" Name="Thêm câu hỏi, bật chờ" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0003" EndRelationshipToMetaModelElement="ChatbotClient_LL_0005" Id="ChatbotClient_Msg_0046" Name="Truyền giá trị bộ lọc" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="4" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0017" ToActivation="ChatbotClient_Act_0019">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MEF_0088" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0005" Id="ChatbotClient_MET_0089" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0047" Name="Truyền giá trị bộ lọc" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0005" EndRelationshipToMetaModelElement="ChatbotClient_LL_0005" Id="ChatbotClient_Msg_0048" Name="Đóng gói DTO" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="5" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0021" ToActivation="ChatbotClient_Act_0021">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0005" Id="ChatbotClient_MEF_0090" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0005" Id="ChatbotClient_MET_0091" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0049" Name="Đóng gói DTO" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0005" EndRelationshipToMetaModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_Msg_0050" Name="Trả bộ lọc" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="6" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0021" ToActivation="ChatbotClient_Act_0017">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Ret_0092" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0005" Id="ChatbotClient_MEF_0093" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MET_0094" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0051" Name="Trả bộ lọc" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0003" EndRelationshipToMetaModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_Msg_0052" Name="Gọi sendMessage(sessionId, input)" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="7" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0017" ToActivation="ChatbotClient_Act_0023">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MEF_0095" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_MET_0096" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0053" Name="Gọi sendMessage(sessionId, input)" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0011" EndRelationshipToMetaModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_Msg_0054" Name="Chuẩn hóa locale, tạo JSON" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="8" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0025" ToActivation="ChatbotClient_Act_0025">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_MEF_0097" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_MET_0098" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0055" Name="Chuẩn hóa locale, tạo JSON" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0011" EndRelationshipToMetaModelElement="ChatbotClient_LL_0013" Id="ChatbotClient_Msg_0056" Name="Gọi POST /ai/candidate-assistant/sessions/:id/messages" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="9" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0025" ToActivation="ChatbotClient_Act_0027">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_MEF_0099" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0013" Id="ChatbotClient_MET_0100" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0057" Name="Gọi POST /ai/candidate-assistant/sessions/:id/messages" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0013" EndRelationshipToMetaModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_Msg_0058" Name="Trả HTTP 201 Created" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="10" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0027" ToActivation="ChatbotClient_Act_0025">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Ret_0101" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0013" Id="ChatbotClient_MEF_0102" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_MET_0103" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0059" Name="Trả HTTP 201 Created" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0011" EndRelationshipToMetaModelElement="ChatbotClient_LL_0009" Id="ChatbotClient_Msg_0060" Name="Truyền dữ liệu phản hồi" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="11" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0025" ToActivation="ChatbotClient_Act_0029">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_MEF_0104" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0009" Id="ChatbotClient_MET_0105" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0061" Name="Truyền dữ liệu phản hồi" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0009" EndRelationshipToMetaModelElement="ChatbotClient_LL_0009" Id="ChatbotClient_Msg_0062" Name="Đọc cả hai tin nhắn" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="12" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0031" ToActivation="ChatbotClient_Act_0031">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0009" Id="ChatbotClient_MEF_0106" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0009" Id="ChatbotClient_MET_0107" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0063" Name="Đọc cả hai tin nhắn" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0009" EndRelationshipToMetaModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_Msg_0064" Name="Trả cặp tin nhắn" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="13" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0031" ToActivation="ChatbotClient_Act_0025">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Ret_0108" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0009" Id="ChatbotClient_MEF_0109" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_MET_0110" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0065" Name="Trả cặp tin nhắn" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0011" EndRelationshipToMetaModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_Msg_0066" Name="Trả AssistantSessionResponse" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="14" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0025" ToActivation="ChatbotClient_Act_0017">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Ret_0111" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0011" Id="ChatbotClient_MEF_0112" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MET_0113" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0067" Name="Trả AssistantSessionResponse" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0003" EndRelationshipToMetaModelElement="ChatbotClient_LL_0007" Id="ChatbotClient_Msg_0068" Name="Truyền assistantMessage" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="15" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0017" ToActivation="ChatbotClient_Act_0033">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MEF_0114" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0007" Id="ChatbotClient_MET_0115" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0069" Name="Truyền assistantMessage" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0007" EndRelationshipToMetaModelElement="ChatbotClient_LL_0007" Id="ChatbotClient_Msg_0070" Name="Đọc nội dung, nguồn và siêu dữ liệu" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="16" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0035" ToActivation="ChatbotClient_Act_0035">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0007" Id="ChatbotClient_MEF_0116" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0007" Id="ChatbotClient_MET_0117" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0071" Name="Đọc nội dung, nguồn và siêu dữ liệu" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0007" EndRelationshipToMetaModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_Msg_0072" Name="Trả dữ liệu hiển thị" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="17" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0035" ToActivation="ChatbotClient_Act_0017">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Ret_0118" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0007" Id="ChatbotClient_MEF_0119" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MET_0120" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0073" Name="Trả dữ liệu hiển thị" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0003" EndRelationshipToMetaModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_Msg_0074" Name="Thêm tin nhắn trợ lý" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="18" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0037" ToActivation="ChatbotClient_Act_0037">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MEF_0121" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MET_0122" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0075" Name="Thêm tin nhắn trợ lý" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0003" EndRelationshipToMetaModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_Msg_0076" Name="Tắt trạng thái chờ" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="19" Type="Self Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0037" ToActivation="ChatbotClient_Act_0037">
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MEF_0123" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MET_0124" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0077" Name="Tắt trạng thái chờ" />
+							</MasterView>
+						</Message>
+						<Message Asynchronous="false" BacklogActivityId="0" Documentation_plain="" DurationHeight="30" EndRelationshipFromMetaModelElement="ChatbotClient_LL_0003" EndRelationshipToMetaModelElement="ChatbotClient_LL_0001" Id="ChatbotClient_Msg_0078" Name="Hiện câu trả lời và link việc làm" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" QualityReason_IsNull="true" QualityScore="-1" SequenceNumber="20" Type="Message" UserIDLastNumericValue="0" UserID_IsNull="true" FromActivation="ChatbotClient_Act_0037">
+							<ActionType>
+								<ActionTypeReturn Asynchronous="false" BacklogActivityId="0" Documentation_plain="" Id="ChatbotClient_Ret_0125" Iteration="false" Name="Return" PmAuthor="talentpulse" PmCreateDateTime="2026-11-29T18:00:00.000" PmLastModified_IsNull="true" QualityReason_IsNull="true" QualityScore="-1" RecurrenceCondition_IsNull="true" Script_IsNull="true" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ActionType>
+							<FromEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0003" Id="ChatbotClient_MEF_0126" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</FromEnd>
+							<ToEnd>
+								<MessageEnd BacklogActivityId="0" Documentation_plain="" EndModelElement="ChatbotClient_LL_0001" Id="ChatbotClient_MET_0127" PmAuthor="talentpulse" QualityReason_IsNull="true" QualityScore="-1" UserIDLastNumericValue="0" UserID_IsNull="true" />
+							</ToEnd>
+							<MasterView>
+								<Message Idref="ChatbotClient_MsgConn_0079" Name="Hiện câu trả lời và link việc làm" />
+							</MasterView>
+						</Message>
+					</ModelChildren>
+				</ModelRelationshipContainer>
+			</ModelChildren>
+		</ModelRelationshipContainer>
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000686" Leaf="false" Name="API" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000687" Leaf="false" Name="Adapter" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000688" Leaf="false" Name="Controller" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000689" Leaf="false" Name="DTO" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000690" Leaf="false" Name="Helper" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000691" Leaf="false" Name="Processor" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000692" Leaf="false" Name="Protocol" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000693" Leaf="false" Name="Router" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000694" Leaf="false" Name="Schema" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Abstract="false" BacklogActivityId="0" BaseType="Class" Documentation_plain="" IconPath_IsNull="true" Id="CVG18ST00000000695" Leaf="false" Name="Service" PmAuthor="PCM" PmCreateDateTime="2026-11-29T13:00:00.000" PmLastModified="2026-11-29T13:00:00.000" QualityReason_IsNull="true" QualityScore="-1" Root="false" UserIDLastNumericValue="0" UserID_IsNull="true" Visibility="public" />
+		<Stereotype Id="y5IwibmA0vG2mwxX" Name="control" BaseType="InteractionLifeLine" Visibility="public" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<Stereotype Id="2cYwibmA0vG2mwxl" Name="boundary" BaseType="InteractionLifeLine" Visibility="public" UserIDLastNumericValue="0" BacklogActivityId="0" />
+		<Stereotype Id="nYHIibmA0vG2mw1j" Name="entity" BaseType="InteractionLifeLine" Visibility="public" UserIDLastNumericValue="0" BacklogActivityId="0" />
+	</Models>
+	<Diagrams>
+		<InteractionDiagram ShowActivations="true" ShowSequenceNumbers="true" ShowStereotypes="true" Id="ChatbotClient_Diag_0128" Name="Candidate AI Chatbot - Client" Width="1961" Height="1052" AutoExtendActivations="false" _rootFrame="ChatbotClient_Frame_0039" _requestRecalculateSequenceNumbers="false">
+			<Shapes>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="791" Id="ChatbotClient_ActSh_0016" MetaModelElement="ChatbotClient_Act_0015" Model="ChatbotClient_Act_0015" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="380" Y="116" ZOrder="200">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="619" Id="ChatbotClient_ActSh_0018" MetaModelElement="ChatbotClient_Act_0017" Model="ChatbotClient_Act_0017" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="384" Y="149" ZOrder="206">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="108" Id="ChatbotClient_ActSh_0038" MetaModelElement="ChatbotClient_Act_0037" Model="ChatbotClient_Act_0037" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="384" Y="793" ZOrder="210">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="98" Id="ChatbotClient_ActSh_0020" MetaModelElement="ChatbotClient_Act_0019" Model="ChatbotClient_Act_0019" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="663" Y="249" ZOrder="212">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="59" Id="ChatbotClient_ActSh_0022" MetaModelElement="ChatbotClient_Act_0021" Model="ChatbotClient_Act_0021" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="667" Y="282" ZOrder="218">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="98" Id="ChatbotClient_ActSh_0034" MetaModelElement="ChatbotClient_Act_0033" Model="ChatbotClient_Act_0033" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="839" Y="676" ZOrder="220">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="59" Id="ChatbotClient_ActSh_0036" MetaModelElement="ChatbotClient_Act_0035" Model="ChatbotClient_Act_0035" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="843" Y="709" ZOrder="226">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="98" Id="ChatbotClient_ActSh_0030" MetaModelElement="ChatbotClient_Act_0029" Model="ChatbotClient_Act_0029" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1159" Y="522" ZOrder="228">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="59" Id="ChatbotClient_ActSh_0032" MetaModelElement="ChatbotClient_Act_0031" Model="ChatbotClient_Act_0031" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1163" Y="555" ZOrder="234">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="287" Id="ChatbotClient_ActSh_0024" MetaModelElement="ChatbotClient_Act_0023" Model="ChatbotClient_Act_0023" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1369" Y="368" ZOrder="236">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="248" Id="ChatbotClient_ActSh_0026" MetaModelElement="ChatbotClient_Act_0025" Model="ChatbotClient_Act_0025" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1373" Y="401" ZOrder="242">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<Activation Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="49" Id="ChatbotClient_ActSh_0028" MetaModelElement="ChatbotClient_Act_0027" Model="ChatbotClient_Act_0027" ModelElementNameAlignment="9" Name="Activation" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="8" X="1747" Y="452" ZOrder="244">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="30" Side="Invisible" Visible="false" Width="8" X="1" Y="1" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</Activation>
+				<InteractionActor Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="992" Id="ChatbotClient_LLSh_0002" MetaModelElement="ChatbotClient_LL_0001" Model="ChatbotClient_LL_0001" ModelElementNameAlignment="9" Name="Candidate" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="ChatbotClient_Frame_0039" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="60" X="105" Y="40" ZOrder="700">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="73" X="99" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionActor>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="992" Id="ChatbotClient_LLSh_0004" MetaModelElement="ChatbotClient_LL_0003" Model="ChatbotClient_LL_0003" ModelElementNameAlignment="1" Name="CandidateAssistant.tsx" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="ChatbotClient_Frame_0039" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="349" Y="40" ZOrder="702">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="154" X="307" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="992" Id="ChatbotClient_LLSh_0006" MetaModelElement="ChatbotClient_LL_0005" Model="ChatbotClient_LL_0005" ModelElementNameAlignment="1" Name="AssistantFilterInput" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="ChatbotClient_Frame_0039" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="632" Y="40" ZOrder="704">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="141" X="597" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="992" Id="ChatbotClient_LLSh_0008" MetaModelElement="ChatbotClient_LL_0007" Model="ChatbotClient_LL_0007" ModelElementNameAlignment="1" Name="AssistantMessage" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="ChatbotClient_Frame_0039" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="808" Y="40" ZOrder="706">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="117" X="785" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="992" Id="ChatbotClient_LLSh_0010" MetaModelElement="ChatbotClient_LL_0009" Model="ChatbotClient_LL_0009" ModelElementNameAlignment="1" Name="AssistantSessionResponse" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="ChatbotClient_Frame_0039" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="1128" Y="40" ZOrder="708">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="166" X="1080" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="992" Id="ChatbotClient_LLSh_0012" MetaModelElement="ChatbotClient_LL_0011" Model="ChatbotClient_LL_0011" ModelElementNameAlignment="1" Name="assistantApi" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="ChatbotClient_Frame_0039" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="1338" Y="40" ZOrder="710">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="92" X="1327" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+				<InteractionLifeLine Background="rgb(122, 207, 245)" ConnectToPoint="true" ConnectionPointType="2" CoverConnector="false" Foreground="rgb(0, 0, 0)" Height="992" Id="ChatbotClient_LLSh_0014" MetaModelElement="ChatbotClient_LL_0013" Model="ChatbotClient_LL_0013" ModelElementNameAlignment="1" Name="Server" OverrideAppearanceWithStereotypeIcon="true" ParentConnectorDTheta="0.0" ParentConnectorHeaderLength="40" ParentConnectorLineLength="10" ParentFrame="ChatbotClient_Frame_0039" PresentationOption="4" PrimitiveShapeType="0" RequestDefaultSize="false" RequestFitSize="false" Selectable="true" ShowClassifier="true" ShowStereotypeIconName="0" ShowTaggedValues="0" Width="70" X="1716" Y="40" ZOrder="712">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="South" Visible="true" Width="55" X="1724" Y="75" />
+					<FillColor Color="rgb(122, 207, 245)" Style="1" Transparency="0" Type="1" />
+				</InteractionLifeLine>
+			</Shapes>
+			<Connectors>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0002" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0041" MetaModelElement="ChatbotClient_Msg_0040" Model="ChatbotClient_Msg_0040" ModelElementNameAlignment="9" Name="Bấm Gửi" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="322" X="98" Y="80" ZOrder="1200">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="71" X="224" Y="103" />
+					<Points>
+						<Point X="138.0" Y="120.0" />
+						<Point X="380.0" Y="120.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0043" MetaModelElement="ChatbotClient_Msg_0042" Model="ChatbotClient_Msg_0042" ModelElementNameAlignment="9" Name="Gọi sendMessage()" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="352" Y="125" ZOrder="1202">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="129" X="426" Y="156" />
+					<Points>
+						<Point X="392.0" Y="155.0" />
+						<Point X="422.0" Y="155.0" />
+						<Point X="422.0" Y="175.0" />
+						<Point X="392.0" Y="175.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0045" MetaModelElement="ChatbotClient_Msg_0044" Model="ChatbotClient_Msg_0044" ModelElementNameAlignment="9" Name="Thêm câu hỏi, bật chờ" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="352" Y="174" ZOrder="1204">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="147" X="426" Y="205" />
+					<Points>
+						<Point X="392.0" Y="204.0" />
+						<Point X="422.0" Y="204.0" />
+						<Point X="422.0" Y="224.0" />
+						<Point X="392.0" Y="224.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0047" MetaModelElement="ChatbotClient_Msg_0046" Model="ChatbotClient_Msg_0046" ModelElementNameAlignment="9" Name="Truyền giá trị bộ lọc" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0006" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="351" X="352" Y="213" ZOrder="1206">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="133" X="461" Y="236" />
+					<Points>
+						<Point X="392.0" Y="253.0" />
+						<Point X="663.0" Y="253.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0006" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0049" MetaModelElement="ChatbotClient_Msg_0048" Model="ChatbotClient_Msg_0048" ModelElementNameAlignment="9" Name="Đóng gói DTO" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0006" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="635" Y="258" ZOrder="1208">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="101" X="709" Y="289" />
+					<Points>
+						<Point X="675.0" Y="288.0" />
+						<Point X="705.0" Y="288.0" />
+						<Point X="705.0" Y="308.0" />
+						<Point X="675.0" Y="308.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0006" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0051" MetaModelElement="ChatbotClient_Msg_0050" Model="ChatbotClient_Msg_0050" ModelElementNameAlignment="9" Name="Trả bộ lọc" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="355" X="352" Y="297" ZOrder="1210">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="77" X="491" Y="320" />
+					<Points>
+						<Point X="667.0" Y="337.0" />
+						<Point X="392.0" Y="337.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0053" MetaModelElement="ChatbotClient_Msg_0052" Model="ChatbotClient_Msg_0052" ModelElementNameAlignment="9" Name="Gọi sendMessage(sessionId, input)" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="1057" X="352" Y="332" ZOrder="1212">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="215" X="773" Y="355" />
+					<Points>
+						<Point X="392.0" Y="372.0" />
+						<Point X="1369.0" Y="372.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0055" MetaModelElement="ChatbotClient_Msg_0054" Model="ChatbotClient_Msg_0054" ModelElementNameAlignment="9" Name="Chuẩn hóa locale, tạo JSON" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="1341" Y="377" ZOrder="1214">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="174" X="1415" Y="408" />
+					<Points>
+						<Point X="1381.0" Y="407.0" />
+						<Point X="1411.0" Y="407.0" />
+						<Point X="1411.0" Y="427.0" />
+						<Point X="1381.0" Y="427.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0057" MetaModelElement="ChatbotClient_Msg_0056" Model="ChatbotClient_Msg_0056" ModelElementNameAlignment="9" Name="Gọi POST /ai/candidate-assistant/sessions/:id/messages" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0014" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="446" X="1341" Y="416" ZOrder="1216">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="330" X="1399" Y="439" />
+					<Points>
+						<Point X="1381.0" Y="456.0" />
+						<Point X="1747.0" Y="456.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0014" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0059" MetaModelElement="ChatbotClient_Msg_0058" Model="ChatbotClient_Msg_0058" ModelElementNameAlignment="9" Name="Trả HTTP 201 Created" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="446" X="1341" Y="451" ZOrder="1218">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="150" X="1488" Y="474" />
+					<Points>
+						<Point X="1747.0" Y="491.0" />
+						<Point X="1381.0" Y="491.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0061" MetaModelElement="ChatbotClient_Msg_0060" Model="ChatbotClient_Msg_0060" ModelElementNameAlignment="9" Name="Truyền dữ liệu phản hồi" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="286" X="1127" Y="486" ZOrder="1220">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="160" X="1190" Y="509" />
+					<Points>
+						<Point X="1373.0" Y="526.0" />
+						<Point X="1167.0" Y="526.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0063" MetaModelElement="ChatbotClient_Msg_0062" Model="ChatbotClient_Msg_0062" ModelElementNameAlignment="9" Name="Đọc cả hai tin nhắn" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0010" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="1131" Y="531" ZOrder="1222">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="138" X="1205" Y="562" />
+					<Points>
+						<Point X="1171.0" Y="561.0" />
+						<Point X="1201.0" Y="561.0" />
+						<Point X="1201.0" Y="581.0" />
+						<Point X="1171.0" Y="581.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0010" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0065" MetaModelElement="ChatbotClient_Msg_0064" Model="ChatbotClient_Msg_0064" ModelElementNameAlignment="9" Name="Trả cặp tin nhắn" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0012" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="282" X="1131" Y="570" ZOrder="1224">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="119" X="1212" Y="593" />
+					<Points>
+						<Point X="1171.0" Y="610.0" />
+						<Point X="1373.0" Y="610.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0012" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0067" MetaModelElement="ChatbotClient_Msg_0066" Model="ChatbotClient_Msg_0066" ModelElementNameAlignment="9" Name="Trả AssistantSessionResponse" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="1061" X="352" Y="605" ZOrder="1226">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="196" X="784" Y="628" />
+					<Points>
+						<Point X="1373.0" Y="645.0" />
+						<Point X="392.0" Y="645.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0069" MetaModelElement="ChatbotClient_Msg_0068" Model="ChatbotClient_Msg_0068" ModelElementNameAlignment="9" Name="Truyền assistantMessage" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="527" X="352" Y="640" ZOrder="1228">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="169" X="530" Y="663" />
+					<Points>
+						<Point X="392.0" Y="680.0" />
+						<Point X="839.0" Y="680.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0071" MetaModelElement="ChatbotClient_Msg_0070" Model="ChatbotClient_Msg_0070" ModelElementNameAlignment="9" Name="Đọc nội dung, nguồn và siêu dữ liệu" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0008" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="811" Y="685" ZOrder="1230">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="229" X="885" Y="716" />
+					<Points>
+						<Point X="851.0" Y="715.0" />
+						<Point X="881.0" Y="715.0" />
+						<Point X="881.0" Y="735.0" />
+						<Point X="851.0" Y="735.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0008" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0073" MetaModelElement="ChatbotClient_Msg_0072" Model="ChatbotClient_Msg_0072" ModelElementNameAlignment="9" Name="Trả dữ liệu hiển thị" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="531" X="352" Y="724" ZOrder="1232">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="133" X="550" Y="747" />
+					<Points>
+						<Point X="843.0" Y="764.0" />
+						<Point X="392.0" Y="764.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0075" MetaModelElement="ChatbotClient_Msg_0074" Model="ChatbotClient_Msg_0074" ModelElementNameAlignment="9" Name="Thêm tin nhắn trợ lý" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="352" Y="769" ZOrder="1234">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="143" X="426" Y="800" />
+					<Points>
+						<Point X="392.0" Y="799.0" />
+						<Point X="422.0" Y="799.0" />
+						<Point X="422.0" Y="819.0" />
+						<Point X="392.0" Y="819.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0077" MetaModelElement="ChatbotClient_Msg_0076" Model="ChatbotClient_Msg_0076" ModelElementNameAlignment="9" Name="Tắt trạng thái chờ" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0004" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="100" X="352" Y="818" ZOrder="1236">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="129" X="426" Y="849" />
+					<Points>
+						<Point X="392.0" Y="848.0" />
+						<Point X="422.0" Y="848.0" />
+						<Point X="422.0" Y="868.0" />
+						<Point X="392.0" Y="868.0" />
+					</Points>
+				</Message>
+				<Message Background="rgb(0, 0, 0)" ConnectorLabelOrientation="4" ConnectorLineJumps="4" ConnectorStyle="Follow Diagram" Folded="false" Foreground="rgb(0, 0, 0)" From="ChatbotClient_LLSh_0004" FromConnectType="0" FromPinType="1" FromShapeXDiff="0" FromShapeYDiff="0" Height="80" Id="ChatbotClient_MsgConn_0079" MetaModelElement="ChatbotClient_Msg_0078" Model="ChatbotClient_Msg_0078" ModelElementNameAlignment="9" Name="Hiện câu trả lời và link việc làm" PaintThroughLabel="2" RequestRebuild="false" RequestRebuildFromEnd="false" RequestRebuildToEnd="false" RequestResetCaption="false" RequestResetCaptionFitWidth="false" RequestResetCaptionSize="false" Selectable="true" ShowArgumentsInMessageOperationSignature="0" ShowConnectorName="2" ShowMessageName="0" ShowMessageOperationSignature="0" ShowParameterNamesInMessageOperationSignature="0" ShowParameterTypesInMessageOperationSignature="0" ShowReturnTypeInMessageOperationSignature="0" To="ChatbotClient_LLSh_0002" ToConnectType="0" ToPinType="1" ToShapeXDiff="0" ToShapeYDiff="0" UseFromShapeCenter="true" UseToShapeCenter="true" Width="326" X="98" Y="857" ZOrder="1238">
+					<ElementFont Color="rgb(0, 0, 0)" Name="Dialog" Size="11" Style="0" />
+					<Line Cap="0" Color="rgb(0, 0, 0)" Transparency="0" Weight="1.0">
+						<Stroke />
+					</Line>
+					<Caption Height="15" Side="None" Visible="true" Width="204" X="158" Y="880" />
+					<Points>
+						<Point X="384.0" Y="897.0" />
+						<Point X="138.0" Y="897.0" />
+					</Points>
+				</Message>
+			</Connectors>
+		</InteractionDiagram>
+	</Diagrams>
+</Project>

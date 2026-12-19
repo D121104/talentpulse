@@ -46,34 +46,44 @@ Profile mặc định `deterministic` dùng AI giả lập và truy xuất in-me
 
 ## Triển khai trên một EC2
 
-Kế hoạch demo là chạy web, API, AI và các kho dữ liệu trên **một EC2 bằng Docker Compose**. Nginx phục vụ bản build React và nhận HTTPS trên cùng một domain. Kế hoạch này không cần CloudFront, S3 để host web, RDS hay Qdrant Cloud. Dịch vụ bên ngoài như Cloudinary, PayOS hoặc API mô hình AI vẫn có thể dùng nếu tính năng tương ứng được bật.
+Môi trường demo chạy web, API, AI và các kho dữ liệu trên **một EC2 bằng Docker Compose**. Caddy phục vụ React, cấp TLS tự động và proxy API/Socket.IO trên cùng một domain. Không cần CloudFront, S3 để host web, RDS hay Qdrant Cloud. Cloudinary, PayOS, SMTP và Google OAuth vẫn cần cấu hình riêng nếu sử dụng.
 
 ```mermaid
 flowchart LR
-    Browser[Trình duyệt] -->|HTTPS| Nginx
+    Browser[Trình duyệt] -->|HTTPS| Caddy
     subgraph EC2[EC2 - Docker Compose]
-        Nginx[Nginx] --> Web[React SPA]
-        Nginx -->|/api/v1 và /socket.io/| API[NestJS + Bull worker]
+        Caddy --> Web[React SPA]
+        Caddy -->|/api/v1 và /socket.io/| API[NestJS + Bull worker]
         API --> PG[(PostgreSQL + PostGIS)]
         API --> Valkey[(Valkey)]
+        API --> ES[(Elasticsearch)]
         API --> AI[FastAPI]
         AI --> Qdrant[(Qdrant)]
+        AI --> Ollama[Ollama]
     end
     AI -.-> Provider[API mô hình nếu được cấu hình]
 ```
 
-### Cấu hình repo hiện có
+### Thiết lập một lần
 
-[`infra/ec2-demo/`](infra/ec2-demo/) vẫn là cấu hình demo cũ: CloudFront và private S3 phục vụ web; EC2 chạy Nginx, NestJS, FastAPI và Valkey; PostgreSQL nằm trên RDS, Qdrant dùng Qdrant Cloud. Nginx trong cấu hình này chỉ proxy API và Socket.IO, không phục vụ SPA. Repo chưa có bộ Compose triển khai đầy đủ cho mô hình một EC2. Compose local cũng không phải cấu hình để mở ra Internet.
+1. Chuẩn bị EC2 Linux `x86_64`, Docker Engine + Compose v2 mới, AWS CLI, OpenSSL và SSM Agent online. Trỏ DNS về Elastic IP; chỉ mở TCP `80/443` inbound cho web. Dùng Session Manager thay cho SSH. Giữ IMDSv2 bắt buộc với hop limit `1`. Instance role cần quyền SSM managed node và đọc ba repo ECR.
+2. Trên EC2, chạy từ checkout (hoặc dùng riêng script thiết lập qua SSM):
 
-### Việc cần làm trước khi deploy
+   ```bash
+   sudo install -d -m 0700 /opt/talentpulse-ec2
+   sudo bash infra/ec2/setup-runtime.sh /opt/talentpulse-ec2/runtime talentpulse.example.com ap-southeast-2
+   ```
 
-1. Trong `frontend/`, chạy `VITE_API_URL=/api/v1 npm run build`. Đưa `frontend/dist/` vào Nginx, cấu hình fallback về `index.html` cho route SPA và chuyển tiếp `/api/`, `/socket.io/` sang NestJS. Web gọi API và Socket.IO cùng origin.
-2. Hoàn thiện Compose cho EC2: thêm PostgreSQL/PostGIS và Qdrant, dùng volume bền vững cho PostgreSQL, Qdrant và Valkey. Cấu hình ứng dụng để kết nối bằng tên service trong mạng Compose. Cấp secrets ngoài image và repo; giữ xác thực giữa NestJS và FastAPI.
-3. Trỏ DNS về EC2 và cấu hình TLS trên Nginx. Chỉ công khai cổng web `80`/`443`; giữ FastAPI, PostgreSQL, Qdrant và Valkey trong mạng nội bộ.
-4. Chạy migration PostgreSQL và khởi tạo chỉ mục Qdrant theo model embedding đã chọn. Kiểm tra `/api/v1/health/ready`, `/health/ready` của FastAPI từ mạng nội bộ, tải lại một route SPA, kết nối Socket.IO và thử luồng tìm việc bằng AI.
+3. Thêm `GOOGLE_CLIENT_ID` và `GOOGLE_CLIENT_SECRET` vào `/opt/talentpulse-ec2/runtime/backend.env` vì backend hiện khởi tạo Google Strategy khi start. Đăng ký URL callback mà script tạo (`https://<domain>/api/v1/auth/google/callback`) trong Google Cloud Console. Với các tích hợp tùy chọn khác, xem [`backend/.env.example`](backend/.env.example). Script chỉ chạy một lần: nó tạo mật khẩu DB/Valkey và vật liệu JWT/TLS nội bộ. Giữ thư mục runtime ngoài repo, sao lưu an toàn và lên lịch xoay chứng thư nội bộ trước khi hết hạn.
+4. Tạo ba repo ECR cho frontend/backend/AI, bật **ECR Basic scan-on-push** và giữ các digest release gần nhất. Tạo GitHub Environment `demo`, chỉ cho nhánh `deploy` và nên yêu cầu duyệt. Thêm variables: `AWS_REGION`, `DEMO_AWS_ACCOUNT_ID`, `DEMO_DEPLOY_ROLE_ARN`, `DEMO_INSTANCE_ID`, `DEMO_FRONTEND_REPOSITORY`, `DEMO_BACKEND_REPOSITORY`, `DEMO_AI_REPOSITORY`. Role OIDC phải giới hạn vào Environment của repo này, quyền publish/scan ba repo ECR và chạy `AWS-RunShellScript` trên đúng EC2 đích.
 
-Một EC2 là điểm lỗi duy nhất: khi máy hoặc ổ đĩa gặp sự cố, toàn bộ hệ thống có thể ngừng. Lưu bản sao PostgreSQL ngoài EC2, thử khôi phục trước khi dùng dữ liệu thật và theo dõi RAM, CPU, dung lượng đĩa. Nếu chạy Ollama cùng máy, đo tải với model đã chọn trước khi chốt cấu hình EC2.
+### Chạy pipeline
+
+- [TalentPulse EC2](.github/workflows/ec2.yml) chạy CI khi push hoặc mở PR. Sau khi file workflow có trên nhánh mặc định, vào **Actions → TalentPulse EC2 → Run workflow**, chọn nhánh `deploy`. CD chỉ chạy sau khi CI xanh và image qua cổng ECR scan. EC2 pull image theo digest, khởi tạo Qdrant, chạy bootstrap/migration PostgreSQL rồi đợi health check. Nếu rollout lỗi, script thử trả lại image ứng dụng trước đó; không tự đảo migration.
+- Ollama không được cài hoặc chạy. Mặc định embedding dùng Cohere Embed v4 (`global.cohere.embed-v4:0`, 1536 chiều) và sinh nội dung dùng Kimi K3.1 (`global.moonshotai.kimi-k3.1`) qua Bedrock; EC2 instance role cần quyền gọi cả hai model trong region đã truyền cho script. Khi đổi embedding, dùng collection/version mới và đồng bộ `AI_JOB_INDEX_REPRESENTATION_VERSION` ở backend, sau đó reindex từ PostgreSQL.
+- Kiểm tra domain HTTPS, `/api/v1/health/ready`, tải lại một route React và thử kết nối Socket.IO. Bản cài mới không tự tạo tài khoản hoặc sao chép dữ liệu demo cũ. Nếu chuyển từ RDS, sao lưu và khôi phục PostgreSQL có lịch sử TypeORM hợp lệ trước khi mở traffic; xây lại chỉ mục Qdrant và Elasticsearch từ dữ liệu nguồn.
+
+Một EC2 là điểm lỗi duy nhất. Lưu bản sao PostgreSQL ngoài máy, thử khôi phục và theo dõi RAM, CPU, dung lượng EBS. Không chạy `docker compose down -v` trên EC2; lệnh đó xóa volume dữ liệu. [`infra/ec2-demo/`](infra/ec2-demo/) là hạ tầng cũ, không còn được workflow gọi.
 
 ## Cấu trúc repo
 
@@ -82,7 +92,8 @@ frontend/             React / Vite
 backend/              NestJS, TypeORM, Bull và API nghiệp vụ
 backend/environment/  Compose cho dependency local và giám sát
 ai-service/           FastAPI, xử lý CV, truy xuất và sinh nội dung
-infra/ec2-demo/       Cấu hình triển khai demo cũ
+infra/ec2/            Docker Compose và rollout một EC2
+infra/ec2-demo/       Cấu hình AWS demo cũ (không dùng trong CI/CD mới)
 scripts/              Script khởi động local
 ```
 

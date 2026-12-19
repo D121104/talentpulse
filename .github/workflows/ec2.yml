@@ -1,0 +1,165 @@
+name: TalentPulse EC2
+
+on:
+  pull_request:
+    branches: [master, develop, deploy]
+  push:
+    branches: [master, develop, deploy]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-and-api:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [frontend, backend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+      - run: npm ci
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
+      - run: npm run lint
+        if: matrix.service == 'frontend'
+      # Existing repository-wide backend formatting debt is outside this release.
+      - run: npx eslint src/database/{bootstrap,initialize-database}.ts 'tests/database/initialize-database*.spec.ts'
+        if: matrix.service == 'backend'
+      - run: npm run build
+        env:
+          VITE_API_URL: /api/v1
+          VITE_SOCKET_URL: /
+      - run: npm test
+        if: matrix.service == 'frontend'
+      - run: npm test -- --runInBand
+        if: matrix.service == 'backend'
+
+  ai:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: ai-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: 0.12.6
+      - run: |
+          uv sync --locked
+          uv run ruff check src tests
+          uv run ruff format --check src tests
+          uv run mypy src/talentpulse_ai
+          uv run pytest
+
+  compose-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Validate deployment scripts
+        run: |
+          for script in infra/ec2/*.sh; do bash -n "$script"; done
+          shellcheck infra/ec2/*.sh
+      - name: Build frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          build-contexts: deployment=infra/ec2
+          tags: talentpulse-frontend:ci
+          load: true
+          cache-from: type=gha,scope=ec2-frontend
+          cache-to: type=gha,scope=ec2-frontend,mode=max
+      - name: Build backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/Dockerfile.demo
+          tags: talentpulse-backend:ci
+          load: true
+          cache-from: type=gha,scope=ec2-backend
+          cache-to: type=gha,scope=ec2-backend,mode=max
+      - name: Build AI image
+        uses: docker/build-push-action@v6
+        with:
+          context: ai-service
+          tags: talentpulse-ai:ci
+          load: true
+          cache-from: type=gha,scope=ec2-ai
+          cache-to: type=gha,scope=ec2-ai,mode=max
+      - name: Check clean-host startup and same-origin routes
+        run: bash infra/ec2/smoke.sh
+
+  deploy:
+    name: Publish and roll out to EC2
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/deploy'
+    needs: [web-and-api, ai, compose-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    environment: demo
+    concurrency:
+      group: talentpulse-demo-ec2
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      FRONTEND_REPOSITORY: ${{ vars.DEMO_FRONTEND_REPOSITORY }}
+      BACKEND_REPOSITORY: ${{ vars.DEMO_BACKEND_REPOSITORY }}
+      AI_REPOSITORY: ${{ vars.DEMO_AI_REPOSITORY }}
+      EXPECTED_ACCOUNT: ${{ vars.DEMO_AWS_ACCOUNT_ID }}
+      INSTANCE_ID: ${{ vars.DEMO_INSTANCE_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ vars.DEMO_DEPLOY_ROLE_ARN }}
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: Build and publish frontend, backend and AI
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          bash -euo pipefail <<'BASH'
+          for repository in "$FRONTEND_REPOSITORY" "$BACKEND_REPOSITORY" "$AI_REPOSITORY"; do
+            [[ "$repository" =~ ^[a-z0-9][a-z0-9._/-]*$ ]]
+          done
+          [[ "$INSTANCE_ID" =~ ^i-([0-9a-f]{8}|[0-9a-f]{17})$ ]]
+          [[ "$EXPECTED_ACCOUNT" =~ ^[0-9]{12}$ ]]
+          test "$(aws sts get-caller-identity --query Account --output text)" = "$EXPECTED_ACCOUNT"
+          test "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$INSTANCE_ID" --query 'InstanceInformationList[0].PingStatus' --output text)" = Online
+          tag="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker buildx build --platform linux/amd64 --provenance=false --push \
+            -t "$REGISTRY/$FRONTEND_REPOSITORY:$tag" --build-context deployment=infra/ec2 frontend
+          docker buildx build --platform linux/amd64 --provenance=false --push \
+            -t "$REGISTRY/$BACKEND_REPOSITORY:$tag" -f backend/Dockerfile.demo backend
+          docker buildx build --platform linux/amd64 --provenance=false --push \
+            -t "$REGISTRY/$AI_REPOSITORY:$tag" ai-service
+          for service in FRONTEND BACKEND AI; do
+            repo_var="${service}_REPOSITORY"
+            repo="${!repo_var}"
+            digest=$(aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            aws ecr wait image-scan-complete --repository-name "$repo" --image-id imageDigest="$digest"
+            findings=$(aws ecr describe-image-scan-findings --repository-name "$repo" --image-id imageDigest="$digest")
+            python3 -c 'import json,sys; r=json.loads(sys.argv[1]); c=r.get("imageScanFindings", {}).get("findingSeverityCounts", {}); sys.exit(r["imageScanStatus"]["status"] != "COMPLETE" or c.get("HIGH",0) > 0 or c.get("CRITICAL",0) > 0)' "$findings"
+            printf '%s_IMAGE=%s/%s@%s\n' "$service" "$REGISTRY" "$repo" "$digest" >> "$GITHUB_ENV"
+          done
+          BASH
+      - name: Roll out immutable release using SSM
+        run: bash infra/ec2/send-rollout.sh

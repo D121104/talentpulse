@@ -2,9 +2,9 @@ from uuid import UUID, uuid4
 
 import pytest
 from pydantic import ValidationError
-from talentpulse_ai.modules.rag_chatbot.agent import build_agent_request
 
 from talentpulse_ai.agent_foundation.contracts import AgentRequest
+from talentpulse_ai.modules.rag_chatbot.agent import build_agent_request
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     ExplicitFilters,
     IdentityFields,

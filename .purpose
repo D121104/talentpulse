@@ -62,11 +62,12 @@ components:
     components: ["#business-api", "#ai-service", "#web-client"]
   project-tooling:
     description: >-
-      Local startup and infrastructure automation support development and
-      deployment without replacing service-level configuration.
+      Local startup supports development. GitHub Actions checks and releases the
+      application images to a single EC2 Docker Compose host via ECR and SSM.
     paths:
       - scripts/**
       - infra/**
+      - .github/workflows/**
     components: ["#business-api", "#ai-service", "#web-client"]
 flows:
   job-indexing-sync:

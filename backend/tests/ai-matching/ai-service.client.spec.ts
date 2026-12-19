@@ -508,6 +508,21 @@ describe('AiServiceClient', () => {
     await expect(client.generateCvDraft(input)).resolves.toEqual(data);
   });
 
+  it('accepts the comma-separated skill groups returned by the FastAPI agent', async () => {
+    const client = new AiServiceClient(config(auth));
+    const input = {
+      ...cvDraftRequest,
+      candidate: { ...cvDraftRequest.candidate, skills: ['C, C++', 'Python'] },
+    };
+    const data = {
+      ...cvDraftResponse,
+      skills: [{ name: 'Programming', description: 'C, C++, Python' }],
+    };
+    request.mockResolvedValue({ status: 200, data });
+
+    await expect(client.generateCvDraft(input)).resolves.toEqual(data);
+  });
+
   it.each([
     ['Giao tiếp tốt', 'Good communication'],
     ['Problem Solving', 'Giải quyết vấn đề'],
@@ -577,19 +592,51 @@ describe('AiServiceClient', () => {
     });
   });
 
-  it.each(['Rust', 'TypeScript; React', 'English (TOEIC 590)'])(
-    'rejects unowned grouped value %s',
-    async (description) => {
-      const client = new AiServiceClient(config(auth));
-      request.mockResolvedValue({
-        status: 200,
-        data: { ...cvDraftResponse, skills: [{ name: 'Skills', description }] },
-      });
-      await expect(
-        client.generateCvDraft(cvDraftRequest),
-      ).rejects.toMatchObject({ code: 'AI_INVALID_RESPONSE' });
-    },
-  );
+  it.each([
+    'Rust',
+    'TypeScript; React',
+    'TypeScript, React',
+    'TypeScript, ',
+    'English (TOEIC 590)',
+  ])('rejects unowned grouped value %s', async (description) => {
+    const client = new AiServiceClient(config(auth));
+    request.mockResolvedValue({
+      status: 200,
+      data: { ...cvDraftResponse, skills: [{ name: 'Skills', description }] },
+    });
+    await expect(client.generateCvDraft(cvDraftRequest)).rejects.toMatchObject({
+      code: 'AI_INVALID_RESPONSE',
+    });
+  });
+
+  it('rejects a review draft when the claimed skill is only in the job requirements', async () => {
+    const client = new AiServiceClient(config(auth));
+    const input = {
+      ...cvDraftRequest,
+      job: { ...cvDraftRequest.job, required_skills: ['React'] },
+    };
+    request.mockResolvedValue({
+      status: 200,
+      data: {
+        implementation: 'agent',
+        draft: {
+          ...cvDraftResponse,
+          skills: [{ name: 'Frontend', description: 'React' }],
+        },
+        review_metadata: {
+          source_refs_by_path: {
+            '/skills/0/description': ['/job/required_skills/0'],
+          },
+          field_origins_by_path: { '/skills/0/description': 'SOURCE' },
+          omissions_by_path: [],
+        },
+      },
+    });
+
+    await expect(client.generateCvDraftReview(input)).rejects.toMatchObject({
+      code: 'AI_INVALID_RESPONSE',
+    });
+  });
 
   it('allows a language exam qualification only when the source certificate owns it', async () => {
     const client = new AiServiceClient(config(auth));

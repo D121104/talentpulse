@@ -6,10 +6,6 @@ from collections.abc import Mapping
 from typing import cast
 from uuid import uuid4
 
-import logging
-from datetime import datetime, timezone
-from pathlib import Path
-
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from talentpulse_ai.agent_foundation.contracts import (
@@ -40,53 +36,6 @@ _GEMINI_DECISION_SCHEMA: dict[str, object] = {
     "additionalProperties": False,
 }
 
-def _log_raw_response(
-    raw: object,
-    provider: str | None,
-    model: str | None,
-) -> None:
-    try:
-        log_dir = Path("logs")
-        log_dir.mkdir(parents=True, exist_ok=True)
-
-        # Serialize raw response
-        if isinstance(raw, UnstructuredTextResponse):
-            raw_data = raw.text
-
-        elif isinstance(raw, BaseModel):
-            raw_data = raw.model_dump(mode="json")
-
-        elif isinstance(raw, (dict, list, str)):
-            raw_data = raw
-
-        else:
-            raw_data = str(raw)
-
-        record = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "provider": provider,
-            "model": model,
-            "raw_type": type(raw).__name__,
-            "raw": raw_data,
-        }
-
-        with open(
-            log_dir / "raw_responses.jsonl",
-            "a",
-            encoding="utf-8",
-        ) as f:
-            f.write(
-                json.dumps(
-                    record,
-                    ensure_ascii=False,
-                    default=str,
-                ) + "\n"
-            )
-
-    except Exception:
-        logging.getLogger(__name__).exception(
-            "Failed to write raw response log"
-        )
 
 def _normalize_gemini_decision(value: object) -> object:
     if not isinstance(value, Mapping):
@@ -433,12 +382,6 @@ class AgentModelAdapter:
                 "Model provider request failed.",
                 details=details,
             ) from None
-
-        _log_raw_response(
-            raw=raw,
-            provider=provider_name,
-            model=getattr(self._provider, "model_name", None),
-        )
 
         try:
             if isinstance(raw, str):
