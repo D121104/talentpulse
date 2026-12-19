@@ -179,5 +179,5 @@ jobs:
           BASH
       - name: Roll out immutable release using SSM
         env:
-          RUN_SEED: ${{ inputs.run_seed == false && 'false' || 'true' }}
+          RUN_SEED: ${{ format('{0}', inputs.run_seed) == 'false' && 'false' || 'true' }}
         run: bash infra/ec2/send-rollout.sh
