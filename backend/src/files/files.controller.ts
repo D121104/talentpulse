@@ -45,7 +45,7 @@ export class FilesController {
     @UploadedFile(
       new ParseFilePipeBuilder()
         .addFileTypeValidator({
-          fileType: /(jpg|jpeg|png|gif|webp|bmp|svg\+xml)$/,
+          fileType: /(jpg|jpeg|png|gif|webp|bmp)$/,
         })
         .addMaxSizeValidator({ maxSize: MAX_CV_UPLOAD_BYTES })
         .build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY }),

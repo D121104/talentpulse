@@ -34,7 +34,7 @@ END $$;
 SQL
 compose "$release" run --rm --no-deps backend node dist/database/bootstrap.js
 
-if [[ "${RUN_SEED:-false}" == "true" ]]; then
+if [[ "${RUN_SEED:-true}" == "true" ]]; then
   printf 'Running idempotent production seed...\n'
   compose "$release" run --rm --no-deps backend node dist/scripts/seed-production.js
 fi

@@ -682,9 +682,9 @@ export class PaymentsService implements OnModuleInit {
     const { data, signature } = webhookData;
     if (!data || !data.orderCode) return;
 
-    if (signature && !this.verifyWebhookSignature(data, signature)) {
+    if (!signature || !this.verifyWebhookSignature(data, signature)) {
       this.logger.warn(
-        `Invalid webhook signature for orderCode=${data.orderCode}`,
+        `Missing or invalid webhook signature for orderCode=${data.orderCode}`,
       );
       return;
     }

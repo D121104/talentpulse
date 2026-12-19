@@ -468,11 +468,14 @@ export class JobsService {
     const userInDb = await this.usersService.findOneByEmail(user.email);
 
     if (
-      userInDb.company &&
-      createJobDto.company._id.toString() !== userInDb.company._id.toString()
+      userInDb.role !== Role.ADMIN &&
+      (!userInDb.company?._id ||
+        createJobDto.company._id.toString() !== userInDb.company._id.toString())
     ) {
-      throw new BadRequestException(
-        `Please create job of company ${userInDb.company.name}`,
+      throw new ForbiddenException(
+        userInDb.company
+          ? `Please create job of company ${userInDb.company.name}`
+          : 'Bạn chưa thuộc công ty nào nên không thể tạo tin tuyển dụng.',
       );
     }
 
@@ -768,19 +771,28 @@ export class JobsService {
   async update(id: string, updateJobDto: UpdateJobDto, user: IUser) {
     const userInDb = await this.usersService.findOneByEmail(user.email);
 
-    if (
-      userInDb.company &&
-      updateJobDto.company &&
-      updateJobDto.company._id.toString() !== userInDb.company._id.toString()
-    ) {
-      throw new BadRequestException(
-        `Please update job of company ${userInDb.company.name}`,
-      );
-    }
-
     const currentJob = await this.activeJobQueryService.findNonDeletedById(id);
     if (!currentJob) {
       throw new NotFoundException('Job not found');
+    }
+
+    if (userInDb.role !== Role.ADMIN) {
+      if (
+        !userInDb.company?._id ||
+        currentJob.company?._id?.toString() !== userInDb.company._id.toString()
+      ) {
+        throw new ForbiddenException(
+          'Bạn chỉ có thể cập nhật tin tuyển dụng thuộc công ty của mình.',
+        );
+      }
+      if (
+        updateJobDto.company?._id &&
+        updateJobDto.company._id.toString() !== userInDb.company._id.toString()
+      ) {
+        throw new ForbiddenException(
+          `Please update job of company ${userInDb.company.name}`,
+        );
+      }
     }
 
     let resolvedCompany: Company | null = null;
@@ -890,11 +902,12 @@ export class JobsService {
     }
 
     if (
-      userInDb.company &&
-      job.company._id.toString() !== userInDb.company._id.toString()
+      userInDb.role !== Role.ADMIN &&
+      (!userInDb.company?._id ||
+        job.company._id.toString() !== userInDb.company._id.toString())
     ) {
-      throw new BadRequestException(
-        `Please delete job of company ${job.company.name}`,
+      throw new ForbiddenException(
+        'Bạn chỉ có thể xóa tin tuyển dụng thuộc công ty của mình.',
       );
     }
 
@@ -928,11 +941,11 @@ export class JobsService {
     }
 
     if (
-      userInDb.company &&
       user.role !== Role.ADMIN &&
-      job.company?._id?.toString() !== userInDb.company._id?.toString()
+      (!userInDb.company?._id ||
+        job.company?._id?.toString() !== userInDb.company._id.toString())
     ) {
-      throw new BadRequestException(
+      throw new ForbiddenException(
         'Bạn chỉ có thể đẩy TOP tin tuyển dụng thuộc công ty của mình.',
       );
     }
@@ -1024,11 +1037,11 @@ export class JobsService {
     }
 
     if (
-      userInDb.company &&
       user.role !== Role.ADMIN &&
-      job.company?._id?.toString() !== userInDb.company._id?.toString()
+      (!userInDb.company?._id ||
+        job.company?._id?.toString() !== userInDb.company._id.toString())
     ) {
-      throw new BadRequestException(
+      throw new ForbiddenException(
         'Bạn chỉ có thể gỡ HOT tin tuyển dụng thuộc công ty của mình.',
       );
     }

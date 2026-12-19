@@ -684,7 +684,7 @@ export class ApplicationsService implements OnModuleInit {
   }
 
   // Get one application
-  async findOne(id: string) {
+  async findOne(id: string, user?: IUser) {
     const app = await this.applicationRepo.findOne({
       where: { _id: id, isDeleted: false, deletedAt: IsNull() },
       relations: ['cv', 'onlineCv', 'user', 'company', 'job'],
@@ -693,6 +693,20 @@ export class ApplicationsService implements OnModuleInit {
 
     if (!app) {
       throw new NotFoundException('Đơn ứng tuyển không tồn tại');
+    }
+
+    if (user) {
+      const isAdmin = user.role === Role.ADMIN;
+      const isCandidateOwner = app.userId === user._id;
+      const isSameCompanyHr =
+        user.role === Role.HR &&
+        Boolean(user.company?._id) &&
+        app.companyId === user.company._id;
+      if (!isAdmin && !isCandidateOwner && !isSameCompanyHr) {
+        throw new ForbiddenException(
+          'Bạn không có quyền xem đơn ứng tuyển này.',
+        );
+      }
     }
 
     return {

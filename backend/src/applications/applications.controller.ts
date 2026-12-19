@@ -109,8 +109,8 @@ export class ApplicationsController {
   @UseGuards(JwtAuthGuard)
   @Get(':id')
   @ResponseMessage('Lấy chi tiết đơn ứng tuyển')
-  findOne(@Param('id') id: string) {
-    return this.applicationsService.findOne(id);
+  findOne(@Param('id') id: string, @User() user: IUser) {
+    return this.applicationsService.findOne(id, user);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard, ThrottlerGuard)

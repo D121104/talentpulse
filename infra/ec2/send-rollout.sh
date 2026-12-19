@@ -25,7 +25,7 @@ images = [
 ]
 if len({image.split("/", 1)[0] for image in images}) != 1:
     raise SystemExit("All app images must use the same registry")
-run_seed = os.environ.get("RUN_SEED", "false")
+run_seed = os.environ.get("RUN_SEED", "true")
 if run_seed not in ("true", "false"):
     raise SystemExit("Invalid deployment parameter: RUN_SEED")
 script = Path("infra/ec2/ssm-rollout.sh").read_text()

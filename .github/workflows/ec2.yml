@@ -12,7 +12,7 @@ on:
       run_seed:
         description: 'Run idempotent production seed (20 companies, 60 jobs, accounts, ES + Qdrant outbox)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -179,5 +179,5 @@ jobs:
           BASH
       - name: Roll out immutable release using SSM
         env:
-          RUN_SEED: ${{ inputs.run_seed && 'true' || 'false' }}
+          RUN_SEED: ${{ inputs.run_seed == false && 'false' || 'true' }}
         run: bash infra/ec2/send-rollout.sh

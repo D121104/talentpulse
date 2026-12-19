@@ -8,7 +8,7 @@ region=${2:?}
 frontend=${3:?}
 backend=${4:?}
 ai=${5:?}
-run_seed=${6:-false}
+run_seed=${6:-true}
 
 test -r "$root/runtime/site.env" || { printf 'Initialize %s/runtime first.\n' "$root" >&2; exit 1; }
 mkdir -p "$root/releases"

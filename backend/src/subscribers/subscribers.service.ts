@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
+import { Role } from 'src/decorator/customize';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { CreateSubscriberDto } from './dto/create-subscriber.dto';
@@ -119,6 +124,15 @@ export class SubscribersService {
         where: { email: targetEmail, isDeleted: false },
         relations: ['skills'],
       });
+      if (
+        existingSubscription &&
+        existingSubscription.userId &&
+        existingSubscription.userId !== user._id
+      ) {
+        throw new ForbiddenException(
+          'Email này đã được đăng ký bởi tài khoản khác',
+        );
+      }
     }
 
     if (existingSubscription) {
@@ -199,6 +213,11 @@ export class SubscribersService {
 
     if (!subscriber) {
       throw new BadRequestException('Subscriber not found');
+    }
+    if (subscriber.userId !== user._id && user.role !== Role.ADMIN) {
+      throw new ForbiddenException(
+        'Bạn không có quyền cập nhật đăng ký thông báo này',
+      );
     }
 
     if (updateSubscriberDto.skills) {
@@ -319,6 +338,11 @@ export class SubscribersService {
     });
     if (!subscriber) {
       throw new BadRequestException('Subscriber not found');
+    }
+    if (subscriber.userId !== user._id && user.role !== Role.ADMIN) {
+      throw new ForbiddenException(
+        'Bạn không có quyền xóa đăng ký thông báo này',
+      );
     }
 
     await this.subscriberRepo.update(id, {

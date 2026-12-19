@@ -114,7 +114,9 @@ export class NotificationsService {
       { _id: id, userId: user._id },
       { isRead: true, readAt: new Date() },
     );
-    return await this.notificationRepo.findOne({ where: { _id: id } });
+    return await this.notificationRepo.findOne({
+      where: { _id: id, userId: user._id },
+    });
   }
 
   // Mark all user's notifications as read

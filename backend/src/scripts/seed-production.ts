@@ -57,14 +57,15 @@ function normalizeText(value: string): string {
   return value.trim().toLowerCase();
 }
 
-function requiredEnvPassword(name: string): string {
+const DEFAULT_SEED_PASSWORD = 'test123456';
+
+function resolveSeedPassword(name: string): string {
   const value = process.env[name]?.trim();
-  if (!value) {
-    throw new Error(
-      `Missing required runtime environment variable: ${name}. Set it in backend.env before running seed-production.`,
-    );
-  }
-  return value;
+  if (value) return value;
+  process.stderr.write(
+    `Warning: ${name} is not set; using default demo password for newly created seed accounts only.\n`,
+  );
+  return DEFAULT_SEED_PASSWORD;
 }
 
 function formatDateVi(date: Date): string {
@@ -462,8 +463,8 @@ async function main(): Promise<void> {
   });
   configurePostgresUtcParsers();
 
-  const adminPassword = requiredEnvPassword('SEED_ADMIN_PASSWORD');
-  const demoPassword = requiredEnvPassword('SEED_DEMO_PASSWORD');
+  const adminPassword = resolveSeedPassword('SEED_ADMIN_PASSWORD');
+  const demoPassword = resolveSeedPassword('SEED_DEMO_PASSWORD');
 
   const options = createDataSourceOptions();
   if (options.type !== 'postgres') throw new Error('PostgreSQL is required');

@@ -6,6 +6,7 @@ import {
   Patch,
   Param,
   Delete,
+  ForbiddenException,
   Query,
   UseGuards,
   Res,
@@ -68,7 +69,10 @@ export class UsersController {
   @ApiOperation({ summary: 'Get user by id' })
   @ApiBearerAuth()
   @Get(':id')
-  findOne(@Param('id') id: string) {
+  findOne(@Param('id') id: string, @User() user: IUser) {
+    if (user.role !== Role.ADMIN && id !== user._id) {
+      throw new ForbiddenException('Bạn không có quyền xem thông tin người dùng này');
+    }
     return this.usersService.findOne(id);
   }
 

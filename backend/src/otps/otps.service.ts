@@ -26,7 +26,10 @@ export class OtpsService {
       createOtpDto.email,
     );
     if (!isExist) {
-      throw new BadRequestException('Không tìm thấy tài khoản với email này');
+      return {
+        message:
+          'Nếu email tồn tại trong hệ thống, mã xác thực sẽ được gửi đến hộp thư của bạn',
+      };
     }
 
     // Clean up any existing OTPs for this email to prevent blocking resends

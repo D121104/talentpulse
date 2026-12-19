@@ -23,7 +23,6 @@ import { SkillsModule } from './skills/skills.module';
 import { OtpsModule } from './otps/otps.module';
 import { SubscribersModule } from './subscribers/subscribers.module';
 import { MailModule } from './mail/mail.module';
-import { CommentsModule } from './comments/comments.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { RedisModule } from './redis/redis.module';
 import { AIMatchingModule } from './ai-matching/ai-matching.module';
@@ -130,7 +129,6 @@ const queueWorkersEnabled = areQueueWorkersEnabled();
     OtpsModule,
     SubscribersModule,
     MailModule,
-    CommentsModule,
     NotificationsModule,
     RedisModule,
     AIMatchingModule,

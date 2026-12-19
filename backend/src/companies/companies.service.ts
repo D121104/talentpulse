@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   forwardRef,
   Inject,
   Injectable,
@@ -556,10 +557,9 @@ export class CompaniesService {
 
     if (
       userInDb.role !== Role.ADMIN &&
-      userInDb.company &&
-      userInDb.company._id.toString() !== id
+      (!userInDb.company?._id || userInDb.company._id.toString() !== id)
     ) {
-      throw new BadRequestException(
+      throw new ForbiddenException(
         'You are not allowed to update this company',
       );
     }
@@ -626,12 +626,13 @@ export class CompaniesService {
   async remove(id: string, user: IUser) {
     const userInDb = await this.usersService.findOneByEmail(user.email);
 
-    if (userInDb.role !== Role.ADMIN) {
-      if (userInDb.company && userInDb.company._id.toString() !== id) {
-        throw new BadRequestException(
-          'You are not allowed to delete this company',
-        );
-      }
+    if (
+      userInDb.role !== Role.ADMIN &&
+      (!userInDb.company?._id || userInDb.company._id.toString() !== id)
+    ) {
+      throw new ForbiddenException(
+        'You are not allowed to delete this company',
+      );
     }
 
     const company = await this.companyRepo.findOne({ where: { _id: id } });
