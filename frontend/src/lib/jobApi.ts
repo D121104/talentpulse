@@ -41,6 +41,47 @@ export interface JobItem {
   distanceKm?: number;
 }
 
+export interface RecommendedCvSource {
+  key: string;
+  label: string;
+  type: 'auto' | 'online' | 'upload' | 'profile';
+  isPrimary?: boolean;
+  skillsCount: number;
+}
+
+export type RecommendationMode = 'PERSONALIZED' | 'POPULAR_FALLBACK';
+
+export interface RecommendedJobItem extends JobItem {
+  matchScore: number;
+  matchedSkills: string[];
+  missingSkills: string[];
+  matchReasons: string[];
+  applicantCount: number;
+  isApplied: boolean;
+  recommendationMode: RecommendationMode;
+}
+
+export interface RecommendedJobsResponse {
+  meta: {
+    current: number;
+    pageSize: number;
+    pages: number;
+    total: number;
+    recommendationMode: RecommendationMode;
+    isRecommendationEnabled: boolean;
+    hasProfileData: boolean;
+    hasCv: boolean;
+    hasSubscriber: boolean;
+    activeSource: string;
+    activeSourceLabel: string;
+    extractedSkills: string[];
+    preferredLocation: string | null;
+    expectedSalaryVndMonthly: number | null;
+    cvSources: RecommendedCvSource[];
+  };
+  result: RecommendedJobItem[];
+}
+
 export interface SearchJobsParams {
   query?: string;
   location?: string;
@@ -146,6 +187,69 @@ export async function getRelatedJobsApi(
     accessToken,
   });
   return Array.isArray(res) ? res : [];
+}
+
+export async function getRecommendedJobsApi(
+  params: {
+    page?: number;
+    limit?: number;
+    cvSource?: string;
+    minScore?: number;
+    location?: string;
+    workingModel?: string;
+    level?: string;
+    excludeApplied?: boolean;
+  } = {},
+  accessToken?: string | null,
+): Promise<RecommendedJobsResponse> {
+  const queryParams = new URLSearchParams();
+  if (params.page) queryParams.append('page', String(params.page));
+  if (params.limit) queryParams.append('limit', String(params.limit));
+  if (params.cvSource) queryParams.append('cvSource', params.cvSource);
+  if (params.minScore !== undefined && params.minScore > 0) {
+    queryParams.append('minScore', String(params.minScore));
+  }
+  if (params.location && params.location !== 'Tất cả địa điểm') {
+    queryParams.append('location', params.location);
+  }
+  if (params.workingModel && params.workingModel !== 'Tất cả hình thức') {
+    queryParams.append('workingModel', params.workingModel);
+  }
+  if (params.level && params.level !== 'Tất cả cấp bậc') {
+    queryParams.append('level', params.level);
+  }
+  if (params.excludeApplied !== undefined) {
+    queryParams.append('excludeApplied', String(params.excludeApplied));
+  }
+
+  const qs = queryParams.toString();
+  const res = await apiRequest<RecommendedJobsResponse>(
+    `/jobs/recommended${qs ? `?${qs}` : ''}`,
+    { accessToken },
+  );
+
+  return (
+    res || {
+      meta: {
+        current: 1,
+        pageSize: params.limit || 12,
+        pages: 1,
+        total: 0,
+        recommendationMode: 'POPULAR_FALLBACK',
+        isRecommendationEnabled: true,
+        hasProfileData: false,
+        hasCv: false,
+        hasSubscriber: false,
+        activeSource: 'auto',
+        activeSourceLabel: 'Tổng hợp CV chính & hồ sơ',
+        extractedSkills: [],
+        preferredLocation: null,
+        expectedSalaryVndMonthly: null,
+        cvSources: [],
+      },
+      result: [],
+    }
+  );
 }
 
 export async function getSearchSuggestionsApi(

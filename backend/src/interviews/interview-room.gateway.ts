@@ -17,6 +17,7 @@ import {
   OnModuleDestroy,
 } from '@nestjs/common';
 import { InterviewsService } from './interviews.service';
+import { evaluateInterviewRoomAccess } from './interview-schedule.utils';
 import { InterviewRoundStatus } from './entities/interview-round.entity';
 
 export interface RoomParticipant {
@@ -29,7 +30,19 @@ export interface RoomParticipant {
   isMuted: boolean;
   isCameraOff: boolean;
   isScreenSharing?: boolean;
+  screenStreamId?: string | null;
+  screenTrackId?: string | null;
   joinedAt: Date;
+}
+
+export interface RoomChatMessage {
+  id: string;
+  senderId: string;
+  senderSocketId: string;
+  senderName: string;
+  senderRole: string;
+  message: string;
+  timestamp: string;
 }
 
 @WebSocketGateway({
@@ -40,6 +53,8 @@ export interface RoomParticipant {
     credentials: true,
   },
   namespace: '/interview-room',
+  pingInterval: 5000,
+  pingTimeout: 6000,
 })
 @Injectable()
 export class InterviewRoomGateway
@@ -65,6 +80,8 @@ export class InterviewRoomGateway
   private rooms: Map<string, Map<string, RoomParticipant>> = new Map();
   // Reverse lookup: socketId -> roomId
   private socketToRoom: Map<string, string> = new Map();
+  // Ephemeral in-room chat history for reconnects & late joiners
+  private roomChats: Map<string, RoomChatMessage[]> = new Map();
 
   afterInit() {
     this.logger.log(
@@ -136,6 +153,7 @@ export class InterviewRoomGateway
     });
 
     this.rooms.delete(roomId);
+    this.roomChats.delete(roomId);
 
     try {
       await this.interviewsService.internalCompleteRoundByRoomId(
@@ -161,6 +179,18 @@ export class InterviewRoomGateway
     this.logger.log(`[InterviewRoom] Client disconnected: ${client.id}`);
   }
 
+  broadcastRoomEnded(roomId: string, endedBy: string) {
+    this.cancelRoomAutoClose(roomId);
+    if (this.server) {
+      this.server.to(`room:${roomId}`).emit('room-ended', {
+        endedBy: endedBy || 'Người phỏng vấn (HR)',
+        message: 'Buổi phỏng vấn đã được người phỏng vấn kết thúc.',
+      });
+    }
+    this.rooms.delete(roomId);
+    this.roomChats.delete(roomId);
+  }
+
   @SubscribeMessage('join-room')
   async handleJoinRoom(
     @ConnectedSocket() client: Socket,
@@ -172,28 +202,74 @@ export class InterviewRoomGateway
       userRole?: string;
       hasVideo?: boolean;
       hasAudio?: boolean;
+      isMuted?: boolean;
+      isCameraOff?: boolean;
+      isScreenSharing?: boolean;
+      screenStreamId?: string | null;
+      screenTrackId?: string | null;
     },
   ) {
-    const { roomId, userId, userName, userRole, hasVideo, hasAudio } = payload;
+    const {
+      roomId,
+      userId,
+      userName,
+      userRole,
+      hasVideo,
+      hasAudio,
+      isMuted,
+      isCameraOff,
+      isScreenSharing,
+      screenStreamId,
+      screenTrackId,
+    } = payload;
     if (!roomId || !userId) {
       return { success: false, message: 'Thiếu roomId hoặc userId' };
     }
 
-    // Check room validity & scheduled endTime
+    // Strict gate: room must exist, user must be authorized, and time must be inside [scheduledAt, scheduledEndAt]
     const round = await this.interviewsService.findRawByRoomId(roomId);
-    const now = new Date();
-    const isPastEndTime =
-      round?.scheduledEndAt && now > new Date(round.scheduledEndAt);
+    if (!round) {
+      client.emit('room-ended', {
+        endedBy: 'Hệ thống TalentPulse',
+        message: 'Phòng phỏng vấn không tồn tại hoặc đã bị hủy.',
+      });
+      return {
+        success: false,
+        code: 'INTERVIEW_NOT_FOUND',
+        message: 'Phòng phỏng vấn không tồn tại.',
+      };
+    }
 
-    if (
-      !round ||
-      isPastEndTime ||
-      round.status === InterviewRoundStatus.COMPLETED ||
-      round.status === InterviewRoundStatus.CANCELLED
-    ) {
+    let resolvedRole = userRole || 'CANDIDATE';
+    if (typeof this.interviewsService.canUserJoinRoom === 'function') {
+      const membership = await this.interviewsService.canUserJoinRoom(
+        round,
+        userId,
+      );
+      if (!membership.allowed) {
+        client.emit('room-access-denied', {
+          code: 'INTERVIEW_FORBIDDEN',
+          message: 'Bạn không được phân quyền tham gia phòng phỏng vấn này.',
+        });
+        return {
+          success: false,
+          code: 'INTERVIEW_FORBIDDEN',
+          message: 'Bạn không được phân quyền tham gia phòng phỏng vấn này.',
+        };
+      }
+      if (membership.roleInRoom) {
+        resolvedRole = membership.roleInRoom;
+      }
+    }
+
+    const now = new Date();
+    const access = evaluateInterviewRoomAccess(round, now, {
+      requireOnline: true,
+    });
+
+    if (!access.allowed) {
       if (
-        round &&
-        isPastEndTime &&
+        access.code === 'INTERVIEW_ENDED' &&
         round.status !== InterviewRoundStatus.COMPLETED
       ) {
         await this.interviewsService.internalCompleteRoundByRoomId(
@@ -201,12 +277,30 @@ export class InterviewRoomGateway
           'Tự động kết thúc do quá giờ lịch hẹn (endTime)',
         );
       }
-      client.emit('room-ended', {
-        endedBy: 'Hệ thống TalentPulse',
-        message:
-          'Phòng phỏng vấn này đã kết thúc hoặc quá thời gian phỏng vấn theo lịch.',
-      });
-      return { success: false, message: 'Phòng phỏng vấn đã kết thúc' };
+
+      if (
+        access.code === 'INTERVIEW_ENDED' ||
+        access.code === 'INTERVIEW_COMPLETED' ||
+        access.code === 'INTERVIEW_CANCELLED'
+      ) {
+        client.emit('room-ended', {
+          endedBy: 'Hệ thống TalentPulse',
+          message: access.message,
+        });
+      } else {
+        client.emit('room-access-denied', {
+          code: access.code,
+          message: access.message,
+          scheduledAt: access.scheduledAt,
+          scheduledEndAt: access.scheduledEndAt,
+        });
+      }
+
+      return {
+        success: false,
+        code: access.code,
+        message: access.message,
+      };
     }
 
     // Leave any previous room
@@ -223,15 +317,36 @@ export class InterviewRoomGateway
       socketId: client.id,
       userId,
       userName: userName || 'Người tham gia',
-      userRole: userRole || 'CANDIDATE',
+      userRole: resolvedRole,
       hasVideo: hasVideo !== false,
       hasAudio: hasAudio !== false,
-      isMuted: false,
-      isCameraOff: !hasVideo,
+      isMuted: Boolean(isMuted),
+      isCameraOff: isCameraOff !== undefined ? Boolean(isCameraOff) : !hasVideo,
+      isScreenSharing: Boolean(isScreenSharing),
+      screenStreamId: screenStreamId || null,
+      screenTrackId: screenTrackId || null,
       joinedAt: new Date(),
     };
 
     const roomParticipants = this.rooms.get(roomId)!;
+
+    // Evict any stale/ghost connections for the same userId before listing active peers
+    for (const [oldSocketId, existing] of Array.from(roomParticipants.entries())) {
+      if (existing.userId === userId && oldSocketId !== client.id) {
+        roomParticipants.delete(oldSocketId);
+        this.socketToRoom.delete(oldSocketId);
+        try {
+          (this.server as any)?.in?.(oldSocketId)?.socketsLeave?.(`room:${roomId}`);
+        } catch {
+          // Safe fallback when unit tests mock Socket.IO partially
+        }
+        client.to(`room:${roomId}`).emit('user-left', {
+          socketId: oldSocketId,
+          userId: existing.userId,
+          userName: existing.userName,
+        });
+      }
+    }
 
     // Get list of other participants currently in room
     const existingParticipants = Array.from(roomParticipants.values());
@@ -239,10 +354,12 @@ export class InterviewRoomGateway
     // Register this participant
     roomParticipants.set(client.id, participant);
 
-    // Tell newcomer about all existing participants
+    // Tell newcomer about existing participants, buffered chat history, and server clock
     client.emit('room-users', {
       participants: existingParticipants,
       roomId,
+      chatHistory: this.roomChats.get(roomId) || [],
+      serverNow: now.toISOString(),
     });
 
     // Notify all other participants in the room that a new user has joined
@@ -317,6 +434,8 @@ export class InterviewRoomGateway
       isMuted?: boolean;
       isCameraOff?: boolean;
       isScreenSharing?: boolean;
+      screenStreamId?: string | null;
+      screenTrackId?: string | null;
     },
   ) {
     const roomId = this.socketToRoom.get(client.id);
@@ -329,12 +448,18 @@ export class InterviewRoomGateway
         participant.isCameraOff = payload.isCameraOff;
       if (payload.isScreenSharing !== undefined)
         participant.isScreenSharing = payload.isScreenSharing;
+      if (payload.screenStreamId !== undefined)
+        participant.screenStreamId = payload.screenStreamId;
+      if (payload.screenTrackId !== undefined)
+        participant.screenTrackId = payload.screenTrackId;
 
       client.to(`room:${roomId}`).emit('user-media-toggled', {
         socketId: client.id,
         isMuted: participant.isMuted,
         isCameraOff: participant.isCameraOff,
         isScreenSharing: participant.isScreenSharing,
+        screenStreamId: participant.screenStreamId,
+        screenTrackId: participant.screenTrackId,
       });
     }
   }
@@ -346,20 +471,36 @@ export class InterviewRoomGateway
     payload: {
       roomId: string;
       message: string;
-      senderName: string;
-      senderRole: string;
+      senderName?: string;
+      senderRole?: string;
     },
   ) {
-    const { roomId, message, senderName, senderRole } = payload;
-    if (!roomId || !message?.trim()) return;
+    const joinedRoomId = this.socketToRoom.get(client.id);
+    const roomId = payload?.roomId || joinedRoomId;
+    if (!roomId || roomId !== joinedRoomId) return;
 
-    const chatPayload = {
-      message: message.trim(),
+    const trimmed = payload?.message?.trim();
+    if (!trimmed) return;
+
+    const sender = this.rooms.get(roomId)?.get(client.id);
+    if (!sender) return;
+
+    const chatPayload: RoomChatMessage = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      message: trimmed.slice(0, 2000),
+      senderId: sender.userId,
       senderSocketId: client.id,
-      senderName: senderName || 'Thành viên',
-      senderRole: senderRole || 'CANDIDATE',
+      senderName: sender.userName || payload.senderName || 'Thành viên',
+      senderRole: sender.userRole || payload.senderRole || 'CANDIDATE',
       timestamp: new Date().toISOString(),
     };
+
+    const history = this.roomChats.get(roomId) || [];
+    history.push(chatPayload);
+    if (history.length > 200) {
+      history.shift();
+    }
+    this.roomChats.set(roomId, history);
 
     // Broadcast message to everyone in the room (including sender)
     this.server.to(`room:${roomId}`).emit('chat-message', chatPayload);
@@ -370,26 +511,26 @@ export class InterviewRoomGateway
     @ConnectedSocket() client: Socket,
     @MessageBody() payload?: { roomId?: string },
   ) {
-    const roomId = payload?.roomId || this.socketToRoom.get(client.id);
+    const joinedRoomId = this.socketToRoom.get(client.id);
+    const roomId = payload?.roomId || joinedRoomId;
     if (!roomId) return { success: false, message: 'Thiếu roomId' };
 
     const roomParticipants = this.rooms.get(roomId);
     const sender = roomParticipants?.get(client.id);
-    const senderName = sender?.userName || 'Người phỏng vấn (HR)';
+    if (!sender || sender.userRole !== 'INTERVIEWER') {
+      return {
+        success: false,
+        code: 'FORBIDDEN',
+        message: 'Chỉ người phỏng vấn (HR) mới có quyền kết thúc cuộc họp.',
+      };
+    }
 
-    // Broadcast room-ended event to ALL participants in the room
-    this.server.to(`room:${roomId}`).emit('room-ended', {
-      endedBy: senderName,
-      message: 'Buổi phỏng vấn đã được người phỏng vấn kết thúc.',
-    });
+    const senderName = sender.userName || 'Người phỏng vấn (HR)';
 
+    this.broadcastRoomEnded(roomId, senderName);
     this.logger.log(
       `[InterviewRoom] Room ${roomId} was ended by ${senderName} (${client.id}). Cleaned up.`,
     );
-
-    // Clean up room memory and pending timer
-    this.cancelRoomAutoClose(roomId);
-    this.rooms.delete(roomId);
 
     // Update database status
     try {
@@ -429,6 +570,7 @@ export class InterviewRoomGateway
 
       if (roomParticipants.size === 0) {
         this.rooms.delete(roomId);
+        this.roomChats.delete(roomId);
         this.cancelRoomAutoClose(roomId);
         this.logger.log(`[InterviewRoom] Room ${roomId} cleaned up.`);
       }

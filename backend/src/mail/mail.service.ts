@@ -362,13 +362,19 @@ export class MailService {
   async sendPremiumSuccessEmail(data: {
     userEmail: string;
     userName: string;
+    userRole?: string;
     orderCode: number;
     planType: string;
     billingCycle: string;
     durationDays: number;
     amount: number;
     expiryDate: string;
+    paidAt?: string;
     transactionReference?: string;
+    vatInvoiceRequested?: boolean;
+    vatCompanyName?: string | null;
+    vatTaxCode?: string | null;
+    vatAddress?: string | null;
   }) {
     const isCandidate = data.planType === 'CANDIDATE_PREMIUM';
     const planName = isCandidate ? 'CANDIDATE PREMIUM' : 'HR ENTERPRISE';
@@ -377,19 +383,37 @@ export class MailService {
       : 'HR Premium Enterprise';
 
     const cycleTextMap: Record<string, string> = {
-      monthly: '1 Tháng',
-      semi_annual: '6 Tháng (Ưu đãi 15%)',
-      annual: '1 Năm (Ưu đãi 33% ⭐)',
+      monthly: '1 tháng',
+      semi_annual: '6 tháng (ưu đãi 15%)',
+      annual: '1 năm (ưu đãi 33%)',
     };
 
-    const frontendUrl = process.env.URL_FRONTEND || 'http://localhost:5173';
+    const frontendUrl = (
+      process.env.URL_FRONTEND || 'http://localhost:5173'
+    ).replace(/\/$/, '');
     const actionUrl = isCandidate
       ? `${frontendUrl}/my-cv`
       : `${frontendUrl}/dashboard?tab=jobs`;
+    const isHrRole = data.userRole === 'HR';
+    const invoiceUrl = isHrRole
+      ? `${frontendUrl}/dashboard?tab=payments&orderCode=${data.orderCode}&openInvoice=true`
+      : `${frontendUrl}/payment-history?orderCode=${data.orderCode}&openInvoice=true`;
+
+    const hasVat = Boolean(
+      data.vatInvoiceRequested &&
+        (data.vatCompanyName || data.vatTaxCode),
+    );
+    const paidAtText = data.paidAt
+      ? new Date(data.paidAt).toLocaleString('vi-VN')
+      : new Date().toLocaleString('vi-VN');
+
+    const subject = hasVat
+      ? `[TalentPulse] Xác nhận thanh toán ${planTitle} & Hóa đơn VAT (#${data.orderCode})`
+      : `[TalentPulse] Xác nhận nâng cấp ${planTitle} (#${data.orderCode})`;
 
     await this.mailerService.sendMail({
       to: data.userEmail,
-      subject: `👑 [TalentPulse] Xác nhận nâng cấp ${planTitle} thành công (Đơn #${data.orderCode})`,
+      subject,
       template: 'premium-success',
       context: {
         userName: data.userName,
@@ -401,8 +425,14 @@ export class MailService {
         durationDays: data.durationDays,
         formattedAmount: Number(data.amount).toLocaleString('vi-VN'),
         expiryDate: data.expiryDate,
-        transactionReference: data.transactionReference,
+        paidAtText,
+        transactionReference: data.transactionReference || '',
         actionUrl,
+        invoiceUrl,
+        vatInvoiceRequested: hasVat,
+        vatCompanyName: data.vatCompanyName || '',
+        vatTaxCode: data.vatTaxCode || '',
+        vatAddress: data.vatAddress || '',
       },
     });
   }

@@ -30,11 +30,9 @@ import {
 import { CVParseStatus } from 'src/usercvs/cv-parse-status';
 import { Job as RecruitmentJob } from 'src/jobs/entities/job.entity';
 import { Company } from 'src/companies/entities/company.entity';
-import {
-  Application,
-  ApplicationStatus,
-} from 'src/applications/entities/application.entity';
+import { Application } from 'src/applications/entities/application.entity';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
+import { isEligibleAiMatchApplicationStatus } from './hr-matching-analysis';
 import { User, PremiumPlan } from 'src/users/entities/user.entity';
 import { Role } from 'src/decorator/customize';
 
@@ -247,13 +245,6 @@ function skills(value: unknown): string[] {
     : [];
 }
 
-const RANKABLE_APPLICATION_STATUSES = new Set<ApplicationStatus>([
-  ApplicationStatus.PENDING,
-  ApplicationStatus.REVIEWING,
-  ApplicationStatus.CONSIDERING,
-  ApplicationStatus.APPROVED,
-]);
-
 @Processor('cv-processing')
 export class CVProcessingProcessor {
   private readonly logger = new Logger(CVProcessingProcessor.name);
@@ -383,7 +374,7 @@ export class CVProcessingProcessor {
       application._id === data.applicationId &&
         !application.isDeleted &&
         !application.deletedAt &&
-        RANKABLE_APPLICATION_STATUSES.has(application.status) &&
+        isEligibleAiMatchApplicationStatus(application.status) &&
         applicationTargetMatches &&
         application.jobId === data.jobId &&
         application.userId === data.userId &&
@@ -785,6 +776,7 @@ export class CVProcessingProcessor {
       {
         status: CVProcessingStatus.PENDING,
         matchScore: 0,
+        errorMessage: null,
         contentHash: data.contentHash,
         jobSourceVersion: data.jobSourceVersion,
       },

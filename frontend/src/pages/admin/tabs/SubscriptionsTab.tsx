@@ -12,14 +12,28 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { adminApi, type AdminSubscriptionItem, type AdminPackageItem } from '../../../lib/adminApi';
+import { AdminPagination } from '../../../components/admin/AdminPagination';
+import { extractPaginatedList } from '../../../lib/adminPagination';
+import {
+  adminApi,
+  type AdminSubscriptionItem,
+  type AdminPackageItem,
+  type AdminPaginationMeta,
+} from '../../../lib/adminApi';
 
 interface SubscriptionsTabProps {
   subscriptions?: AdminSubscriptionItem[];
   isLoading?: boolean;
-  onExtend?: (userId: string, additionalDays: number, note?: string, packageId?: string) => Promise<void>;
-  onCancel?: (userId: string, reason?: string) => Promise<void>;
+  onExtend?: (userId: string, additionalDays: number, packageId?: string) => Promise<void>;
+  onCancel?: (userId: string) => Promise<void>;
 }
+
+const DEFAULT_META: AdminPaginationMeta = {
+  current: 1,
+  pageSize: 15,
+  pages: 1,
+  total: 0,
+};
 
 export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
   subscriptions: initialSubscriptions,
@@ -30,20 +44,43 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
   const { accessToken } = useAuth();
   const { success, error, info } = useToast();
 
+  const isControlled = initialSubscriptions !== undefined;
   const [subscriptions, setSubscriptions] = useState<AdminSubscriptionItem[]>(
     initialSubscriptions || [],
   );
+  const [meta, setMeta] = useState<AdminPaginationMeta>(DEFAULT_META);
+  const [page, setPage] = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | 'USER' | 'HR'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'EXPIRED'>('ALL');
   const [isLoading, setIsLoading] = useState<boolean>(
     initialLoading !== undefined ? initialLoading : !initialSubscriptions,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   const fetchSubscriptions = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken || isControlled) return;
     try {
       setIsLoading(true);
-      const data = await adminApi.getSubscriptions(accessToken, { pageSize: 100 });
-      setSubscriptions(data);
+      const res = await adminApi.getSubscriptions(accessToken, {
+        current: page,
+        pageSize: 15,
+        role: roleFilter === 'ALL' ? undefined : roleFilter,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        search: debouncedSearch || undefined,
+      });
+      const normalized = extractPaginatedList(res, page, 15);
+      setSubscriptions(normalized.result);
+      setMeta(normalized.meta);
     } catch (err: any) {
       console.error('Failed to load subscriptions', err);
       error(err.message || 'Không thể tải danh sách thuê bao');
@@ -51,7 +88,7 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [accessToken, error]);
+  }, [accessToken, isControlled, page, roleFilter, statusFilter, debouncedSearch, error]);
 
   useEffect(() => {
     if (initialSubscriptions !== undefined) {
@@ -61,24 +98,23 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
     fetchSubscriptions();
   }, [initialSubscriptions, fetchSubscriptions]);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'ALL' | 'USER' | 'HR'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'EXPIRED'>('ALL');
-
   // Extend Modal State
   const [extendModalUser, setExtendModalUser] = useState<AdminSubscriptionItem | null>(null);
   const [extendDays, setExtendDays] = useState<number>(30);
   const [packages, setPackages] = useState<AdminPackageItem[]>([]);
   const [packageId, setPackageId] = useState('');
   useEffect(() => {
-    if (accessToken) adminApi.getAllPackages(accessToken).then(setPackages).catch(() => error('Không thể tải gói thuê bao'));
+    if (accessToken) {
+      adminApi
+        .getAllPackages(accessToken)
+        .then((pkgs) => setPackages(Array.isArray(pkgs) ? pkgs : []))
+        .catch(() => error('Không thể tải gói thuê bao'));
+    }
   }, [accessToken, error]);
-  const [extendNote, setExtendNote] = useState<string>('');
   const [isSubmittingExtend, setIsSubmittingExtend] = useState(false);
 
   // Cancel Modal State
   const [cancelModalUser, setCancelModalUser] = useState<AdminSubscriptionItem | null>(null);
-  const [cancelReason, setCancelReason] = useState<string>('');
   const [isSubmittingCancel, setIsSubmittingCancel] = useState(false);
 
   const handleConfirmExtend = async (e: React.FormEvent) => {
@@ -87,14 +123,13 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
     try {
       setIsSubmittingExtend(true);
       if (externalExtend) {
-        await externalExtend(extendModalUser._id, extendDays, extendNote, packageId);
+        await externalExtend(extendModalUser._id, extendDays, packageId || undefined);
       } else if (accessToken) {
-        await adminApi.extendSubscription(accessToken, extendModalUser._id, extendDays, extendNote, packageId);
+        await adminApi.extendSubscription(accessToken, extendModalUser._id, extendDays, packageId || undefined);
         success(`Đã gia hạn thành công thêm ${extendDays} ngày cho người dùng`);
         fetchSubscriptions();
       }
       setExtendModalUser(null);
-      setExtendNote('');
     } catch (err: any) {
       error(err.message || 'Gia hạn thất bại');
     } finally {
@@ -108,14 +143,13 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
     try {
       setIsSubmittingCancel(true);
       if (externalCancel) {
-        await externalCancel(cancelModalUser._id, cancelReason);
+        await externalCancel(cancelModalUser._id);
       } else if (accessToken) {
-        await adminApi.cancelSubscription(accessToken, cancelModalUser._id, cancelReason);
+        await adminApi.cancelSubscription(accessToken, cancelModalUser._id);
         info('Đã thu hồi gói Premium của người dùng');
         fetchSubscriptions();
       }
       setCancelModalUser(null);
-      setCancelReason('');
     } catch (err: any) {
       error(err.message || 'Hủy gói thất bại');
     } finally {
@@ -128,23 +162,28 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
     fetchSubscriptions();
   };
 
-  const filteredSubscriptions = subscriptions.filter((sub) => {
-    const matchSearch =
-      sub.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      sub.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (sub.companyName && sub.companyName.toLowerCase().includes(searchTerm.toLowerCase()));
+  const filteredSubscriptions = isControlled
+    ? subscriptions.filter((sub) => {
+        const displayName = (sub.name || '').toLowerCase();
+        const emailText = (sub.email || '').toLowerCase();
+        const query = searchTerm.toLowerCase();
+        const matchSearch =
+          displayName.includes(query) ||
+          emailText.includes(query) ||
+          Boolean(sub.companyName && sub.companyName.toLowerCase().includes(query));
 
-    const matchRole = roleFilter === 'ALL' || sub.role === roleFilter;
+        const matchRole = roleFilter === 'ALL' || sub.role === roleFilter;
 
-    const matchStatus =
-      statusFilter === 'ALL'
-        ? true
-        : statusFilter === 'ACTIVE'
-        ? !sub.isExpired
-        : sub.isExpired;
+        const matchStatus =
+          statusFilter === 'ALL'
+            ? true
+            : statusFilter === 'ACTIVE'
+            ? !sub.isExpired
+            : sub.isExpired;
 
-    return matchSearch && matchRole && matchStatus;
-  });
+        return matchSearch && matchRole && matchStatus;
+      })
+    : subscriptions;
 
   if (isLoading && subscriptions.length === 0) {
     return (
@@ -176,7 +215,10 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
           <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
-              onClick={() => setRoleFilter('ALL')}
+              onClick={() => {
+                setRoleFilter('ALL');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 roleFilter === 'ALL'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
@@ -187,7 +229,10 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setRoleFilter('USER')}
+              onClick={() => {
+                setRoleFilter('USER');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 roleFilter === 'USER'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
@@ -198,7 +243,10 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setRoleFilter('HR')}
+              onClick={() => {
+                setRoleFilter('HR');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 roleFilter === 'HR'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
@@ -212,7 +260,10 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
           <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
-              onClick={() => setStatusFilter('ALL')}
+              onClick={() => {
+                setStatusFilter('ALL');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'ALL'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
@@ -223,7 +274,10 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter('ACTIVE')}
+              onClick={() => {
+                setStatusFilter('ACTIVE');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'ACTIVE'
                   ? 'bg-emerald-50 text-emerald-700 shadow-xs dark:bg-emerald-950/50 dark:text-emerald-300'
@@ -234,7 +288,10 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter('EXPIRED')}
+              onClick={() => {
+                setStatusFilter('EXPIRED');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'EXPIRED'
                   ? 'bg-rose-50 text-rose-700 shadow-xs dark:bg-rose-950/50 dark:text-rose-300'
@@ -297,12 +354,12 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
                             />
                           ) : (
                             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-600 font-bold dark:bg-slate-800 dark:text-slate-300">
-                              {sub.name.charAt(0).toUpperCase()}
+                              {(sub.name || sub.email || '?').charAt(0).toUpperCase()}
                             </div>
                           )}
                           <div>
                             <p className="font-bold text-slate-900 dark:text-white">
-                              {sub.name}
+                              {sub.name || 'Người dùng'}
                             </p>
                             <p className="text-[11px] text-slate-400">{sub.email}</p>
                             {isHR && sub.companyName && (
@@ -372,10 +429,16 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            const targetPlanType = sub.role === 'HR' ? 'HR_PREMIUM' : 'CANDIDATE_PREMIUM';
+                            const activeMatch = packages.find(
+                              (pkg) =>
+                                pkg.isActive &&
+                                pkg.planType === targetPlanType &&
+                                pkg._id === sub.premiumPackageId,
+                            );
                             setExtendModalUser(sub);
-                            setPackageId(sub.premiumPackageId || '');
+                            setPackageId(activeMatch ? activeMatch._id : '');
                             setExtendDays(30);
-                            setExtendNote('');
                           }}
                           className="inline-flex items-center gap-1 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary hover:bg-primary/20 dark:bg-primary/20 dark:text-primary-light transition cursor-pointer"
                         >
@@ -387,7 +450,6 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
                           type="button"
                           onClick={() => {
                             setCancelModalUser(sub);
-                            setCancelReason('');
                           }}
                           className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 transition cursor-pointer"
                         >
@@ -401,6 +463,14 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
             </tbody>
           </table>
         </div>
+        {!isControlled && (
+          <AdminPagination
+            meta={meta}
+            itemLabel="thuê bao"
+            disabled={isLoading}
+            onPageChange={(nextPage) => setPage(nextPage)}
+          />
+        )}
       </div>
 
       {/* Extend Modal */}
@@ -412,16 +482,30 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
               Gia Hạn Gói Premium Thủ Công
             </h3>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Gia hạn cho: <strong>{extendModalUser.name}</strong> ({extendModalUser.email})
+              Gia hạn cho: <strong>{extendModalUser.name || extendModalUser.email}</strong> ({extendModalUser.email})
             </p>
 
             <form onSubmit={handleConfirmExtend} className="mt-4 space-y-4 text-xs">
-              <label>Gói áp dụng / sửa liên kết thuê bao
-                <select required value={packageId} onChange={(e) => setPackageId(e.target.value)} className="w-full rounded-xl border p-2 dark:bg-slate-800">
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Gói áp dụng / sửa liên kết thuê bao
+                </label>
+                <select
+                  required
+                  value={packageId}
+                  onChange={(e) => setPackageId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                >
                   <option value="">Chọn gói cụ thể</option>
-                  {packages.filter((pkg) => pkg.isActive && pkg.planType === (extendModalUser.role === 'HR' ? 'HR_PREMIUM' : 'CANDIDATE_PREMIUM')).map((pkg) => <option key={pkg._id} value={pkg._id}>{pkg.name} ({pkg.code})</option>)}
+                  {packages
+                    .filter((pkg) => pkg.isActive && pkg.planType === (extendModalUser.role === 'HR' ? 'HR_PREMIUM' : 'CANDIDATE_PREMIUM'))
+                    .map((pkg) => (
+                      <option key={pkg._id} value={pkg._id}>
+                        {pkg.name} ({pkg.code})
+                      </option>
+                    ))}
                 </select>
-              </label>
+              </div>
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                   Số ngày muốn cộng thêm:
@@ -450,19 +534,6 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
                   onChange={(e) => setExtendDays(Number(e.target.value))}
                   placeholder="Hoặc tự nhập số ngày..."
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-primary dark:border-slate-800 dark:bg-slate-800 dark:text-primary-light"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Ghi chú quản trị (Lý do gia hạn):
-                </label>
-                <textarea
-                  rows={3}
-                  value={extendNote}
-                  onChange={(e) => setExtendNote(e.target.value)}
-                  placeholder="VD: Khách hàng mua qua chuyển khoản trực tiếp, hoặc chương trình tri ân..."
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white"
                 />
               </div>
 
@@ -497,24 +568,10 @@ export const SubscriptionsTab: React.FC<SubscriptionsTabProps> = ({
             </h3>
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               Bạn có chắc chắn muốn hủy kích hoạt gói Premium của người dùng{' '}
-              <strong>{cancelModalUser.name}</strong> ({cancelModalUser.email})? Người dùng sẽ bị mất ngay lập tức các đặc quyền VIP.
+              <strong>{cancelModalUser.name || cancelModalUser.email}</strong> ({cancelModalUser.email})? Người dùng sẽ bị mất ngay lập tức các quyền lợi Premium.
             </p>
 
             <form onSubmit={handleConfirmCancel} className="mt-4 space-y-4 text-xs">
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Lý do thu hồi gói:
-                </label>
-                <textarea
-                  rows={3}
-                  required
-                  value={cancelReason}
-                  onChange={(e) => setCancelReason(e.target.value)}
-                  placeholder="VD: Yêu cầu hoàn tiền từ PayOS, vi phạm chính sách đăng tin spam..."
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
                 <button
                   type="button"

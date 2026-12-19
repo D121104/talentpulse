@@ -6,12 +6,32 @@ import { AuthLayout } from './AuthLayout';
 import { ApiError, getGoogleLoginUrl } from '../../lib/api';
 import { useAuth } from '../../auth/AuthContext';
 
-function getDestination(user: { role: string; isApproved?: boolean }) {
+function resolveSafeRedirect(redirectParam: string | null, role: string): string | null {
+  if (!redirectParam || !redirectParam.startsWith('/') || redirectParam.startsWith('//')) {
+    return null;
+  }
+  if (role === 'HR' && redirectParam === '/premium') {
+    return '/dashboard?tab=premium';
+  }
+  return redirectParam;
+}
+
+function getDestination(
+  user: { role: string; isApproved?: boolean },
+  redirectParam: string | null,
+) {
   if (user.role === 'ADMIN') {
     return '/admin/dashboard';
   }
+  if (user.role === 'HR' && !user.isApproved) {
+    return '/pending-approval';
+  }
+  const safeRedirect = resolveSafeRedirect(redirectParam, user.role);
+  if (safeRedirect) {
+    return safeRedirect;
+  }
   if (user.role === 'HR') {
-    return !user.isApproved ? '/pending-approval' : '/dashboard';
+    return '/dashboard';
   }
   return '/';
 }
@@ -29,6 +49,7 @@ export default function LoginPage() {
   const queryParams = new URLSearchParams(location.search);
   const registered = queryParams.get('registered');
   const queryError = queryParams.get('error');
+  const redirectParam = queryParams.get('redirect');
 
   useEffect(() => {
     if (queryError) {
@@ -43,7 +64,7 @@ export default function LoginPage() {
 
     try {
       const session = await login({ email, password });
-      navigate(getDestination(session.user), { replace: true });
+      navigate(getDestination(session.user, redirectParam), { replace: true });
     } catch (submissionError) {
       setError(
         submissionError instanceof ApiError

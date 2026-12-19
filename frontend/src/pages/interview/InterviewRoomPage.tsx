@@ -24,13 +24,27 @@ import {
   Power,
   LogOut,
   AlertTriangle,
+  Wifi,
+  Monitor,
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { employerApi, InterviewRoundItem } from '../../lib/employerApi';
-import { getInterviewRoomSocket } from '../../lib/socket';
+import {
+  disconnectInterviewRoomSocket,
+  getInterviewRoomSocket,
+} from '../../lib/socket';
+import {
+  buildRtcConfiguration,
+  getAudioConstraints,
+  isPolitePeer,
+  segmentChatMessageWithLinks,
+  tuneOpusSdp,
+} from '../../lib/interviewRoomUtils';
 
 interface ChatMessage {
+  id?: string;
+  senderId?: string;
   message: string;
   senderSocketId: string;
   senderName: string;
@@ -48,65 +62,17 @@ interface PeerInfo {
   isMuted: boolean;
   isCameraOff: boolean;
   isScreenSharing?: boolean;
+  screenStreamId?: string | null;
+  screenTrackId?: string | null;
   isSpeaking?: boolean;
+  connectionState?: RTCIceConnectionState;
   stream?: MediaStream;
+  screenStream?: MediaStream;
 }
 
-const ICE_SERVERS: RTCConfiguration = {
-  iceServers: [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ],
-};
-
-// Optimal audio constraints for crystal clear studio speech, preserving natural vocal resonance and word endings
-const getAudioConstraints = (deviceId?: string): MediaTrackConstraints => ({
-  deviceId: deviceId ? { exact: deviceId } : undefined,
-  echoCancellation: { ideal: true },
-  noiseSuppression: { ideal: true },
-  autoGainControl: { ideal: true },
-  channelCount: { ideal: 1 },
-  sampleRate: { ideal: 48000 },
-  sampleSize: { ideal: 16 },
-  // Advanced Chromium flags: preserves chest resonance/decay without clipping syllables or crackling
-  googEchoCancellation: true,
-  googAutoGainControl: true,
-  googNoiseSuppression: true,
-  googHighpassFilter: false, // Prevents cutting off natural voice warmth & tail decay
-  googTypingNoiseDetection: true,
-  googAudioMirroring: false,
-} as any);
-
-// Optimize Opus SDP parameters for crystal clear voice without crackling or syllable dropouts
-function tuneOpusSdp(sdp: string): string {
-  let newSdp = sdp;
-  if (newSdp.includes('opus/48000')) {
-    // 1. minptime=20;ptime=20;maxptime=40: standard 20ms packet frames eliminate buffer underruns, popping, and crackles
-    // 2. useinbandfec=1: in-band Forward Error Correction heals jitter and packet loss automatically
-    // 3. usedtx=0: continuous packet transmission so word endings and natural vocal decay are NEVER clipped
-    // 4. maxaveragebitrate=64000: optimal 64 kbps speech clarity
-    // 5. stereo=0;sprop-stereo=0: mono speech eliminates phase comb filtering
-    // 6. cbr=0: variable bitrate for natural dynamic voice range
-    const opusParams =
-      'minptime=20;ptime=20;maxptime=40;useinbandfec=1;maxaveragebitrate=64000;stereo=0;sprop-stereo=0;usedtx=0;cbr=0';
-    newSdp = newSdp.replace(
-      /a=fmtp:(\d+) [^\r\n]+/g,
-      (match, pt) => {
-        if (newSdp.includes(`a=rtpmap:${pt} opus/48000`)) {
-          return `a=fmtp:${pt} ${opusParams}`;
-        }
-        return match;
-      },
-    );
-    if (!newSdp.includes('useinbandfec=1')) {
-      newSdp = newSdp.replace(
-        /a=rtpmap:(\d+) opus\/48000\/2/g,
-        `a=rtpmap:$1 opus/48000/2\r\na=fmtp:$1 ${opusParams}`,
-      );
-    }
-  }
-  return newSdp;
-}
+const RTC_CONFIG: RTCConfiguration = buildRtcConfiguration(
+  import.meta.env.VITE_WEBRTC_ICE_SERVERS,
+);
 
 export default function InterviewRoomPage() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -118,6 +84,8 @@ export default function InterviewRoomPage() {
   const [userRoleInRoom, setUserRoleInRoom] = useState<'INTERVIEWER' | 'CANDIDATE'>('CANDIDATE');
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [mediaPermissionError, setMediaPermissionError] = useState<string | null>(null);
+  const [mediaRetryNonce, setMediaRetryNonce] = useState(0);
 
   // Local media state
   const [hasCamera, setHasCamera] = useState(true);
@@ -125,11 +93,13 @@ export default function InterviewRoomPage() {
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
 
-  // Audio output / input devices (Zoom-like audio selector)
+  // Audio / Video devices (Zoom-like selector)
   const [audioInputDevices, setAudioInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [audioOutputDevices, setAudioOutputDevices] = useState<MediaDeviceInfo[]>([]);
+  const [videoInputDevices, setVideoInputDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedMicId, setSelectedMicId] = useState<string>('');
   const [selectedSpeakerId, setSelectedSpeakerId] = useState<string>('');
+  const [selectedCameraId, setSelectedCameraId] = useState<string>('');
   const [isAudioSettingsOpen, setIsAudioSettingsOpen] = useState(false);
   const [isTestingSpeaker, setIsTestingSpeaker] = useState(false);
   const [audioAutoplayBlocked, setAudioAutoplayBlocked] = useState(false);
@@ -167,21 +137,36 @@ export default function InterviewRoomPage() {
   const remoteAudioElementsRef = useRef<Map<string, HTMLAudioElement>>(new Map());
   // Dedicated MediaStream containing only audio tracks for each remote participant
   const remoteAudioStreamsRef = useRef<Map<string, MediaStream>>(new Map());
-  // Combined MediaStream for UI video rendering
+  // Combined MediaStream for UI camera rendering
   const remoteCombinedStreamsRef = useRef<Map<string, MediaStream>>(new Map());
+  // Separate MediaStream for remote screen sharing (dual stream with camera)
+  const remoteScreenStreamsRef = useRef<Map<string, MediaStream>>(new Map());
   // Remote audio analyzers for speaking indicators
   const remoteAudioAnalysersRef = useRef<
     Map<string, { ctx: AudioContext; analyser: AnalyserNode; interval: any }>
   >(new Map());
+  // Track separate RTCRtpSender for screen sharing per peer so camera stays intact
+  const screenSendersRef = useRef<Map<string, RTCRtpSender>>(new Map());
+  // Perfect negotiation guards per peer
+  const makingOfferRef = useRef<{ [socketId: string]: boolean }>({});
+  const ignoreOfferRef = useRef<{ [socketId: string]: boolean }>({});
+  // Clock drift offset: serverNow - Date.now()
+  const serverClockOffsetRef = useRef<number>(0);
 
-  // Remote streams: socketId -> MediaStream
+  // Remote streams: socketId -> PeerInfo
   const [remotePeers, setRemotePeers] = useState<{ [socketId: string]: PeerInfo }>({});
+  const remotePeersRef = useRef<{ [socketId: string]: PeerInfo }>({});
+  useEffect(() => {
+    remotePeersRef.current = remotePeers;
+  }, [remotePeers]);
 
-  // Local media stream ref
+  // Local media stream refs
   const localStreamRef = useRef<MediaStream | null>(null);
   const localVideoRef = useRef<HTMLVideoElement | null>(null);
+  const localScreenVideoRef = useRef<HTMLVideoElement | null>(null);
   const screenTrackRef = useRef<MediaStreamTrack | null>(null);
   const isStreamInitializedRef = useRef(false);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
 
   // Socket
   const socketRef = useRef<any>(null);
@@ -224,6 +209,11 @@ export default function InterviewRoomPage() {
     selectedSpeakerIdRef.current = selectedSpeakerId;
   }, [selectedSpeakerId]);
 
+  const selectedCameraIdRef = useRef(selectedCameraId);
+  useEffect(() => {
+    selectedCameraIdRef.current = selectedCameraId;
+  }, [selectedCameraId]);
+
   const displayStreamRef = useRef<MediaStream | null>(null);
 
   const userRef = useRef(user);
@@ -236,17 +226,35 @@ export default function InterviewRoomPage() {
     userRoleInRoomRef.current = userRoleInRoom;
   }, [userRoleInRoom]);
 
-  // Synchronize local video element srcObject whenever streams or share status change
+  // Synchronize local camera video element strictly with local camera stream
   useEffect(() => {
     if (localVideoRef.current) {
-      const targetStream = isScreenSharing
-        ? (displayStreamRef.current || (screenTrackRef.current ? new MediaStream([screenTrackRef.current]) : null))
-        : (hasCamera && !isCameraOff ? localStreamRef.current : null);
-      if (targetStream && localVideoRef.current.srcObject !== targetStream) {
+      const targetStream = hasCamera && !isCameraOff ? localStreamRef.current : null;
+      if (localVideoRef.current.srcObject !== targetStream) {
         localVideoRef.current.srcObject = targetStream;
       }
     }
-  }, [isScreenSharing, hasCamera, isCameraOff, pinnedId]);
+  }, [hasCamera, isCameraOff, pinnedId]);
+
+  // Synchronize local screen share preview video element strictly with display stream
+  useEffect(() => {
+    if (localScreenVideoRef.current) {
+      const targetScreenStream = isScreenSharing
+        ? displayStreamRef.current ||
+          (screenTrackRef.current ? new MediaStream([screenTrackRef.current]) : null)
+        : null;
+      if (localScreenVideoRef.current.srcObject !== targetScreenStream) {
+        localScreenVideoRef.current.srcObject = targetScreenStream;
+      }
+    }
+  }, [isScreenSharing, pinnedId]);
+
+  // Auto-scroll chat drawer when messages arrive or drawer opens
+  useEffect(() => {
+    if (isChatOpen && chatEndRef.current) {
+      chatEndRef.current.scrollIntoView?.({ behavior: 'smooth' });
+    }
+  }, [chatMessages.length, isChatOpen]);
 
   const cleanupAudioDetection = useCallback(() => {
     if (audioIntervalRef.current) {
@@ -335,10 +343,18 @@ export default function InterviewRoomPage() {
     if (!roomId || !accessToken) return;
 
     let isMounted = true;
+    setErrorMessage(null);
+    setMediaPermissionError(null);
     employerApi
       .getInterviewRoom(roomId, accessToken)
       .then((data) => {
         if (!isMounted) return;
+        if (data.serverNow) {
+          const serverMs = new Date(data.serverNow).getTime();
+          if (!Number.isNaN(serverMs)) {
+            serverClockOffsetRef.current = serverMs - Date.now();
+          }
+        }
         setRound(data.round);
         setUserRoleInRoom(data.userRoleInRoom);
         setIsLoading(false);
@@ -367,11 +383,14 @@ export default function InterviewRoomPage() {
   useEffect(() => {
     if (!round?.scheduledEndAt) return;
     const checkEndTime = () => {
-      const now = new Date().getTime();
+      const now = Date.now() + serverClockOffsetRef.current;
       const end = new Date(round.scheduledEndAt).getTime();
       if (now >= end && !isMeetingEndedModalOpen) {
         if (localStreamRef.current) {
           localStreamRef.current.getTracks().forEach((track) => track.stop());
+        }
+        if (displayStreamRef.current) {
+          displayStreamRef.current.getTracks().forEach((track) => track.stop());
         }
         if (screenTrackRef.current) {
           screenTrackRef.current.stop();
@@ -460,14 +479,17 @@ export default function InterviewRoomPage() {
     }
   }, [cleanupAudioDetection]);
 
-  // Enumerate Audio Devices (Zoom-like Device Picker)
-  const enumerateAudioDevices = useCallback(async () => {
+  // Enumerate Audio & Camera Devices (Zoom-like Device Picker)
+  const enumerateMediaDevices = useCallback(async () => {
     try {
+      if (!navigator.mediaDevices?.enumerateDevices) return;
       const devices = await navigator.mediaDevices.enumerateDevices();
       const mics = devices.filter((d) => d.kind === 'audioinput');
       const speakers = devices.filter((d) => d.kind === 'audiooutput');
+      const cameras = devices.filter((d) => d.kind === 'videoinput');
       setAudioInputDevices(mics);
       setAudioOutputDevices(speakers);
+      setVideoInputDevices(cameras);
 
       if (mics.length > 0 && !selectedMicIdRef.current) {
         setSelectedMicId(mics[0].deviceId);
@@ -475,8 +497,33 @@ export default function InterviewRoomPage() {
       if (speakers.length > 0 && !selectedSpeakerIdRef.current) {
         setSelectedSpeakerId(speakers[0].deviceId);
       }
+      if (cameras.length > 0 && !selectedCameraIdRef.current) {
+        setSelectedCameraId(cameras[0].deviceId);
+      }
     } catch (err) {
-      console.warn('Không thể liệt kê thiết bị âm thanh:', err);
+      console.warn('Không thể liệt kê thiết bị âm thanh/hình ảnh:', err);
+    }
+  }, []);
+
+  // Configure high-priority 128kbps Opus encoding on peer audio sender
+  const applyAudioSenderParams = useCallback(async (pc: RTCPeerConnection) => {
+    const audioSender =
+      pc.getSenders().find((s) => s.track?.kind === 'audio') ||
+      pc
+        .getTransceivers()
+        .find((t) => t.sender?.track?.kind === 'audio' || t.receiver?.track?.kind === 'audio')
+        ?.sender;
+    if (!audioSender) return;
+    try {
+      const params = audioSender.getParameters();
+      if (params.encodings && params.encodings.length > 0) {
+        params.encodings[0].maxBitrate = 128000;
+        params.encodings[0].networkPriority = 'high';
+        params.encodings[0].priority = 'high';
+        await audioSender.setParameters(params);
+      }
+    } catch {
+      // Browser may restrict updating sender parameters dynamically
     }
   }, []);
 
@@ -495,9 +542,14 @@ export default function InterviewRoomPage() {
     setSelectedMicId(deviceId);
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
-        audio: getAudioConstraints(deviceId),
+        audio: getAudioConstraints(deviceId || undefined),
       });
       const newAudioTrack = newStream.getAudioTracks()[0];
+      if (!newAudioTrack) return;
+
+      // Preserve user's current mute toggle across device swaps
+      newAudioTrack.enabled = !isMicMutedRef.current;
+
       if (localStreamRef.current) {
         const oldAudioTrack = localStreamRef.current.getAudioTracks()[0];
         if (oldAudioTrack) {
@@ -505,18 +557,75 @@ export default function InterviewRoomPage() {
           oldAudioTrack.stop();
         }
         localStreamRef.current.addTrack(newAudioTrack);
+      } else {
+        localStreamRef.current = newStream;
       }
 
-      Object.values(peersRef.current).forEach((pc) => {
-        const sender = pc.getSenders().find((s) => s.track?.kind === 'audio');
+      for (const pc of Object.values(peersRef.current)) {
+        const sender =
+          pc.getSenders().find((s) => s.track?.kind === 'audio') ||
+          pc
+            .getTransceivers()
+            .find((t) => t.sender?.track?.kind === 'audio' || t.receiver?.track?.kind === 'audio')
+            ?.sender;
         if (sender) {
-          sender.replaceTrack(newAudioTrack);
+          await sender.replaceTrack(newAudioTrack);
+          await applyAudioSenderParams(pc);
         }
-      });
+      }
 
       setupAudioDetection(localStreamRef.current || newStream);
     } catch (err) {
       console.error('Lỗi khi đổi microphone', err);
+      error('Không thể chuyển đổi microphone.');
+    }
+  };
+
+  // Select Video Input (Camera)
+  const handleSelectCamera = async (deviceId: string) => {
+    setSelectedCameraId(deviceId);
+    try {
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          deviceId: deviceId ? { exact: deviceId } : undefined,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 24, max: 30 },
+        },
+      });
+      const newVideoTrack = newStream.getVideoTracks()[0];
+      if (!newVideoTrack) return;
+
+      newVideoTrack.enabled = !isCameraOffRef.current;
+      setHasCamera(true);
+
+      if (localStreamRef.current) {
+        const oldVideoTrack = localStreamRef.current.getVideoTracks()[0];
+        if (oldVideoTrack) {
+          localStreamRef.current.removeTrack(oldVideoTrack);
+          oldVideoTrack.stop();
+        }
+        localStreamRef.current.addTrack(newVideoTrack);
+      }
+
+      for (const [socketId, pc] of Object.entries(peersRef.current)) {
+        const screenSender = screenSendersRef.current.get(socketId);
+        const camSender = pc
+          .getSenders()
+          .find((s) => s !== screenSender && s.track?.kind === 'video');
+        if (camSender) {
+          await camSender.replaceTrack(newVideoTrack);
+        } else if (localStreamRef.current) {
+          pc.addTrack(newVideoTrack, localStreamRef.current);
+        }
+      }
+
+      if (localVideoRef.current && localStreamRef.current && !isCameraOffRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+    } catch (err) {
+      console.error('Lỗi khi đổi camera:', err);
+      error('Không thể chuyển đổi thiết bị camera.');
     }
   };
 
@@ -587,64 +696,87 @@ export default function InterviewRoomPage() {
     };
   }, []);
 
-  // 4. Initialize Local Media Stream (with graceful camera fallback)
+  // 4. Initialize Local Media Stream (Microphone mandatory, Camera graceful fallback)
   const initLocalStream = useCallback(async () => {
     if (isStreamInitializedRef.current && localStreamRef.current) {
       return localStreamRef.current;
     }
 
+    setMediaPermissionError(null);
     let stream: MediaStream | null = null;
     let cameraWorking = true;
+
+    const audioConstraints = getAudioConstraints(selectedMicIdRef.current || undefined);
 
     try {
       // First attempt: Request both audio and video
       stream = await navigator.mediaDevices.getUserMedia({
-        audio: getAudioConstraints(),
+        audio: audioConstraints,
         video: {
+          deviceId: selectedCameraIdRef.current ? { exact: selectedCameraIdRef.current } : undefined,
           width: { ideal: 1280 },
           height: { ideal: 720 },
+          frameRate: { ideal: 24, max: 30 },
         },
       });
-    } catch (err: any) {
-      console.warn('Không thể bật camera, thử chuyển sang chỉ dùng microphone:', err);
+    } catch {
+      console.warn('Không thể bật camera, thử chuyển sang chỉ dùng microphone:');
       try {
-        // Fallback: Audio only if video is not available
+        // Fallback: Microphone only when camera is unavailable or blocked
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: getAudioConstraints(),
+          audio: audioConstraints,
           video: false,
         });
         cameraWorking = false;
         setHasCamera(false);
         setIsCameraOff(true);
         if (!isStreamInitializedRef.current) {
-          info('Thiết bị không có camera hoặc quyền video bị từ chối. Phòng họp hoạt động ở chế độ âm thanh.');
+          info('Thiết bị không có camera hoặc quyền video bị từ chối. Phòng họp hoạt động với micro.');
         }
       } catch (audioErr: any) {
         console.error('Không thể lấy microphone:', audioErr);
+        const errName = audioErr?.name || '';
+        const permissionMsg =
+          errName === 'NotAllowedError' || errName === 'PermissionDeniedError'
+            ? 'Trình duyệt đã từ chối quyền sử dụng Microphone. Phòng phỏng vấn yêu cầu bắt buộc có micro để trao đổi.'
+            : errName === 'NotFoundError' || errName === 'DevicesNotFoundError'
+            ? 'Không tìm thấy thiết bị Microphone. Vui lòng cắm micro hoặc tai nghe có mic rồi thử lại.'
+            : 'Không thể kết nối Microphone. Vui lòng kiểm tra thiết bị và cấp quyền micro trong trình duyệt.';
+        setMediaPermissionError(permissionMsg);
         error('Không thể kết nối micro. Vui lòng cấp quyền truy cập microphone trong trình duyệt.');
         return null;
       }
     }
 
+    const audioTrack = stream.getAudioTracks()[0];
+    if (!audioTrack) {
+      stream.getTracks().forEach((t) => t.stop());
+      setMediaPermissionError('Không thu được tín hiệu từ Microphone. Vui lòng kiểm tra thiết bị và thử lại.');
+      return null;
+    }
+
     isStreamInitializedRef.current = true;
     localStreamRef.current = stream;
     setHasCamera(cameraWorking);
+    if (cameraWorking) {
+      setIsCameraOff(false);
+    }
 
     if (localVideoRef.current && cameraWorking) {
       localVideoRef.current.srcObject = stream;
     }
 
     setupAudioDetection(stream);
-    void enumerateAudioDevices();
+    void enumerateMediaDevices();
     return stream;
-  }, [error, info, enumerateAudioDevices, setupAudioDetection]);
+  }, [error, info, enumerateMediaDevices, setupAudioDetection]);
 
   // Helper to drain pending ICE candidates
   const drainIceCandidates = (socketId: string, pc: RTCPeerConnection) => {
     const queued = pendingIceCandidatesRef.current[socketId] || [];
     for (const cand of queued) {
       try {
-        pc.addIceCandidate(new RTCIceCandidate(cand));
+        void pc.addIceCandidate(cand);
       } catch (err) {
         console.warn('Lỗi khi nạp queued ICE candidate', err);
       }
@@ -652,7 +784,54 @@ export default function InterviewRoomPage() {
     delete pendingIceCandidatesRef.current[socketId];
   };
 
-  // 5. WebRTC Peer Connection Helper
+  // Shared helper to create, tune Opus SDP, set local description, and emit WebRTC offer
+  const sendOfferToPeer = useCallback(
+    async (targetSocketId: string, pc: RTCPeerConnection, iceRestart = false) => {
+      const isPeerClosed = () =>
+        pc.connectionState === 'closed' || (pc.signalingState as string) === 'closed';
+      if (!socketRef.current || isPeerClosed()) return;
+      makingOfferRef.current[targetSocketId] = true;
+      try {
+        const offer = await pc.createOffer(iceRestart ? { iceRestart: true } : undefined);
+        const tunedOffer: RTCSessionDescriptionInit = {
+          type: offer.type,
+          sdp: tuneOpusSdp(offer.sdp || ''),
+        };
+        if (isPeerClosed()) return;
+        await pc.setLocalDescription(tunedOffer);
+        socketRef.current.emit('offer', {
+          toSocketId: targetSocketId,
+          offer: tunedOffer,
+          fromUser: {
+            userId: userRef.current?._id,
+            userName: userRef.current?.name,
+            userRole: userRoleInRoomRef.current,
+            hasVideo: hasCameraRef.current,
+            isScreenSharing: isScreenSharingRef.current,
+            screenStreamId: displayStreamRef.current?.id || null,
+            screenTrackId: screenTrackRef.current?.id || null,
+          },
+        });
+      } catch (err) {
+        console.warn('Lỗi khi tạo offer WebRTC', err);
+      } finally {
+        makingOfferRef.current[targetSocketId] = false;
+      }
+    },
+    [],
+  );
+
+  // Trigger renegotiation or ICE restart for a single peer
+  const renegotiatePeer = useCallback(
+    async (targetSocketId: string, iceRestart = false) => {
+      const pc = peersRef.current[targetSocketId];
+      if (!pc || makingOfferRef.current[targetSocketId]) return;
+      await sendOfferToPeer(targetSocketId, pc, iceRestart);
+    },
+    [sendOfferToPeer],
+  );
+
+  // 5. WebRTC Peer Connection Helper (Dual Stream: Camera + Screen Share separate)
   const createPeerConnection = useCallback(
     (targetSocketId: string) => {
       if (peersRef.current[targetSocketId]) {
@@ -662,44 +841,40 @@ export default function InterviewRoomPage() {
           // Ignore
         }
       }
+      screenSendersRef.current.delete(targetSocketId);
 
-      const pc = new RTCPeerConnection(ICE_SERVERS);
+      const pc = new RTCPeerConnection(RTC_CONFIG);
       peersRef.current[targetSocketId] = pc;
 
-      // Add local tracks to peer connection
-      // If screen sharing is active, prioritize screen sharing video track
-      if (screenTrackRef.current && screenTrackRef.current.readyState === 'live') {
-        const displayStream = displayStreamRef.current || new MediaStream([screenTrackRef.current]);
-        pc.addTrack(screenTrackRef.current, displayStream);
-        const audioTrack = localStreamRef.current?.getAudioTracks()[0];
-        if (audioTrack && localStreamRef.current) {
-          pc.addTrack(audioTrack, localStreamRef.current);
-        }
-      } else if (localStreamRef.current) {
+      // Add local camera & mic tracks without overwriting camera when sharing screen
+      if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((track) => {
           pc.addTrack(track, localStreamRef.current!);
         });
       }
 
-      // Prioritize audio sender packets in network scheduler
-      const audioSender = pc.getSenders().find((s) => s.track?.kind === 'audio');
-      if (audioSender) {
-        try {
-          const params = audioSender.getParameters();
-          if (params.encodings && params.encodings.length > 0) {
-            params.encodings[0].maxBitrate = 64000;
-            params.encodings[0].networkPriority = 'high';
-            params.encodings[0].priority = 'high';
-            void audioSender.setParameters(params);
-          }
-        } catch {
-          // Ignore
-        }
+      // If screen sharing is active, attach dedicated screen sender on top of camera
+      if (screenTrackRef.current && screenTrackRef.current.readyState === 'live') {
+        const displayStream = displayStreamRef.current || new MediaStream([screenTrackRef.current]);
+        const screenSender = pc.addTrack(screenTrackRef.current, displayStream);
+        screenSendersRef.current.set(targetSocketId, screenSender);
       }
 
+      // Configure 128kbps high-priority Opus audio sender
+      void applyAudioSenderParams(pc);
+
       pc.oniceconnectionstatechange = () => {
-        if (pc.iceConnectionState === 'failed') {
-          pc.restartIce();
+        const state = pc.iceConnectionState;
+        setRemotePeers((prev) => {
+          const existing = prev[targetSocketId];
+          if (!existing || existing.connectionState === state) return prev;
+          return {
+            ...prev,
+            [targetSocketId]: { ...existing, connectionState: state },
+          };
+        });
+        if (state === 'failed') {
+          void renegotiatePeer(targetSocketId, true);
         }
       };
 
@@ -713,23 +888,11 @@ export default function InterviewRoomPage() {
         }
       };
 
-      // Handle remote track received
+      // Handle remote track received (isolate Audio, Camera Video, and Screen Share Video)
       pc.ontrack = (event) => {
         const track = event.track;
 
-        // Apply 50ms playoutDelayHint to audio receiver to smooth out packet jitter without crackling
-        pc.getReceivers().forEach((receiver) => {
-          if (receiver.track?.kind === 'audio') {
-            if ('playoutDelayHint' in receiver) {
-              (receiver as any).playoutDelayHint = 0.05;
-            }
-            if ('jitterBufferDelayHint' in receiver) {
-              (receiver as any).jitterBufferDelayHint = 0.05;
-            }
-          }
-        });
-
-        // 1. Dedicated Audio Pipeline: isolate audio from video/screen share changes
+        // 1. Dedicated Audio Pipeline: isolate audio without forced fixed buffer clipping
         if (track.kind === 'audio') {
           let audioStream = remoteAudioStreamsRef.current.get(targetSocketId);
           if (!audioStream) {
@@ -764,11 +927,65 @@ export default function InterviewRoomPage() {
             audioEl?.play().catch(() => {});
           };
 
-          // Setup speaking detection for remote participant
+          // Run speaking meter only on audio track arrival
           setupRemoteAudioDetection(targetSocketId, audioStream);
         }
 
-        // 2. Combined Stream for Video & Screen Presentation Tiles
+        // 2. Determine whether incoming video track is Camera or Screen Share
+        const peerMeta = remotePeersRef.current[targetSocketId];
+        const streamId = event.streams?.[0]?.id;
+        const existingCamStream = remoteCombinedStreamsRef.current.get(targetSocketId);
+        const existingCamTrack = existingCamStream?.getVideoTracks()[0];
+
+        const matchesExplicitScreenIds = Boolean(
+          (peerMeta?.screenTrackId && track.id === peerMeta.screenTrackId) ||
+            (peerMeta?.screenStreamId && streamId === peerMeta.screenStreamId),
+        );
+        const isExtraVideoWhileSharing = Boolean(
+          peerMeta?.isScreenSharing &&
+            ((existingCamTrack && existingCamTrack.id !== track.id && existingCamTrack.readyState === 'live') ||
+              peerMeta?.isCameraOff ||
+              peerMeta?.hasVideo === false),
+        );
+        const isScreenTrack =
+          track.kind === 'video' && (matchesExplicitScreenIds || isExtraVideoWhileSharing);
+
+        if (isScreenTrack) {
+          const screenStream = new MediaStream([track]);
+          remoteScreenStreamsRef.current.set(targetSocketId, screenStream);
+
+          track.onended = () => {
+            remoteScreenStreamsRef.current.delete(targetSocketId);
+            setRemotePeers((prev) => {
+              const p = prev[targetSocketId];
+              if (!p) return prev;
+              const next = {
+                ...prev,
+                [targetSocketId]: { ...p, screenStream: undefined },
+              };
+              remotePeersRef.current = next;
+              return next;
+            });
+          };
+
+          setRemotePeers((prev) => {
+            const peer = prev[targetSocketId];
+            if (!peer) return prev;
+            const next = {
+              ...prev,
+              [targetSocketId]: {
+                ...peer,
+                isScreenSharing: true,
+                screenStream,
+              },
+            };
+            remotePeersRef.current = next;
+            return next;
+          });
+          return;
+        }
+
+        // 3. Camera Video + Audio metadata stream
         let combinedStream = remoteCombinedStreamsRef.current.get(targetSocketId);
         if (!combinedStream) {
           combinedStream = new MediaStream();
@@ -785,10 +1002,14 @@ export default function InterviewRoomPage() {
 
         setRemotePeers((prev) => {
           const peer = prev[targetSocketId];
-          if (!peer) {
-            return {
-              ...prev,
-              [targetSocketId]: {
+          const updated: PeerInfo = peer
+            ? {
+                ...peer,
+                stream: combinedStream,
+                hasVideo: combinedStream!.getVideoTracks().length > 0,
+                hasAudio: combinedStream!.getAudioTracks().length > 0,
+              }
+            : {
                 socketId: targetSocketId,
                 userId: '',
                 userName: 'Thành viên',
@@ -799,24 +1020,16 @@ export default function InterviewRoomPage() {
                 isCameraOff: combinedStream!.getVideoTracks().length === 0,
                 isScreenSharing: false,
                 stream: combinedStream,
-              },
-            };
-          }
-          return {
-            ...prev,
-            [targetSocketId]: {
-              ...peer,
-              stream: combinedStream,
-              hasVideo: combinedStream!.getVideoTracks().length > 0,
-              hasAudio: combinedStream!.getAudioTracks().length > 0,
-            },
-          };
+              };
+          const next = { ...prev, [targetSocketId]: updated };
+          remotePeersRef.current = next;
+          return next;
         });
       };
 
       return pc;
     },
-    [setupRemoteAudioDetection],
+    [applyAudioSenderParams, renegotiatePeer, setupRemoteAudioDetection],
   );
 
   // 6. Connect Socket & Join Room
@@ -824,91 +1037,260 @@ export default function InterviewRoomPage() {
     if (!roomId || !user?._id || !round?._id) return;
 
     let socket: any = null;
+    let isCancelled = false;
+
+    const audioElsMap = remoteAudioElementsRef.current;
+    const audioStreamsMap = remoteAudioStreamsRef.current;
+    const combinedStreamsMap = remoteCombinedStreamsRef.current;
+    const screenStreamsMap = remoteScreenStreamsRef.current;
+    const screenSendersMap = screenSendersRef.current;
+
+    const clearRemoteMaps = () => {
+      audioElsMap.forEach((el) => {
+        el.pause();
+        el.srcObject = null;
+      });
+      audioElsMap.clear();
+      audioStreamsMap.clear();
+      combinedStreamsMap.clear();
+      screenStreamsMap.clear();
+      screenSendersMap.clear();
+    };
+
+    const removePeerResources = (targetSocketId: string) => {
+      if (peersRef.current[targetSocketId]) {
+        peersRef.current[targetSocketId].close();
+        delete peersRef.current[targetSocketId];
+      }
+      delete makingOfferRef.current[targetSocketId];
+      delete ignoreOfferRef.current[targetSocketId];
+      screenSendersMap.delete(targetSocketId);
+      cleanupRemoteAudioDetection(targetSocketId);
+      const audioEl = audioElsMap.get(targetSocketId);
+      if (audioEl) {
+        audioEl.pause();
+        audioEl.srcObject = null;
+        audioElsMap.delete(targetSocketId);
+      }
+      audioStreamsMap.delete(targetSocketId);
+      combinedStreamsMap.delete(targetSocketId);
+      screenStreamsMap.delete(targetSocketId);
+      setPinnedId((prev) =>
+        prev === targetSocketId || prev === `screen:${targetSocketId}` ? null : prev,
+      );
+    };
+
+    // Immediately notify gateway if user closes tab / reloads browser
+    const handlePageLeave = () => {
+      try {
+        if (socketRef.current) {
+          socketRef.current.emit('leave-room');
+        }
+        Object.values(peersRef.current).forEach((pc) => pc.close());
+        peersRef.current = {};
+        disconnectInterviewRoomSocket();
+      } catch {
+        // Ignore teardown errors during page unload
+      }
+    };
+    window.addEventListener('pagehide', handlePageLeave);
+    window.addEventListener('beforeunload', handlePageLeave);
+
+    const handleConnect = () => {
+      const currentStream = localStreamRef.current;
+      if (!socket || !currentStream) return;
+      socket.emit('join-room', {
+        roomId,
+        userId: user._id,
+        userName: user.name,
+        userRole: userRoleInRoomRef.current,
+        hasVideo: currentStream.getVideoTracks().length > 0,
+        hasAudio: currentStream.getAudioTracks().length > 0,
+        isScreenSharing: isScreenSharingRef.current,
+        screenStreamId: displayStreamRef.current?.id || null,
+        screenTrackId: screenTrackRef.current?.id || null,
+      });
+    };
 
     initLocalStream().then((stream) => {
-      if (!stream) return;
+      if (!stream || isCancelled) return;
 
       socket = getInterviewRoomSocket();
       socketRef.current = socket;
 
-      const handleConnect = () => {
-        socket.emit('join-room', {
-          roomId,
-          userId: user._id,
-          userName: user.name,
-          userRole: userRoleInRoomRef.current,
-          hasVideo: stream.getVideoTracks().length > 0,
-          hasAudio: stream.getAudioTracks().length > 0,
-        });
-      };
-
+      // Always register connect listener so socket reconnects rejoin room automatically
+      socket.on('connect', handleConnect);
       if (socket.connected) {
         handleConnect();
-      } else {
-        socket.on('connect', handleConnect);
       }
 
-      // Receive existing participants list when joined
-      socket.on('room-users', async ({ participants }: { participants: any[] }) => {
-        const peersMap: { [socketId: string]: PeerInfo } = {};
-
-        for (const p of participants) {
-          peersMap[p.socketId] = p;
-          const pc = createPeerConnection(p.socketId);
-
-          if (p.isScreenSharing) {
-            setPinnedId(p.socketId);
+      // Receive existing participants & optional ephemeral room chat history when joined
+      socket.on(
+        'room-users',
+        async ({
+          participants,
+          chatHistory,
+          serverNow,
+        }: {
+          participants: any[];
+          chatHistory?: ChatMessage[];
+          serverNow?: string;
+        }) => {
+          if (serverNow) {
+            const serverMs = new Date(serverNow).getTime();
+            if (!Number.isNaN(serverMs)) {
+              serverClockOffsetRef.current = serverMs - Date.now();
+            }
+          }
+          if (Array.isArray(chatHistory) && chatHistory.length > 0) {
+            setChatMessages(chatHistory);
           }
 
-          // Initiate offer to existing participant
-          try {
-            const offer = await pc.createOffer();
-            const tunedOffer = new RTCSessionDescription({
-              type: offer.type,
-              sdp: tuneOpusSdp(offer.sdp || ''),
-            });
-            await pc.setLocalDescription(tunedOffer);
-            socket.emit('offer', {
-              toSocketId: p.socketId,
-              offer: tunedOffer,
-              fromUser: {
-                userId: user._id,
-                userName: user.name,
-                userRole: userRoleInRoomRef.current,
-              },
-            });
-          } catch (err) {
-            console.error('Lỗi khi tạo offer WebRTC', err);
+          // Deduplicate by userId and exclude self so stale sockets never linger
+          const dedupedByUser = new Map<string, PeerInfo>();
+          for (const p of participants || []) {
+            if (!p?.socketId || p.socketId === socket?.id) continue;
+            const key = p.userId || p.socketId;
+            dedupedByUser.set(key, p);
+          }
+
+          const peersMap: { [socketId: string]: PeerInfo } = {};
+          for (const p of dedupedByUser.values()) {
+            peersMap[p.socketId] = p;
+          }
+
+          for (const existingSocketId of Object.keys(peersRef.current)) {
+            if (!peersMap[existingSocketId]) {
+              removePeerResources(existingSocketId);
+            }
+          }
+
+          remotePeersRef.current = peersMap;
+          setRemotePeers(peersMap);
+
+          for (const p of Object.values(peersMap)) {
+            const pc = createPeerConnection(p.socketId);
+            if (p.isScreenSharing) {
+              setPinnedId(`screen:${p.socketId}`);
+            }
+            await sendOfferToPeer(p.socketId, pc);
+          }
+        },
+      );
+
+      // Another user joined (evict any stale socket belonging to same userId)
+      socket.on('user-joined', ({ participant }: { participant: any }) => {
+        if (!participant?.socketId || participant.socketId === socket?.id) return;
+
+        for (const [oldSocketId, existing] of Object.entries(remotePeersRef.current)) {
+          if (
+            oldSocketId !== participant.socketId &&
+            participant.userId &&
+            existing.userId === participant.userId
+          ) {
+            removePeerResources(oldSocketId);
           }
         }
 
-        setRemotePeers(peersMap);
+        if (participant.isScreenSharing) {
+          setPinnedId(`screen:${participant.socketId}`);
+        }
+        setRemotePeers((prev) => {
+          const next: { [socketId: string]: PeerInfo } = {};
+          for (const [sid, existing] of Object.entries(prev)) {
+            if (
+              sid !== participant.socketId &&
+              participant.userId &&
+              existing.userId === participant.userId
+            ) {
+              continue;
+            }
+            next[sid] = existing;
+          }
+          next[participant.socketId] = participant;
+          remotePeersRef.current = next;
+          return next;
+        });
       });
 
-      // Another user joined
-      socket.on('user-joined', ({ participant }: { participant: any }) => {
-        setRemotePeers((prev) => ({
-          ...prev,
-          [participant.socketId]: participant,
-        }));
-      });
-
-      // Receive offer
+      // Receive offer (Perfect Negotiation + pre-sync screen metadata before setRemoteDescription)
       socket.on('offer', async ({ fromSocketId, offer, fromUser }: any) => {
         let pc = peersRef.current[fromSocketId];
         if (!pc) {
           pc = createPeerConnection(fromSocketId);
         }
 
+        const existingPeer = remotePeersRef.current[fromSocketId];
+        const nextPeerMeta: PeerInfo = {
+          ...(existingPeer || {
+            socketId: fromSocketId,
+            userId: fromUser?.userId || '',
+            userName: fromUser?.userName || 'Thành viên',
+            userRole: fromUser?.userRole || 'CANDIDATE',
+            hasVideo: fromUser?.hasVideo ?? true,
+            hasAudio: true,
+            isMuted: false,
+            isCameraOff: false,
+          }),
+          userId: fromUser?.userId || existingPeer?.userId || '',
+          userName: fromUser?.userName || existingPeer?.userName || 'Thành viên',
+          userRole: fromUser?.userRole || existingPeer?.userRole || 'CANDIDATE',
+          hasVideo: fromUser?.hasVideo ?? existingPeer?.hasVideo ?? true,
+          isScreenSharing:
+            fromUser?.isScreenSharing !== undefined
+              ? fromUser.isScreenSharing
+              : (existingPeer?.isScreenSharing ?? false),
+          screenStreamId:
+            fromUser?.screenStreamId !== undefined
+              ? fromUser.screenStreamId
+              : existingPeer?.screenStreamId,
+          screenTrackId:
+            fromUser?.screenTrackId !== undefined
+              ? fromUser.screenTrackId
+              : existingPeer?.screenTrackId,
+        };
+        if (fromUser?.isScreenSharing === false) {
+          screenStreamsMap.delete(fromSocketId);
+          nextPeerMeta.screenStream = undefined;
+        }
+        remotePeersRef.current = {
+          ...remotePeersRef.current,
+          [fromSocketId]: nextPeerMeta,
+        };
+
         try {
-          await pc.setRemoteDescription(new RTCSessionDescription(offer));
+          const polite = isPolitePeer(socket?.id, fromSocketId);
+          const offerCollision =
+            makingOfferRef.current[fromSocketId] || pc.signalingState !== 'stable';
+          ignoreOfferRef.current[fromSocketId] = !polite && offerCollision;
+          if (ignoreOfferRef.current[fromSocketId]) {
+            return;
+          }
+
+          if (pc.signalingState === 'have-local-offer' && polite) {
+            try {
+              await pc.setLocalDescription({ type: 'rollback' });
+            } catch {
+              // Ignore rollback failure on older stacks
+            }
+          }
+
+          if (fromUser?.isScreenSharing === true && !existingPeer?.isScreenSharing) {
+            setPinnedId(`screen:${fromSocketId}`);
+          } else if (fromUser?.isScreenSharing === false) {
+            setPinnedId((prev) =>
+              prev === `screen:${fromSocketId}` ? null : prev,
+            );
+          }
+
+          await pc.setRemoteDescription(offer);
           drainIceCandidates(fromSocketId, pc);
 
           const answer = await pc.createAnswer();
-          const tunedAnswer = new RTCSessionDescription({
+          const tunedAnswer: RTCSessionDescriptionInit = {
             type: answer.type,
             sdp: tuneOpusSdp(answer.sdp || ''),
-          });
+          };
           await pc.setLocalDescription(tunedAnswer);
 
           socket.emit('answer', {
@@ -917,23 +1299,40 @@ export default function InterviewRoomPage() {
           });
 
           setRemotePeers((prev) => {
-            const existing = prev[fromSocketId];
-            return {
-              ...prev,
-              [fromSocketId]: {
-                socketId: fromSocketId,
-                userId: fromUser.userId,
-                userName: fromUser.userName,
-                userRole: fromUser.userRole || 'CANDIDATE',
-                hasVideo: existing?.hasVideo ?? true,
-                hasAudio: existing?.hasAudio ?? true,
-                isMuted: existing?.isMuted ?? false,
-                isCameraOff: existing?.isCameraOff ?? false,
-                isScreenSharing: existing?.isScreenSharing ?? false,
-                stream: existing?.stream,
-              },
+            const latest = prev[fromSocketId];
+            const merged = {
+              ...nextPeerMeta,
+              ...latest,
+              userId: nextPeerMeta.userId,
+              userName: nextPeerMeta.userName,
+              userRole: nextPeerMeta.userRole,
+              hasVideo: nextPeerMeta.hasVideo,
+              isScreenSharing: nextPeerMeta.isScreenSharing,
+              screenStreamId: nextPeerMeta.screenStreamId,
+              screenTrackId: nextPeerMeta.screenTrackId,
+              stream: latest?.stream ?? nextPeerMeta.stream,
+              screenStream:
+                fromUser?.isScreenSharing === false
+                  ? undefined
+                  : (screenStreamsMap.get(fromSocketId) ??
+                    latest?.screenStream ??
+                    nextPeerMeta.screenStream),
             };
+            const next = { ...prev, [fromSocketId]: merged };
+            remotePeersRef.current = next;
+            return next;
           });
+
+          // If we hold more active video senders (e.g. shared screen / camera) than m=video lines in remote offer
+          // (e.g. audio-only joiner connecting late), initiate a follow-up offer so those video tracks negotiate cleanly.
+          const offeredVideoLines = (offer?.sdp?.match(/^m=video\b/gm) || []).length;
+          const activeVideoSenders = pc
+            .getSenders()
+            .filter((s) => s.track?.kind === 'video' && s.track.readyState === 'live')
+            .length;
+          if (activeVideoSenders > offeredVideoLines) {
+            void renegotiatePeer(fromSocketId);
+          }
         } catch (err) {
           console.error('Lỗi khi xử lý offer', err);
         }
@@ -942,9 +1341,9 @@ export default function InterviewRoomPage() {
       // Receive answer
       socket.on('answer', async ({ fromSocketId, answer }: any) => {
         const pc = peersRef.current[fromSocketId];
-        if (pc) {
+        if (pc && pc.signalingState === 'have-local-offer') {
           try {
-            await pc.setRemoteDescription(new RTCSessionDescription(answer));
+            await pc.setRemoteDescription(answer);
             drainIceCandidates(fromSocketId, pc);
           } catch (err) {
             console.error('Lỗi khi xử lý answer', err);
@@ -958,9 +1357,11 @@ export default function InterviewRoomPage() {
         const pc = peersRef.current[fromSocketId];
         if (pc && pc.remoteDescription && pc.remoteDescription.type) {
           try {
-            await pc.addIceCandidate(new RTCIceCandidate(candidate));
+            await pc.addIceCandidate(candidate);
           } catch (err) {
-            console.error('Lỗi khi thêm ICE candidate', err);
+            if (!ignoreOfferRef.current[fromSocketId]) {
+              console.error('Lỗi khi thêm ICE candidate', err);
+            }
           }
         } else {
           if (!pendingIceCandidatesRef.current[fromSocketId]) {
@@ -971,27 +1372,42 @@ export default function InterviewRoomPage() {
       });
 
       // Remote user media toggled
-      socket.on('user-media-toggled', ({ socketId, isMuted, isCameraOff, isScreenSharing }: any) => {
-        if (isScreenSharing === true) {
-          setPinnedId(socketId);
-        } else if (isScreenSharing === false) {
-          setPinnedId((prev) => (prev === socketId ? null : prev));
-        }
+      socket.on(
+        'user-media-toggled',
+        ({ socketId, isMuted, isCameraOff, isScreenSharing, screenStreamId, screenTrackId }: any) => {
+          if (isScreenSharing === true) {
+            setPinnedId(`screen:${socketId}`);
+          } else if (isScreenSharing === false) {
+            screenStreamsMap.delete(socketId);
+            setPinnedId((prev) =>
+              prev === `screen:${socketId}` || prev === socketId ? null : prev,
+            );
+          }
 
-        setRemotePeers((prev) => {
-          const peer = prev[socketId];
-          if (!peer) return prev;
-          return {
-            ...prev,
-            [socketId]: {
+          setRemotePeers((prev) => {
+            const peer = prev[socketId];
+            if (!peer) return prev;
+            const updated: PeerInfo = {
               ...peer,
               isMuted: isMuted !== undefined ? isMuted : peer.isMuted,
               isCameraOff: isCameraOff !== undefined ? isCameraOff : peer.isCameraOff,
-              isScreenSharing: isScreenSharing !== undefined ? isScreenSharing : peer.isScreenSharing,
-            },
-          };
-        });
-      });
+              isScreenSharing:
+                isScreenSharing !== undefined ? isScreenSharing : peer.isScreenSharing,
+              screenStreamId:
+                screenStreamId !== undefined ? screenStreamId : peer.screenStreamId,
+              screenTrackId:
+                screenTrackId !== undefined ? screenTrackId : peer.screenTrackId,
+              screenStream:
+                isScreenSharing === false
+                  ? undefined
+                  : (screenStreamsMap.get(socketId) ?? peer.screenStream),
+            };
+            const next = { ...prev, [socketId]: updated };
+            remotePeersRef.current = next;
+            return next;
+          });
+        },
+      );
 
       // In-room chat message
       socket.on('chat-message', (chatMsg: ChatMessage) => {
@@ -1003,26 +1419,31 @@ export default function InterviewRoomPage() {
 
       // User left
       socket.on('user-left', ({ socketId }: any) => {
-        if (peersRef.current[socketId]) {
-          peersRef.current[socketId].close();
-          delete peersRef.current[socketId];
-        }
-        cleanupRemoteAudioDetection(socketId);
-        const audioEl = remoteAudioElementsRef.current.get(socketId);
-        if (audioEl) {
-          audioEl.pause();
-          audioEl.srcObject = null;
-          remoteAudioElementsRef.current.delete(socketId);
-        }
-        remoteAudioStreamsRef.current.delete(socketId);
-        remoteCombinedStreamsRef.current.delete(socketId);
-
-        setPinnedId((prev) => (prev === socketId ? null : prev));
+        removePeerResources(socketId);
         setRemotePeers((prev) => {
           const clone = { ...prev };
           delete clone[socketId];
+          remotePeersRef.current = clone;
           return clone;
         });
+      });
+
+      // Premature / unauthorized / unconfirmed join attempt blocked by gateway
+      socket.on('room-access-denied', ({ message }: any) => {
+        if (localStreamRef.current) {
+          localStreamRef.current.getTracks().forEach((track) => track.stop());
+        }
+        if (displayStreamRef.current) {
+          displayStreamRef.current.getTracks().forEach((track) => track.stop());
+        }
+        if (screenTrackRef.current) {
+          screenTrackRef.current.stop();
+        }
+        cleanupAudioDetection();
+        cleanupRemoteAudioDetection();
+        setErrorMessage(
+          message || 'Chưa đến giờ phỏng vấn hoặc phòng phỏng vấn chưa khả dụng.',
+        );
       });
 
       // Room ended by HR
@@ -1030,18 +1451,15 @@ export default function InterviewRoomPage() {
         if (localStreamRef.current) {
           localStreamRef.current.getTracks().forEach((track) => track.stop());
         }
+        if (displayStreamRef.current) {
+          displayStreamRef.current.getTracks().forEach((track) => track.stop());
+        }
         if (screenTrackRef.current) {
           screenTrackRef.current.stop();
         }
         cleanupAudioDetection();
         cleanupRemoteAudioDetection();
-        remoteAudioElementsRef.current.forEach((el) => {
-          el.pause();
-          el.srcObject = null;
-        });
-        remoteAudioElementsRef.current.clear();
-        remoteAudioStreamsRef.current.clear();
-        remoteCombinedStreamsRef.current.clear();
+        clearRemoteMaps();
 
         Object.values(peersRef.current).forEach((pc) => pc.close());
         peersRef.current = {};
@@ -1055,28 +1473,26 @@ export default function InterviewRoomPage() {
     });
 
     return () => {
+      isCancelled = true;
+      window.removeEventListener('pagehide', handlePageLeave);
+      window.removeEventListener('beforeunload', handlePageLeave);
       cleanupAudioDetection();
       cleanupRemoteAudioDetection();
-
-      // Pause and release all remote audio elements
-      remoteAudioElementsRef.current.forEach((el) => {
-        el.pause();
-        el.srcObject = null;
-      });
-      remoteAudioElementsRef.current.clear();
-      remoteAudioStreamsRef.current.clear();
-      remoteCombinedStreamsRef.current.clear();
+      clearRemoteMaps();
 
       if (screenTrackRef.current) {
         screenTrackRef.current.onended = null;
         screenTrackRef.current.stop();
         screenTrackRef.current = null;
       }
-      displayStreamRef.current = null;
+      if (displayStreamRef.current) {
+        displayStreamRef.current.getTracks().forEach((track) => track.stop());
+        displayStreamRef.current = null;
+      }
 
-      // Cleanup
       if (socket) {
         socket.emit('leave-room');
+        socket.off('connect', handleConnect);
         socket.off('room-users');
         socket.off('user-joined');
         socket.off('offer');
@@ -1085,96 +1501,83 @@ export default function InterviewRoomPage() {
         socket.off('user-media-toggled');
         socket.off('chat-message');
         socket.off('user-left');
+        socket.off('room-access-denied');
         socket.off('room-ended');
       }
+      disconnectInterviewRoomSocket();
 
-      // Stop local tracks
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((track) => track.stop());
         localStreamRef.current = null;
         isStreamInitializedRef.current = false;
       }
 
-      // Close all peer connections
       Object.values(peersRef.current).forEach((pc) => pc.close());
       peersRef.current = {};
+      remotePeersRef.current = {};
     };
   }, [
     roomId,
     user?._id,
+    user?.name,
     round?._id,
+    mediaRetryNonce,
     initLocalStream,
     createPeerConnection,
+    sendOfferToPeer,
+    renegotiatePeer,
     cleanupAudioDetection,
     cleanupRemoteAudioDetection,
   ]);
 
-  // Helper to renegotiate SDP offers when tracks change (e.g. screen sharing added/removed)
+  // Helper to renegotiate SDP offers across all peers (e.g. dual screen share added/removed)
   const renegotiateWithPeers = useCallback(async () => {
-    if (!socketRef.current) return;
-    for (const [targetSocketId, pc] of Object.entries(peersRef.current)) {
-      try {
-        const offer = await pc.createOffer();
-        const tunedOffer = new RTCSessionDescription({
-          type: offer.type,
-          sdp: tuneOpusSdp(offer.sdp || ''),
-        });
-        await pc.setLocalDescription(tunedOffer);
-        socketRef.current.emit('offer', {
-          toSocketId: targetSocketId,
-          offer: tunedOffer,
-          fromUser: {
-            userId: userRef.current?._id,
-            userName: userRef.current?.name,
-            userRole: userRoleInRoomRef.current,
-          },
-        });
-      } catch (err) {
-        console.warn('Lỗi khi tái đàm phán WebRTC', err);
-      }
+    for (const targetSocketId of Object.keys(peersRef.current)) {
+      await renegotiatePeer(targetSocketId);
     }
-  }, []);
+  }, [renegotiatePeer]);
 
-  // Stop screen sharing cleanly
+  // Stop screen sharing without disturbing local or remote camera streams
   const stopScreenSharing = useCallback(async () => {
+    isScreenSharingRef.current = false;
     if (screenTrackRef.current) {
       screenTrackRef.current.onended = null;
       screenTrackRef.current.stop();
       screenTrackRef.current = null;
     }
-    displayStreamRef.current = null;
-
-    setIsScreenSharing(false);
-    setPinnedId((prev) => (prev === 'local' ? null : prev));
-
-    const cameraTrack = localStreamRef.current?.getVideoTracks()[0] || null;
-
-    for (const [, pc] of Object.entries(peersRef.current)) {
-      const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
-      if (sender) {
-        if (cameraTrack) {
-          await sender.replaceTrack(cameraTrack);
-        } else {
-          try {
-            pc.removeTrack(sender);
-          } catch {
-            await sender.replaceTrack(null);
-          }
-        }
-      }
+    if (displayStreamRef.current) {
+      displayStreamRef.current.getTracks().forEach((track) => track.stop());
+      displayStreamRef.current = null;
     }
 
-    await renegotiateWithPeers();
+    setIsScreenSharing(false);
+    setPinnedId((prev) => (prev === 'screen:local' || prev === 'local' ? null : prev));
 
-    if (localVideoRef.current && localStreamRef.current && hasCameraRef.current && !isCameraOffRef.current) {
-      localVideoRef.current.srcObject = localStreamRef.current;
+    if (localScreenVideoRef.current) {
+      localScreenVideoRef.current.srcObject = null;
+    }
+
+    for (const [socketId, pc] of Object.entries(peersRef.current)) {
+      const screenSender = screenSendersRef.current.get(socketId);
+      if (screenSender) {
+        try {
+          pc.removeTrack(screenSender);
+        } catch {
+          await screenSender.replaceTrack(null).catch(() => {});
+        }
+        screenSendersRef.current.delete(socketId);
+      }
     }
 
     if (socketRef.current) {
       socketRef.current.emit('toggle-media', {
         isScreenSharing: false,
+        screenStreamId: null,
+        screenTrackId: null,
       });
     }
+
+    await renegotiateWithPeers();
   }, [renegotiateWithPeers]);
 
   // Toggle Microphone
@@ -1183,6 +1586,7 @@ export default function InterviewRoomPage() {
     const audioTrack = localStreamRef.current.getAudioTracks()[0];
     if (audioTrack) {
       const nextMuted = !isMicMuted;
+      isMicMutedRef.current = nextMuted;
       audioTrack.enabled = !nextMuted;
       setIsMicMuted(nextMuted);
 
@@ -1205,6 +1609,7 @@ export default function InterviewRoomPage() {
     const videoTrack = localStreamRef.current.getVideoTracks()[0];
     if (videoTrack) {
       const nextOff = !isCameraOff;
+      isCameraOffRef.current = nextOff;
       videoTrack.enabled = !nextOff;
       setIsCameraOff(nextOff);
 
@@ -1217,49 +1622,53 @@ export default function InterviewRoomPage() {
     }
   };
 
-  // Screen Share Toggle
+  // Screen Share Toggle (Dual Stream: keep Camera active alongside Screen Share)
   const handleToggleScreenShare = async () => {
     if (isScreenSharing) {
       await stopScreenSharing();
     } else {
       try {
         const displayStream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
+          video: { frameRate: { ideal: 30 } },
           audio: false,
         });
         const screenTrack = displayStream.getVideoTracks()[0];
         if (!screenTrack) return;
 
+        isScreenSharingRef.current = true;
         screenTrackRef.current = screenTrack;
         displayStreamRef.current = displayStream;
-
-        // Replace track on existing video sender, or addTrack if peer had no video sender
-        for (const [, pc] of Object.entries(peersRef.current)) {
-          const sender = pc.getSenders().find((s) => s.track?.kind === 'video');
-          if (sender) {
-            await sender.replaceTrack(screenTrack);
-          } else {
-            pc.addTrack(screenTrack, displayStream);
-          }
-        }
-
-        await renegotiateWithPeers();
-
         setIsScreenSharing(true);
-        setPinnedId('local');
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = displayStream;
+        setPinnedId('screen:local');
+        if (localScreenVideoRef.current) {
+          localScreenVideoRef.current.srcObject = displayStream;
+        }
+        screenTrack.onended = () => {
+          void stopScreenSharing();
+        };
+
+        for (const [socketId, pc] of Object.entries(peersRef.current)) {
+          const existingScreenSender = screenSendersRef.current.get(socketId);
+          if (existingScreenSender) {
+            try {
+              pc.removeTrack(existingScreenSender);
+            } catch {
+              await existingScreenSender.replaceTrack(null).catch(() => {});
+            }
+          }
+          const sender = pc.addTrack(screenTrack, displayStream);
+          screenSendersRef.current.set(socketId, sender);
         }
 
         if (socketRef.current) {
           socketRef.current.emit('toggle-media', {
             isScreenSharing: true,
+            screenStreamId: displayStream.id,
+            screenTrackId: screenTrack.id,
           });
         }
 
-        screenTrack.onended = () => {
-          void stopScreenSharing();
-        };
+        await renegotiateWithPeers();
       } catch (err: any) {
         if (err.name !== 'NotAllowedError') {
           console.warn('Hủy chia sẻ màn hình', err);
@@ -1276,11 +1685,53 @@ export default function InterviewRoomPage() {
     socketRef.current.emit('chat-message', {
       roomId,
       message: chatInput.trim(),
+      senderId: user?._id,
       senderName: user?.name || 'Thành viên',
       senderRole: userRoleInRoom,
     });
     setChatInput('');
   };
+
+  // Leave room (flush leave-room & release socket/media synchronously before route navigation)
+  const handleLeaveRoom = useCallback(() => {
+    try {
+      if (socketRef.current) {
+        socketRef.current.emit('leave-room');
+      }
+      if (localStreamRef.current) {
+        localStreamRef.current.getTracks().forEach((track) => track.stop());
+        localStreamRef.current = null;
+        isStreamInitializedRef.current = false;
+      }
+      if (displayStreamRef.current) {
+        displayStreamRef.current.getTracks().forEach((track) => track.stop());
+        displayStreamRef.current = null;
+      }
+      if (screenTrackRef.current) {
+        screenTrackRef.current.onended = null;
+        screenTrackRef.current.stop();
+        screenTrackRef.current = null;
+      }
+      cleanupAudioDetection();
+      cleanupRemoteAudioDetection();
+      Object.values(peersRef.current).forEach((pc) => pc.close());
+      peersRef.current = {};
+      remotePeersRef.current = {};
+      disconnectInterviewRoomSocket();
+    } catch {
+      // Safe teardown before navigation
+    }
+
+    if (
+      userRoleInRoom === 'INTERVIEWER' ||
+      user?.role === 'HR' ||
+      user?.role === 'ADMIN'
+    ) {
+      navigate('/dashboard?tab=calendar');
+    } else {
+      navigate('/applied-jobs');
+    }
+  }, [cleanupAudioDetection, cleanupRemoteAudioDetection, navigate, user?.role, userRoleInRoom]);
 
   // Redirect countdown when meeting room error happens (closed / doesn't exist)
   useEffect(() => {
@@ -1297,7 +1748,7 @@ export default function InterviewRoomPage() {
       }, 1000);
       return () => clearInterval(timer);
     }
-  }, [errorMessage]);
+  }, [errorMessage, handleLeaveRoom]);
 
   // HR ends meeting room for all participants
   const handleEndMeetingForAll = async () => {
@@ -1311,25 +1762,21 @@ export default function InterviewRoomPage() {
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((track) => track.stop());
       }
+      if (displayStreamRef.current) {
+        displayStreamRef.current.getTracks().forEach((track) => track.stop());
+      }
       if (screenTrackRef.current) {
         screenTrackRef.current.stop();
       }
       cleanupAudioDetection();
+      cleanupRemoteAudioDetection();
+      disconnectInterviewRoomSocket();
       navigate('/dashboard?tab=calendar');
     } catch (err: any) {
       console.error('Lỗi khi kết thúc cuộc họp:', err);
       error(err?.message || 'Không thể kết thúc cuộc họp.');
       setIsEndingMeeting(false);
       setIsEndMeetingDialogOpen(false);
-    }
-  };
-
-  // Leave room
-  const handleLeaveRoom = () => {
-    if (userRoleInRoom === 'INTERVIEWER') {
-      navigate('/dashboard?tab=calendar');
-    } else {
-      navigate('/candidate/applied-jobs');
     }
   };
 
@@ -1367,7 +1814,57 @@ export default function InterviewRoomPage() {
     );
   }
 
-  // Render Local User Tile
+  if (mediaPermissionError) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-slate-950 p-6 text-center text-white">
+        <div className="max-w-md w-full rounded-3xl border border-slate-800 bg-slate-900/90 p-7 shadow-2xl">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-400 mb-4">
+            <MicOff className="h-8 w-8" />
+          </div>
+          <h2 className="text-lg font-bold text-white">Cần cấp quyền Microphone để vào phòng</h2>
+          <p className="mt-2 text-xs leading-relaxed text-slate-300">{mediaPermissionError}</p>
+          <ul className="mt-4 space-y-1.5 rounded-2xl bg-slate-950/70 p-3.5 text-left text-[11px] text-slate-400 border border-slate-800">
+            <li>• Bấm biểu tượng ổ khóa hoặc cài đặt trang web cạnh thanh địa chỉ trình duyệt để cho phép Microphone.</li>
+            <li>• Kiểm tra micro không bị tắt công tắc cứng hoặc ứng dụng họp khác chiếm dụng.</li>
+          </ul>
+          <div className="mt-6 flex flex-col sm:flex-row gap-2.5">
+            <button
+              onClick={() => {
+                setMediaPermissionError(null);
+                isStreamInitializedRef.current = false;
+                setMediaRetryNonce((n) => n + 1);
+              }}
+              className="flex-1 rounded-xl bg-primary px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-primary/25 transition hover:bg-primary-dark cursor-pointer"
+            >
+              Thử kết nối lại thiết bị
+            </button>
+            <button
+              onClick={handleLeaveRoom}
+              className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 cursor-pointer"
+            >
+              Rời phòng
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Overall P2P ICE health indicator for header
+  const connectionHealth = (() => {
+    if (remotePeerList.length === 0) {
+      return { label: 'Đang chờ đối phương', tone: 'text-slate-400' };
+    }
+    if (remotePeerList.some((p) => p.connectionState === 'failed')) {
+      return { label: 'Đang khôi phục P2P...', tone: 'text-rose-400' };
+    }
+    if (remotePeerList.some((p) => p.connectionState === 'connected' || p.connectionState === 'completed')) {
+      return { label: 'P2P đã kết nối', tone: 'text-emerald-400' };
+    }
+    return { label: 'Đang kết nối P2P...', tone: 'text-amber-400' };
+  })();
+
+  // Render Local Camera Tile (kept active independently from Screen Share)
   const renderLocalTile = (isThumbnail = false) => {
     const isPinned = pinnedId === 'local';
 
@@ -1385,13 +1882,7 @@ export default function InterviewRoomPage() {
             : isLocalSpeaking
             ? 'border-primary ring-2 ring-primary ring-offset-2 ring-offset-slate-950'
             : 'border-slate-800'
-        } bg-slate-900 shadow-xl ${
-          !isThumbnail && isScreenSharing && !pinnedId
-            ? 'lg:col-span-2 min-h-[420px] md:min-h-[500px]'
-            : !isThumbnail
-            ? 'min-h-[260px]'
-            : ''
-        }`}
+        } bg-slate-900 shadow-xl ${!isThumbnail ? 'min-h-[260px]' : ''}`}
       >
         {/* Pin / Unpin Button */}
         <button
@@ -1410,8 +1901,8 @@ export default function InterviewRoomPage() {
           {!isThumbnail && <span>{isPinned ? 'Bỏ ghim' : 'Ghim'}</span>}
         </button>
 
-        {/* Video or Fallback Avatar */}
-        {(hasCamera && !isCameraOff) || isScreenSharing ? (
+        {/* Camera Video or Fallback Avatar */}
+        {hasCamera && !isCameraOff ? (
           <video
             autoPlay
             playsInline
@@ -1419,9 +1910,7 @@ export default function InterviewRoomPage() {
             ref={(el) => {
               localVideoRef.current = el;
               if (el) {
-                const targetStream = isScreenSharing
-                  ? (displayStreamRef.current || (screenTrackRef.current ? new MediaStream([screenTrackRef.current]) : null))
-                  : (hasCamera && !isCameraOff ? localStreamRef.current : null);
+                const targetStream = hasCamera && !isCameraOff ? localStreamRef.current : null;
                 if (targetStream && el.srcObject !== targetStream) {
                   el.srcObject = targetStream;
                 }
@@ -1430,11 +1919,7 @@ export default function InterviewRoomPage() {
                 }
               }
             }}
-            className={`h-full w-full ${
-              isScreenSharing
-                ? 'object-contain bg-black'
-                : 'object-cover transform -scale-x-100'
-            }`}
+            className="h-full w-full object-cover transform -scale-x-100"
           />
         ) : (
           <div className="flex flex-col items-center justify-center p-4 text-center">
@@ -1462,7 +1947,6 @@ export default function InterviewRoomPage() {
         <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-xl bg-slate-950/75 px-3 py-1.5 backdrop-blur-md">
           <span className={`${isThumbnail ? 'text-[10px]' : 'text-xs'} font-semibold text-white flex items-center gap-1.5`}>
             {user?.name || 'Bạn'} (Tôi)
-            {isScreenSharing ? ' • Đang chia sẻ màn hình' : ''}
             {isPinned && !isThumbnail ? ' • Đã ghim' : ''}
             {isLocalSpeaking && !isMicMuted && (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400">
@@ -1493,11 +1977,89 @@ export default function InterviewRoomPage() {
     );
   };
 
-  // Render Remote Participant Tile
+  // Render Local Screen Share Presentation Tile
+  const renderLocalScreenTile = (isThumbnail = false) => {
+    const screenTileId = 'screen:local';
+    const isPinned = pinnedId === screenTileId;
+
+    return (
+      <div
+        key={screenTileId}
+        onClick={() => {
+          if (isThumbnail) setPinnedId(screenTileId);
+        }}
+        className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-3xl border transition-all bg-black shadow-xl ${
+          isThumbnail ? 'cursor-pointer hover:border-primary/50' : 'lg:col-span-2 min-h-[380px] md:min-h-[480px]'
+        } ${
+          isPinned
+            ? 'border-primary ring-2 ring-primary ring-offset-2 ring-offset-slate-950 shadow-2xl'
+            : 'border-emerald-500/40'
+        }`}
+      >
+        <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+          {!isThumbnail && (
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                void stopScreenSharing();
+              }}
+              className="rounded-xl bg-rose-600/90 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-rose-700 transition cursor-pointer"
+            >
+              Dừng chia sẻ
+            </button>
+          )}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              setPinnedId(isPinned ? null : screenTileId);
+            }}
+            className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur-md transition cursor-pointer ${
+              isPinned
+                ? 'bg-primary text-white shadow-md shadow-primary/30 ring-1 ring-white/20'
+                : 'bg-slate-950/70 text-slate-300 hover:bg-slate-900 hover:text-white border border-slate-700/50'
+            }`}
+            title={isPinned ? 'Thu gọn màn hình chia sẻ' : 'Phóng to màn hình chia sẻ'}
+          >
+            {isPinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+            {!isThumbnail && <span>{isPinned ? 'Thu gọn' : 'Ghim'}</span>}
+          </button>
+        </div>
+
+        <video
+          autoPlay
+          playsInline
+          muted
+          ref={(el) => {
+            localScreenVideoRef.current = el;
+            if (el) {
+              const targetScreenStream =
+                displayStreamRef.current ||
+                (screenTrackRef.current ? new MediaStream([screenTrackRef.current]) : null);
+              if (targetScreenStream && el.srcObject !== targetScreenStream) {
+                el.srcObject = targetScreenStream;
+              }
+              if (el.paused) {
+                el.play().catch(() => {});
+              }
+            }
+          }}
+          className="h-full w-full object-contain bg-black"
+        />
+
+        <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-xl bg-slate-950/80 px-3 py-1.5 backdrop-blur-md border border-slate-800">
+          <Monitor className="h-3.5 w-3.5 text-emerald-400" />
+          <span className={`${isThumbnail ? 'text-[10px]' : 'text-xs'} font-semibold text-white`}>
+            Màn hình bạn đang chia sẻ
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  // Render Remote Participant Camera Tile (never overwritten by remote Screen Share)
   const renderRemoteTile = (peer: PeerInfo, isThumbnail = false) => {
-    const hasVideoTrack = peer.stream && peer.stream.getVideoTracks().length > 0;
-    const showVideo = hasVideoTrack && (!peer.isCameraOff || peer.isScreenSharing);
-    const isThisPeerScreenSharing = Boolean(peer.isScreenSharing);
+    const hasVideoTrack = Boolean(peer.stream && peer.stream.getVideoTracks().length > 0);
+    const showVideo = hasVideoTrack && !peer.isCameraOff;
     const isPinned = pinnedId === peer.socketId;
 
     return (
@@ -1507,20 +2069,14 @@ export default function InterviewRoomPage() {
           if (isThumbnail) setPinnedId(peer.socketId);
         }}
         className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-3xl border transition-all ${
-          isThumbnail ? 'cursor-pointer hover:border-primary/50' : ''
+          isThumbnail ? 'cursor-pointer hover:border-primary/50' : 'min-h-[260px]'
         } ${
           isPinned
             ? 'border-primary ring-2 ring-primary ring-offset-2 ring-offset-slate-950 shadow-2xl'
             : peer.isSpeaking
             ? 'border-emerald-500 ring-2 ring-emerald-500 ring-offset-2 ring-offset-slate-950 shadow-emerald-500/20 shadow-lg'
             : 'border-slate-800'
-        } bg-slate-900 shadow-xl ${
-          !isThumbnail && isThisPeerScreenSharing && !pinnedId
-            ? 'lg:col-span-2 min-h-[420px] md:min-h-[500px]'
-            : !isThumbnail
-            ? 'min-h-[260px]'
-            : ''
-        }`}
+        } bg-slate-900 shadow-xl`}
       >
         {/* Pin / Unpin Button */}
         <button
@@ -1539,7 +2095,7 @@ export default function InterviewRoomPage() {
           {!isThumbnail && <span>{isPinned ? 'Bỏ ghim' : 'Ghim'}</span>}
         </button>
 
-        {/* Video or Fallback Avatar */}
+        {/* Camera Video or Fallback Avatar */}
         {showVideo ? (
           <video
             autoPlay
@@ -1555,9 +2111,7 @@ export default function InterviewRoomPage() {
                 }
               }
             }}
-            className={`h-full w-full ${
-              isThisPeerScreenSharing ? 'object-contain bg-black' : 'object-cover'
-            }`}
+            className="h-full w-full object-cover"
           />
         ) : (
           <div className="flex flex-col items-center justify-center p-4 text-center">
@@ -1583,7 +2137,6 @@ export default function InterviewRoomPage() {
         <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-xl bg-slate-950/75 px-3 py-1.5 backdrop-blur-md">
           <span className={`${isThumbnail ? 'text-[10px]' : 'text-xs'} font-semibold text-white flex items-center gap-1.5`}>
             {peer.userName} ({peer.userRole === 'INTERVIEWER' ? 'HR' : 'Ứng viên'})
-            {isThisPeerScreenSharing ? ' • Đang chia sẻ màn hình' : ''}
             {isPinned && !isThumbnail ? ' • Đã ghim' : ''}
             {peer.isSpeaking && !peer.isMuted && (
               <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-400">
@@ -1597,6 +2150,75 @@ export default function InterviewRoomPage() {
           ) : (
             <Mic className="h-3.5 w-3.5 text-emerald-400" />
           )}
+        </div>
+      </div>
+    );
+  };
+
+  // Render Remote Participant Screen Share Presentation Tile
+  const renderRemoteScreenTile = (peer: PeerInfo, isThumbnail = false) => {
+    const screenTileId = `screen:${peer.socketId}`;
+    const isPinned = pinnedId === screenTileId;
+
+    return (
+      <div
+        key={screenTileId}
+        onClick={() => {
+          if (isThumbnail) setPinnedId(screenTileId);
+        }}
+        className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden rounded-3xl border transition-all bg-black shadow-xl ${
+          isThumbnail ? 'cursor-pointer hover:border-primary/50' : 'lg:col-span-2 min-h-[380px] md:min-h-[480px]'
+        } ${
+          isPinned
+            ? 'border-primary ring-2 ring-primary ring-offset-2 ring-offset-slate-950 shadow-2xl'
+            : 'border-emerald-500/40'
+        }`}
+      >
+        <button
+          onClick={(e) => {
+            e.stopPropagation();
+            setPinnedId(isPinned ? null : screenTileId);
+          }}
+          className={`absolute top-3 right-3 z-10 flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold backdrop-blur-md transition cursor-pointer ${
+            isPinned
+              ? 'bg-primary text-white shadow-md shadow-primary/30 ring-1 ring-white/20'
+              : 'bg-slate-950/70 text-slate-300 hover:bg-slate-900 hover:text-white border border-slate-700/50'
+          }`}
+          title={isPinned ? 'Thu gọn màn hình chia sẻ' : 'Phóng to màn hình chia sẻ'}
+        >
+          {isPinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+          {!isThumbnail && <span>{isPinned ? 'Thu gọn' : 'Ghim'}</span>}
+        </button>
+
+        {peer.screenStream ? (
+          <video
+            autoPlay
+            playsInline
+            muted
+            ref={(el) => {
+              if (el && peer.screenStream) {
+                if (el.srcObject !== peer.screenStream) {
+                  el.srcObject = peer.screenStream;
+                }
+                if (el.paused) {
+                  el.play().catch(() => {});
+                }
+              }
+            }}
+            className="h-full w-full object-contain bg-black"
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center gap-2 p-4 text-center">
+            <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            <span className="text-xs text-slate-400">Đang tải màn hình chia sẻ...</span>
+          </div>
+        )}
+
+        <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-xl bg-slate-950/80 px-3 py-1.5 backdrop-blur-md border border-slate-800">
+          <Monitor className="h-3.5 w-3.5 text-emerald-400" />
+          <span className={`${isThumbnail ? 'text-[10px]' : 'text-xs'} font-semibold text-white`}>
+            Màn hình của {peer.userName}
+          </span>
         </div>
       </div>
     );
@@ -1623,6 +2245,12 @@ export default function InterviewRoomPage() {
         </div>
 
         <div className="flex items-center gap-4">
+          {/* P2P ICE Status */}
+          <div className={`hidden md:flex items-center gap-1.5 text-[11px] font-medium ${connectionHealth.tone}`}>
+            <Wifi className="h-3.5 w-3.5" />
+            <span>{connectionHealth.label}</span>
+          </div>
+
           {/* Duration Counter */}
           <div className="flex items-center gap-1.5 rounded-full bg-slate-800/80 px-3 py-1 text-xs font-mono text-slate-300 border border-slate-700">
             <Clock className="h-3.5 w-3.5 text-emerald-400" />
@@ -1632,7 +2260,7 @@ export default function InterviewRoomPage() {
           {/* Secure indicator */}
           <div className="hidden sm:flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
             <ShieldCheck className="h-4 w-4" />
-            <span>Kết nối mã hóa WebRTC</span>
+            <span>WebRTC mã hóa</span>
           </div>
         </div>
       </header>
@@ -1652,30 +2280,38 @@ export default function InterviewRoomPage() {
       )}
 
       {/* ========================================================================= */}
-      {/* 2. MAIN VIDEO GRID / SPOTLIGHT (Zoom & Google Meet Layout)                */}
+      {/* 2. MAIN VIDEO GRID / SPOTLIGHT (Dual Screen Share + Camera Strip)         */}
       {/* ========================================================================= */}
       <main className="relative flex-1 p-4 flex items-center justify-center overflow-hidden">
         {(() => {
-          const isAnyScreenSharing =
-            isScreenSharing || remotePeerList.some((p) => p.isScreenSharing);
+          const remoteSharingPeers = remotePeerList.filter((p) => p.isScreenSharing);
+          const isAnyScreenSharing = isScreenSharing || remoteSharingPeers.length > 0;
 
           if (pinnedId !== null) {
-            // SPOTLIGHT VIEW: Pinned Hero on main stage + Filmstrip
-            const pinnedPeer = remotePeerList.find((p) => p.socketId === pinnedId);
+            // SPOTLIGHT VIEW: Pinned Screen Share or Camera Hero + All other cameras/screens in Filmstrip
+            const isLocalScreenPinned = pinnedId === 'screen:local' && isScreenSharing;
+            const pinnedRemoteScreenPeer = remoteSharingPeers.find(
+              (p) => `screen:${p.socketId}` === pinnedId,
+            );
             const isLocalPinned = pinnedId === 'local';
+            const pinnedPeer = remotePeerList.find((p) => p.socketId === pinnedId);
 
             return (
               <div className="flex h-full w-full max-w-7xl mx-auto flex-col md:flex-row gap-4 overflow-hidden">
                 {/* Main Hero Stage */}
                 <div className="flex-1 flex items-center justify-center h-full min-h-[360px] md:min-h-[500px] overflow-hidden">
-                  {isLocalPinned
+                  {isLocalScreenPinned
+                    ? renderLocalScreenTile(false)
+                    : pinnedRemoteScreenPeer
+                    ? renderRemoteScreenTile(pinnedRemoteScreenPeer, false)
+                    : isLocalPinned
                     ? renderLocalTile(false)
                     : pinnedPeer
                     ? renderRemoteTile(pinnedPeer, false)
                     : renderLocalTile(false)}
                 </div>
 
-                {/* Filmstrip Side/Top Container */}
+                {/* Filmstrip Side/Corner Container (cameras stay visible beside shared screen) */}
                 <div className="flex flex-row md:flex-col gap-3 shrink-0 w-full md:w-64 max-h-40 md:max-h-full overflow-x-auto md:overflow-y-auto pb-2 md:pb-0">
                   {!isLocalPinned && (
                     <div className="w-48 md:w-full h-32 md:h-40 shrink-0">
@@ -1687,6 +2323,18 @@ export default function InterviewRoomPage() {
                     .map((peer) => (
                       <div key={peer.socketId} className="w-48 md:w-full h-32 md:h-40 shrink-0">
                         {renderRemoteTile(peer, true)}
+                      </div>
+                    ))}
+                  {isScreenSharing && !isLocalScreenPinned && (
+                    <div className="w-48 md:w-full h-32 md:h-40 shrink-0">
+                      {renderLocalScreenTile(true)}
+                    </div>
+                  )}
+                  {remoteSharingPeers
+                    .filter((p) => `screen:${p.socketId}` !== pinnedId)
+                    .map((peer) => (
+                      <div key={`screen:${peer.socketId}`} className="w-48 md:w-full h-32 md:h-40 shrink-0">
+                        {renderRemoteScreenTile(peer, true)}
                       </div>
                     ))}
                 </div>
@@ -1707,6 +2355,8 @@ export default function InterviewRoomPage() {
                   : 'grid-cols-1 md:grid-cols-2 lg:grid-cols-3'
               }`}
             >
+              {remoteSharingPeers.map((peer) => renderRemoteScreenTile(peer, false))}
+              {isScreenSharing && renderLocalScreenTile(false)}
               {remotePeerList.map((peer) => renderRemoteTile(peer, false))}
               {renderLocalTile(false)}
             </div>
@@ -1737,28 +2387,49 @@ export default function InterviewRoomPage() {
                   Chưa có tin nhắn nào. Bạn có thể gửi ghi chú hoặc liên kết tại đây.
                 </p>
               ) : (
-                chatMessages.map((msg, idx) => {
-                  const isMe = msg.senderName === user?.name;
-                  return (
-                    <div
-                      key={idx}
-                      className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
-                    >
-                      <span className="text-[10px] text-slate-400 mb-0.5">
-                        {msg.senderName} ({msg.senderRole === 'INTERVIEWER' ? 'HR' : 'Ứng viên'})
-                      </span>
+                <>
+                  {chatMessages.map((msg, idx) => {
+                    const isMe =
+                      msg.senderId && user?._id
+                        ? msg.senderId === user._id
+                        : msg.senderName === user?.name;
+                    const segments = segmentChatMessageWithLinks(msg.message);
+                    return (
                       <div
-                        className={`rounded-xl px-3 py-2 max-w-[85%] text-xs ${
-                          isMe
-                            ? 'bg-primary text-white rounded-br-xs'
-                            : 'bg-slate-800 text-slate-100 rounded-bl-xs'
-                        }`}
+                        key={msg.id || idx}
+                        className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}
                       >
-                        {msg.message}
+                        <span className="text-[10px] text-slate-400 mb-0.5">
+                          {msg.senderName} ({msg.senderRole === 'INTERVIEWER' ? 'HR' : 'Ứng viên'})
+                        </span>
+                        <div
+                          className={`rounded-xl px-3 py-2 max-w-[85%] text-xs break-words whitespace-pre-wrap ${
+                            isMe
+                              ? 'bg-primary text-white rounded-br-xs'
+                              : 'bg-slate-800 text-slate-100 rounded-bl-xs'
+                          }`}
+                        >
+                          {segments.map((seg, segIdx) =>
+                            seg.type === 'link' ? (
+                              <a
+                                key={segIdx}
+                                href={seg.value}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="underline decoration-white/60 break-all hover:opacity-85"
+                              >
+                                {seg.value}
+                              </a>
+                            ) : (
+                              <span key={segIdx}>{seg.value}</span>
+                            ),
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                  <div ref={chatEndRef} />
+                </>
               )}
             </div>
 
@@ -2012,6 +2683,29 @@ export default function InterviewRoomPage() {
                 audioInputDevices.map((d) => (
                   <option key={d.deviceId} value={d.deviceId}>
                     {d.label || `Microphone (${d.deviceId.slice(0, 6)})`}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          {/* Camera selection */}
+          <div className="mb-4">
+            <label className="font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <VideoIcon className="h-3.5 w-3.5 text-primary" />
+              <span>Camera (Thiết bị ghi hình)</span>
+            </label>
+            <select
+              value={selectedCameraId}
+              onChange={(e) => void handleSelectCamera(e.target.value)}
+              className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-xs text-white focus:border-primary focus:outline-hidden cursor-pointer"
+            >
+              {videoInputDevices.length === 0 ? (
+                <option value="">Mặc định hệ thống</option>
+              ) : (
+                videoInputDevices.map((d) => (
+                  <option key={d.deviceId} value={d.deviceId}>
+                    {d.label || `Camera (${d.deviceId.slice(0, 6)})`}
                   </option>
                 ))
               )}

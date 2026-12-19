@@ -78,9 +78,10 @@ Sample `docs/demo/sequence/project.xml` stacked 2–3 nested `<Activation>` boxe
 4. **CombinedFragment (`opt` / `alt`) Clearance**:
    - `FRAG_PAD_TOP = 64px` below fragment top before first arrow (`op_starts[0] = frag_start_y + 18`), `ALT_DIV_PAD = 52px` below horizontal dashed divider between `alt` operands, `FRAG_PAD_BOT = 20..22px`.
    - When an internal `alt` starts mid-diagram (e.g., `SemanticScorer` inside AI-Service), set `cf_x = min_cx - 125` so `[Guard]` labels sit cleanly in blank white space to the left of the vertical bar rather than colliding with it.
-5. **Lifeline Column Spacing Formula (Zero Label Collision)**:
-   - Compute `gap(i-1, i) = max(140, half_header_{i-1} + half_header_i + 24, max_self_msg_w_{i-1} + 18, max_1hop_msg_w_{i-1,i} + 42)`.
-   - Guarantees every header caption, every Self Message label, and every 1-hop endpoint/return label (e.g., `call POST /applications/:id/withdraw`, `return HTTP 200 MatchResponse`) fits without crossing adjacent lifelines.
+5. **Lifeline Column Spacing Rule (Compact `<= 3-4 cm` / `98-148 px` Standard)**:
+   - Keep adjacent lifeline center-to-center spacing strictly within **`98 px .. 148 px` (`2.6 cm .. 3.9 cm` at 96 DPI)**, never stretching gaps to `240-320 px` (`6-8 cm`) to accommodate single-line Self Message labels.
+   - Compute `gap(i-1, i) = max(98, min(148, max(half_header_{i-1} + half_header_i + 28, capped_1hop_w)))`.
+   - Keep 1-hop endpoint labels concise (`POST /applications`, `GET my-applications`, `POST remind HR`, `POST withdraw`, `POST /cv/match`, `return MatchResponse`) so adjacent columns never sprawl; let longer Self Message names span cleanly over adjacent **inactive** dashed lifelines (`Caption Width` = full single-line width so VP never inserts `...`, never inserting `\n` inside `Name` which causes `...` truncation when `Height="15"`).
 
 ---
 

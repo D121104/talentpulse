@@ -33,21 +33,21 @@ interface PremiumPackagesTabProps {
 }
 
 const CANDIDATE_FEATURE_PRESETS = [
-  'Không giới hạn tạo và tải CV chất lượng cao',
-  'Đẩy Top hồ sơ 24h mỗi ngày (HOT Profile)',
-  'Xem danh sách NTD đã ghé thăm hồ sơ',
-  'Huy hiệu Candidate Premium VIP nổi bật',
-  'AI Career Assistant: phân tích và chấm điểm CV',
-  'Tải CV định dạng PDF chuẩn ATS không watermark',
+  'Tạo không giới hạn CV trực tuyến (gỡ giới hạn 3–6 CV)',
+  'Mở khóa mẫu CV Cao Cấp và xuất PDF không watermark',
+  'Đẩy Top hồ sơ 1 lần/ngày (giữ ưu tiên 24 giờ)',
+  'Tìm việc theo bản đồ GPS (1–200 km)',
+  'Xem số người đã ứng tuyển không giới hạn',
+  'AI Career Assistant: Không giới hạn tin nhắn trong thời hạn gói',
 ];
 
 const HR_FEATURE_PRESETS = [
-  'Đăng tin tuyển dụng không giới hạn',
-  'Gắn nhãn HOT JOB và đẩy Top hiển thị đầu trang',
-  'Mở khóa tìm kiếm hồ sơ ứng viên nâng cao',
-  'Huy hiệu Nhà tuyển dụng Uy tín Premium',
-  'AI Sourcing & Matching ứng viên tự động',
-  'Tài khoản chuyên biệt chăm sóc 24/7',
+  'Đăng tin tuyển dụng không giới hạn tin đang hoạt động',
+  'Đẩy HOT tin tuyển dụng 24 giờ trên đầu trang',
+  'Mở khóa lượt xem liên hệ và tải CV ứng viên mỗi ngày',
+  'Bộ lọc tìm kiếm CV ứng viên nâng cao',
+  'Xem phân tích chi tiết độ phù hợp AI của ứng viên',
+  'Hỗ trợ nhập thông tin xuất hóa đơn VAT khi thanh toán',
 ];
 
 export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
@@ -163,6 +163,23 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [featureInput, setFeatureInput] = useState('');
 
+  const freePackage = packages.find((pkg) => pkg.code === 'FREE_DEFAULT');
+  const freePackageId = freePackage?._id;
+  const freeChatbotDailyLimit = freePackage?.chatbotDailyLimit;
+  const [freeUnlimited, setFreeUnlimited] = useState(false);
+  const [freeLimitInput, setFreeLimitInput] = useState('10');
+
+  useEffect(() => {
+    if (!freePackageId) return;
+    if (freeChatbotDailyLimit === null) {
+      setFreeUnlimited(true);
+      setFreeLimitInput('10');
+    } else {
+      setFreeUnlimited(false);
+      setFreeLimitInput(String(freeChatbotDailyLimit ?? 10));
+    }
+  }, [freePackageId, freeChatbotDailyLimit]);
+
   // Form State
   const [formData, setFormData] = useState<CreatePackageInput>({
     code: '',
@@ -211,9 +228,9 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
             'Mở khóa tìm kiếm hồ sơ ứng viên nâng cao (50 CV/ngày)',
           ]
         : [
-            'Không giới hạn tạo và tải CV chất lượng cao',
-            'Đẩy Top hồ sơ 24h mỗi ngày',
-            'Huy hiệu Candidate Premium VIP nổi bật',
+            'Tạo không giới hạn CV trực tuyến (gỡ giới hạn 3–6 CV)',
+            'Đẩy Top hồ sơ 1 lần/ngày (giữ ưu tiên 24 giờ)',
+            'Tìm việc theo bản đồ GPS & xem số người ứng tuyển không giới hạn',
           ],
       hotJobLimit: isTargetHR ? 3 : 0,
       candidateSearchLimit: isTargetHR ? 50 : 0,
@@ -280,21 +297,25 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
 
       const numericPrice = Number(formData.price) >= 0 ? Number(formData.price) : 0;
       const rawOrig = formData.originalPrice;
-      const numericOriginalPrice =
-        rawOrig !== undefined && rawOrig !== null && String(rawOrig).trim() !== ''
-          ? Number(rawOrig)
-          : undefined;
+      const hasOriginalPrice =
+        rawOrig !== undefined && rawOrig !== null && String(rawOrig).trim() !== '';
+      const numericOriginalPrice = hasOriginalPrice ? Number(rawOrig) : undefined;
+      const resolvedChatbotLimit = isHR
+        ? 0
+        : formData.chatbotDailyLimit === null
+        ? null
+        : Math.max(0, Math.floor(Number(formData.chatbotDailyLimit || 0)));
 
       if (editingPkg) {
         // Strip code, planType, billingCycle from update payload to adhere to strict validation
         const updateData: UpdatePackageInput = {
           name: formData.name.trim(),
-          description: formData.description?.trim() || undefined,
+          description: formData.description?.trim() ? formData.description.trim() : null,
           price: numericPrice,
-          originalPrice: numericOriginalPrice,
+          originalPrice: hasOriginalPrice ? Number(rawOrig) : null,
           durationDays: Number(formData.durationDays) || 30,
-          chatbotDailyLimit: formData.chatbotDailyLimit,
-          badge: formData.badge?.trim() || undefined,
+          chatbotDailyLimit: resolvedChatbotLimit,
+          badge: formData.badge?.trim() ? formData.badge.trim() : null,
           features: formData.features || [],
           hotJobLimit: isHR ? Number(formData.hotJobLimit || 0) : 0,
           candidateSearchLimit: isHR ? Number(formData.candidateSearchLimit || 0) : 0,
@@ -312,7 +333,7 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
           price: numericPrice,
           originalPrice: numericOriginalPrice,
           durationDays: Number(formData.durationDays) || 30,
-          chatbotDailyLimit: formData.chatbotDailyLimit,
+          chatbotDailyLimit: resolvedChatbotLimit,
           badge: formData.badge?.trim() || undefined,
           features: formData.features || [],
           hotJobLimit: isHR ? Number(formData.hotJobLimit || 0) : 0,
@@ -323,12 +344,22 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
         await handleCreatePackage(createData);
       }
       setIsModalOpen(false);
+    } catch {
+      // Error toast is handled by create/update handler.
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const isFormHR = formData.planType === 'HR_PREMIUM';
+  const activeSlotConflictPkg = packages.find(
+    (pkg) =>
+      pkg.isActive &&
+      pkg.planType === formData.planType &&
+      pkg.billingCycle === formData.billingCycle &&
+      pkg._id !== editingPkg?._id,
+  );
+  const sellablePackagesCount = packages.filter((p) => p.planType !== 'FREE').length;
 
   if (isLoading && packages.length === 0) {
     return (
@@ -345,22 +376,60 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
 
   return (
     <>
-    {packages.filter((pkg) => pkg.code === 'FREE_DEFAULT').map((pkg) => (
-      <section key={pkg._id} className="mb-6 rounded-xl border p-4">
-        <h3>Chính sách Free</h3>
-        <p>Chỉ thay đổi hạn mức chatbot. Không thể xóa, tắt hoặc bán gói Free. 0: tắt; đặt lại lúc 00:00 UTC+7.</p>
-        <form onSubmit={async (e) => {
-          e.preventDefault();
-          const data = new FormData(e.currentTarget);
-          const limit = data.has('unlimited') ? null : Number(data.get('limit'));
-          try { await handleUpdatePackage(pkg._id, { chatbotDailyLimit: limit }); } catch { /* Error is displayed by the update handler. */ }
-        }}>
-          <input aria-label="Hạn mức Free mỗi ngày" name="limit" type="number" min="0" step="1" defaultValue={pkg.chatbotDailyLimit ?? 10} required />
-          <label><input name="unlimited" type="checkbox" defaultChecked={pkg.chatbotDailyLimit === null} /> Không giới hạn</label>
-          <button type="submit">Lưu chính sách Free</button>
-        </form>
+    {freePackage && (
+      <section key={freePackage._id} className="mb-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-black text-slate-900 dark:text-white">Chính sách Free</h3>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Chỉ thay đổi hạn mức chatbot mỗi ngày cho tài khoản thường. 0 là tắt chatbot; làm mới lúc 00:00 UTC+7.
+            </p>
+          </div>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const parsed = freeUnlimited ? null : Math.max(0, Math.floor(Number(freeLimitInput || 0)));
+              try {
+                await handleUpdatePackage(freePackage._id, { chatbotDailyLimit: parsed });
+              } catch {
+                /* Error is displayed by the update handler. */
+              }
+            }}
+            className="flex flex-wrap items-center gap-3 text-xs"
+          >
+            <input
+              aria-label="Hạn mức Free mỗi ngày"
+              name="limit"
+              type="number"
+              min="0"
+              step="1"
+              disabled={freeUnlimited}
+              required={!freeUnlimited}
+              value={freeUnlimited ? '' : freeLimitInput}
+              onChange={(e) => setFreeLimitInput(e.target.value)}
+              placeholder="Không giới hạn"
+              className="w-32 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-800 disabled:bg-slate-100 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+            <label className="inline-flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input
+                name="unlimited"
+                type="checkbox"
+                checked={freeUnlimited}
+                onChange={(e) => setFreeUnlimited(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-primary focus:ring-primary"
+              />
+              Không giới hạn
+            </label>
+            <button
+              type="submit"
+              className="rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-primary-dark transition cursor-pointer"
+            >
+              Lưu chính sách Free
+            </button>
+          </form>
+        </div>
       </section>
-    ))}
+    )}
     <div className="space-y-8">
       {/* Dynamic Pricing Alert Notification */}
       <div className="rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-50/80 via-white to-purple-50/80 p-5 dark:border-indigo-900/60 dark:bg-slate-900 shadow-xs">
@@ -374,8 +443,8 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
             </h4>
             <p className="mt-1 text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
               Mọi chỉnh sửa về <strong>Giá bán (VND)</strong>, <strong>Thời hạn sử dụng</strong>,{' '}
-              <strong>Giới hạn tin HOT</strong>, <strong>Lượt tìm kiếm CV</strong> và{' '}
-              <strong>AI Quota</strong> tại đây sẽ tự động đồng bộ thời gian thực tới trang quản lý chiến dịch của nhà tuyển dụng và cổng thanh toán <strong>PayOS</strong>.
+              <strong>Giới hạn tin HOT</strong>, <strong>Lượt mở khóa CV</strong> và{' '}
+              <strong>AI Quota</strong> tại đây sẽ áp dụng trực tiếp cho bảng giá công khai và hệ thống kiểm tra quyền lợi theo thời gian thực.
             </p>
           </div>
         </div>
@@ -393,7 +462,7 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
             }`}
           >
-            Tất cả ({packages.length})
+            Tất cả ({sellablePackagesCount})
           </button>
           <button
             type="button"
@@ -541,7 +610,7 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                     <div className="grid grid-cols-2 gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                       <div className="flex items-center gap-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 px-2.5 py-1">
                         <Sparkles className="h-3.5 w-3.5 text-blue-500 shrink-0" />
-                        <span>Đẩy TOP hồ sơ</span>
+                        <span>Đẩy Top 1 lần/ngày</span>
                       </div>
                       <div className="flex items-center gap-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2.5 py-1">
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
@@ -671,6 +740,7 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                       setFormData({
                         ...formData,
                         planType: 'CANDIDATE_PREMIUM',
+                        chatbotDailyLimit: formData.chatbotDailyLimit === 0 ? null : formData.chatbotDailyLimit,
                         hotJobLimit: 0,
                         candidateSearchLimit: 0,
                       })
@@ -686,7 +756,7 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                     </div>
                     <div>
                       <p className="font-bold text-xs">Ứng Viên (Candidate)</p>
-                      <p className="text-[10px] text-slate-400 font-normal">Mẫu CV Premium, đẩy Top hồ sơ, AI chấm điểm</p>
+                      <p className="text-[10px] text-slate-400 font-normal">Mẫu CV Cao Cấp, đẩy Top, AI Career Assistant</p>
                     </div>
                   </button>
 
@@ -697,6 +767,7 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                       setFormData({
                         ...formData,
                         planType: 'HR_PREMIUM',
+                        chatbotDailyLimit: 0,
                         hotJobLimit: formData.hotJobLimit && formData.hotJobLimit > 0 ? formData.hotJobLimit : 5,
                         candidateSearchLimit:
                           formData.candidateSearchLimit && formData.candidateSearchLimit > 0
@@ -908,7 +979,7 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                     </div>
                   </div>
                   <p className="text-[11px] text-purple-700/80 dark:text-purple-300/80">
-                    💡 Nhập <strong>999999</strong> ở lượt tìm CV nếu muốn không giới hạn. Giới hạn tin HOT là số lượng tin được đẩy lên đầu trang đồng thời trong 24h.
+                    Nhập <strong>999999</strong> ở lượt tìm CV nếu muốn không giới hạn. Giới hạn tin HOT là số lượng tin được đẩy lên đầu trang đồng thời trong 24h.
                   </p>
                 </div>
               ) : (
@@ -926,27 +997,46 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                       <input
                         type="number"
                         min="0"
-                        required
+                        step="1"
+                        required={formData.chatbotDailyLimit !== null}
                         disabled={formData.chatbotDailyLimit === null}
-                        value={formData.chatbotDailyLimit ?? ''}
+                        value={
+                          formData.chatbotDailyLimit === null ||
+                          formData.chatbotDailyLimit === undefined
+                            ? ''
+                            : formData.chatbotDailyLimit
+                        }
                         onChange={(e) =>
                           setFormData({
                             ...formData,
-                            chatbotDailyLimit: Number(e.target.value),
+                            chatbotDailyLimit:
+                              e.target.value === '' ? ('' as any) : Number(e.target.value),
                           })
                         }
                         placeholder="Không giới hạn"
-                        className="w-full rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700 dark:border-blue-800 dark:bg-slate-800 dark:text-blue-300"
+                        className="w-full rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700 disabled:bg-slate-100 disabled:text-slate-400 dark:border-blue-800 dark:bg-slate-800 dark:text-blue-300"
                       />
-                      <label><input type="checkbox" checked={formData.chatbotDailyLimit === null} onChange={(e) => setFormData({ ...formData, chatbotDailyLimit: e.target.checked ? null : 10 })} /> Không giới hạn</label>
+                      <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formData.chatbotDailyLimit === null}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              chatbotDailyLimit: e.target.checked ? null : 10,
+                            })
+                          }
+                        />
+                        Không giới hạn
+                      </label>
                     </div>
                     <div className="flex items-center pt-5 text-xs text-blue-700 dark:text-blue-300">
                       <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0 mr-1.5" />
-                      <span>Không giới hạn số lượng CV được tạo &amp; tải</span>
+                      <span>Không giới hạn CV &amp; xem số người ứng tuyển</span>
                     </div>
                   </div>
                   <p className="text-[11px] text-blue-700/80 dark:text-blue-300/80">
-                    💡 Gói Ứng viên tập trung vào tối ưu CV, đẩy Top hồ sơ và phân tích nghề nghiệp bằng AI. Các thông số đẩy HOT tin tuyển dụng và tìm kiếm ứng viên của HR tự động vô hiệu hóa (0).
+                    Gói Ứng viên bao gồm tạo không giới hạn CV, đẩy Top 1 lần/ngày, tìm việc theo bản đồ GPS và xem số người ứng tuyển không giới hạn.
                   </p>
                 </div>
               )}
@@ -981,6 +1071,20 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white"
                   />
                 </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Mô Tả Ngắn (Description)
+                </label>
+                <textarea
+                  rows={2}
+                  value={formData.description ?? ''}
+                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                  placeholder="Mô tả tóm tắt gói dịch vụ (để trống nếu muốn xóa)..."
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white"
+                />
               </div>
 
               {/* Features Tag Input & Presets */}
@@ -1061,7 +1165,7 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
               </div>
 
               {/* Active Toggle */}
-              <div className="pt-2">
+              <div className="pt-2 space-y-2">
                 <label className="flex items-center gap-3 cursor-pointer">
                   <input
                     type="checkbox"
@@ -1073,6 +1177,11 @@ export const PremiumPackagesTab: React.FC<PremiumPackagesTabProps> = ({
                     Kích hoạt hiển thị gói cho người dùng chọn và thanh toán
                   </span>
                 </label>
+                {formData.isActive && activeSlotConflictPkg && (
+                  <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+                    Chu kỳ này đang có gói <strong>{activeSlotConflictPkg.name}</strong> kích hoạt. Hãy tắt gói cũ trước hoặc bỏ chọn kích hoạt để lưu bản nháp.
+                  </p>
+                )}
               </div>
 
               {/* Modal Buttons */}

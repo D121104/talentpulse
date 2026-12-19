@@ -167,6 +167,21 @@ describe('Application list AI score reporting', () => {
     });
   });
 
+  it.each(['PENDING', 'PROCESSING'] as const)(
+    'reports %s instead of STALE while reprocessing after a job or CV update',
+    async (status) => {
+      const h = harness();
+      h.result.status = status;
+      h.result.jobSourceVersion = 'old-job-version';
+      h.result.contentHash = 'old-cv-hash';
+      const response = await h.service.findAll({}, h.user);
+      expect(response.result[0].aiScore).toEqual({
+        status,
+        overallScore: null,
+      });
+    },
+  );
+
   it('associates batch results by exact application, not row order', async () => {
     const h = harness();
     h.qb.getManyAndCount.mockResolvedValue([
@@ -201,6 +216,24 @@ describe('Application list AI score reporting', () => {
   );
 
   it.each([
+    'PENDING',
+    'REVIEWING',
+    'CONSIDERING',
+    'INTERVIEWING',
+    'SUITABLE',
+    'APPROVED',
+  ])('preserves completed AI score when application status is %s', async (status) => {
+    const h = harness();
+    h.app.status = status;
+    h.result.matchScore = 0.82;
+    const response = await h.service.findAll({}, h.user);
+    expect(response.result[0].aiScore).toEqual({
+      status: 'COMPLETED',
+      overallScore: 0.82,
+    });
+  });
+
+  it.each([
     { cv: { isDeleted: true } },
     { cv: { deletedAt: new Date(0) } },
     { user: { isDeleted: true } },
@@ -208,6 +241,7 @@ describe('Application list AI score reporting', () => {
     { isDeleted: true },
     { deletedAt: new Date(0) },
     { status: 'REJECTED' },
+    { status: 'WITHDRAWN' },
     { aiRankingConsentVersion: null },
     { aiRankingConsentPolicyHash: null },
     { aiRankingConsentAt: null },

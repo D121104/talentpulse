@@ -1,4 +1,5 @@
 import type { ApplicationItem } from './employerApi';
+import { resolveApplicationAiScoreStatus } from './hrMatchingAnalysis';
 
 export function csvCell(value: string): string {
   // Spreadsheet apps may ignore whitespace before a formula trigger.
@@ -16,14 +17,15 @@ export function applicationCsv(
     .map((key) => translate(`${prefix}.csv.${key}`));
   const rows = applications.map((app) => {
     const score = app.aiScore;
-    const percentage = score?.status === 'COMPLETED' &&
-      typeof score.overallScore === 'number' && Number.isFinite(score.overallScore) &&
+    const displayStatus = resolveApplicationAiScoreStatus(app);
+    const percentage = displayStatus === 'COMPLETED' &&
+      typeof score?.overallScore === 'number' && Number.isFinite(score.overallScore) &&
       score.overallScore >= 0 && score.overallScore <= 1
       ? `${Math.round(score.overallScore * 100)}%` : '';
     return [
       app.userId?.name || '', app.userId?.email || '', app.jobId?.name || '',
       app.status, formatDate(app.createdAt), app.cvId?.url || '', percentage,
-      translate(`${prefix}.aiScoreStatus.${score?.status ?? 'MISSING'}`),
+      translate(`${prefix}.aiScoreStatus.${displayStatus}`),
     ];
   });
   return '\uFEFF' + [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');

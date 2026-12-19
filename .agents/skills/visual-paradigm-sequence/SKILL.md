@@ -113,9 +113,8 @@ Visual Paradigm CE 17.2 omits rectangle outlines if `<Line>` has no `<Stroke />`
 
 ### 4.3 CombinedFragments (`opt` / `alt`), Spacing & Collision Prevention
 
-- Use **dynamic lifeline spacing** (`_compute_lifelines` in `sequence_diagram_builder.py`):
-  `gap(i-1, i) = max(min_gap, header_clearance, max_self_msg_width_{i-1} + 18, max_1hop_label_width_{i-1,i} + 42)`.
-  This guarantees zero collisions across header captions, Self Message labels, and adjacent 1-hop endpoint labels (`call POST /applications/:id/withdraw`, `return HTTP 200 MatchResponse`).
+- Use **compact lifeline spacing (`98-148 px` / `2.6-3.9 cm` max center-to-center)**: compute `_compute_lifelines(min_gap=98, max_gap=148)` strictly from header widths so even a `35`-lifeline Server diagram stays readable (~`4100-4400 px` wide) without `6-8 cm` gaps between components.
+- Keep 1-hop labels concise (`POST /applications`, `GET my-applications`, `POST remind HR`, `POST withdraw`, `POST /cv/match`) while putting full URLs in the Vietnamese scenario markdown; allow Self Message labels (`Caption Width` = full single-line width, no manual `\n`) to extend cleanly across adjacent inactive dashed lifelines instead of inflating column spacing.
 - Enforce `FRAG_PAD_TOP = 64`, `ALT_DIV_PAD = 52`, `FRAG_PAD_BOT = 22` and `left_pad = 125` on internal mid-diagram fragments so `[Guard]` labels sit clearly in open whitespace above arrows and outside vertical bars.
 - Place `<Message>` models inside `<ModelRelationshipContainer Name="relationships"><ModelChildren><ModelRelationshipContainer Name="Message"><ModelChildren>`, referenced by `<Idref>` inside `<InteractionOperand><Messages>`.
 

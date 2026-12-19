@@ -10,9 +10,10 @@ import {
   hasCurrentMatchingVersions,
 } from './matching-versions';
 import {
-  Application,
-  ApplicationStatus,
-} from 'src/applications/entities/application.entity';
+  ELIGIBLE_AI_MATCH_APPLICATION_STATUSES,
+  isEligibleAiMatchApplicationStatus,
+} from './hr-matching-analysis';
+import { Application } from 'src/applications/entities/application.entity';
 import { Job } from 'src/jobs/entities/job.entity';
 import { Company } from 'src/companies/entities/company.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
@@ -60,12 +61,7 @@ export class CVProcessingService {
       !application ||
       application.isDeleted ||
       application.deletedAt ||
-      ![
-        ApplicationStatus.PENDING,
-        ApplicationStatus.REVIEWING,
-        ApplicationStatus.CONSIDERING,
-        ApplicationStatus.APPROVED,
-      ].includes(application.status) ||
+      !isEligibleAiMatchApplicationStatus(application.status) ||
       !application.aiRankingConsentGranted ||
       !application.aiRankingConsentVersion ||
       !application.aiRankingConsentPolicyHash ||
@@ -210,7 +206,7 @@ export class CVProcessingService {
         .leftJoin(
           CVMatchResult,
           'result',
-          '((application.cvId IS NOT NULL AND result.cvId = application.cvId) OR (application.onlineCvId IS NOT NULL AND result.onlineCvId = application.onlineCvId)) AND result.jobId = application.jobId',
+          'result.applicationId = application._id',
         )
         .where(
           '(application.createdAt >= :since OR cv.parsedAt >= :since OR onlineCv.updatedAt >= :since)',
@@ -218,14 +214,22 @@ export class CVProcessingService {
             since: new Date(Date.now() - 86400000),
           },
         )
+        .andWhere('application.isDeleted = false')
+        .andWhere('application.deletedAt IS NULL')
+        .andWhere('application.status IN (:...rankableStatuses)', {
+          rankableStatuses: [...ELIGIBLE_AI_MATCH_APPLICATION_STATUSES],
+        })
         .andWhere(
           '((application.cvId IS NOT NULL AND cv.parseStatus = :ready) OR (application.onlineCvId IS NOT NULL AND onlineCv.isDeleted = false AND onlineCv.deletedAt IS NULL))',
           { ready: CVParseStatus.READY },
         )
         .andWhere('application.aiRankingConsentGranted = true')
-        .andWhere('(result._id IS NULL OR result.status IN (:...statuses))', {
-          statuses: [CVProcessingStatus.PENDING, CVProcessingStatus.COMPLETED],
-        })
+        .andWhere(
+          '(result._id IS NULL OR result.isDeleted = true OR result.status IN (:...statuses))',
+          {
+            statuses: [CVProcessingStatus.PENDING, CVProcessingStatus.COMPLETED],
+          },
+        )
         .andWhere('application._id > :cursor', {
           cursor: this.reconciliationCursor,
         })
@@ -276,110 +280,163 @@ export class CVProcessingService {
       );
     }
 
-    return this.cvMatchResultRepo.manager.transaction(async (manager) => {
-      const lockScope = hasUpload
-        ? `${targetId}:${params.jobId}`
-        : `online:${targetId}:${params.jobId}`;
-
-      // Serialize both READY and apply events across API/worker processes.
-      await manager.query(
-        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-        [lockScope],
-      );
-      const repo = manager.getRepository(CVMatchResult);
-      const existing = await repo.findOne({
-        where: hasUpload
-          ? { cvId: targetId, jobId: params.jobId }
-          : { onlineCvId: targetId, jobId: params.jobId },
-      });
-
-      if (
-        existing &&
-        !existing.isDeleted &&
-        !existing.deletedAt &&
-        existing.applicationId === params.applicationId &&
-        existing.contentHash === params.contentHash &&
-        existing.jobSourceVersion === params.jobSourceVersion &&
-        (existing.status !== CVProcessingStatus.COMPLETED ||
-          hasCurrentMatchingVersions(existing))
-      ) {
-        this.logger.log(
-          `CV match result already exists for ${
-            hasUpload ? 'CV' : 'OnlineCV'
-          } ${targetId} and Job ${params.jobId}`,
-        );
-        if (
-          existing.status === CVProcessingStatus.FAILED ||
-          existing.status === CVProcessingStatus.PENDING
-        ) {
-          await this.cvProcessingQueue.add(
-            'reprocess-cv',
-            { cvMatchResultId: existing._id },
-            {
-              ...retryOptions,
-              jobId: consentIdempotencyKey(
-                params.applicationId,
-                params.cvContentVersion,
-                params.jobSourceVersion,
-              ),
-              removeOnComplete: true,
-              removeOnFail: true,
-            },
-          );
+    type QueuedJobDispatch =
+      | {
+          kind: 'process';
+          payload: CVProcessingJobData;
+          logTarget: string;
         }
-        return existing;
-      }
+      | {
+          kind: 'reprocess';
+          cvMatchResultId: string;
+          jobId: string;
+        }
+      | null;
 
-      const savedResult = await repo.save(
-        repo.create({
-          ...(existing ? { _id: existing._id } : {}),
-          cvId: hasUpload ? targetId : null,
-          onlineCvId: hasOnline ? targetId : null,
+    const { savedResult, dispatch } =
+      await this.cvMatchResultRepo.manager.transaction<{
+        savedResult: CVMatchResult;
+        dispatch: QueuedJobDispatch;
+      }>(async (manager) => {
+        const lockScope = `application:${params.applicationId}`;
+
+        // Serialize both READY and apply events per application across API/worker processes.
+        await manager.query(
+          'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+          [lockScope],
+        );
+        const repo = manager.getRepository(CVMatchResult);
+        const existing = await repo.findOne({
+          where: { applicationId: params.applicationId },
+          withDeleted: true,
+        });
+        const targetMatches = hasUpload
+          ? existing?.cvId === targetId && !existing?.onlineCvId
+          : existing?.onlineCvId === targetId && !existing?.cvId;
+
+        if (
+          existing &&
+          !existing.isDeleted &&
+          !existing.deletedAt &&
+          existing.applicationId === params.applicationId &&
+          targetMatches &&
+          existing.jobId === params.jobId &&
+          existing.contentHash === params.contentHash &&
+          existing.jobSourceVersion === params.jobSourceVersion &&
+          (existing.status !== CVProcessingStatus.COMPLETED ||
+            hasCurrentMatchingVersions(existing))
+        ) {
+          this.logger.log(
+            `CV match result already exists for Application ${
+              params.applicationId
+            } (${hasUpload ? 'CV' : 'OnlineCV'} ${targetId}, Job ${
+              params.jobId
+            })`,
+          );
+          if (
+            existing.status === CVProcessingStatus.FAILED ||
+            existing.status === CVProcessingStatus.PENDING
+          ) {
+            return {
+              savedResult: existing,
+              dispatch: {
+                kind: 'reprocess',
+                cvMatchResultId: existing._id,
+                jobId: consentIdempotencyKey(
+                  params.applicationId,
+                  params.cvContentVersion,
+                  params.jobSourceVersion,
+                ),
+              },
+            };
+          }
+          return { savedResult: existing, dispatch: null };
+        }
+
+        const savedResult = await repo.save(
+          repo.create({
+            ...(existing ? { _id: existing._id } : {}),
+            cvId: hasUpload ? targetId : null,
+            onlineCvId: hasOnline ? targetId : null,
+            userId: params.userId,
+            jobId: params.jobId,
+            applicationId: params.applicationId,
+            contentHash: params.contentHash,
+            jobSourceVersion: params.jobSourceVersion,
+            status: CVProcessingStatus.PENDING,
+            matchScore: 0,
+            matchedSkills: [],
+            missingSkills: [],
+            explanation: null as any,
+            errorMessage: null as any,
+            processedAt: null as any,
+            scoringVersion: null as any,
+            modelVersion: null as any,
+            normalizationVersion: null as any,
+            components: null as any,
+            compatibility: null as any,
+            degraded: false,
+            isDeleted: false,
+            deletedAt: null,
+          }),
+        );
+
+        const payload: CVProcessingJobData = {
+          cvMatchResultId: savedResult._id,
+          ...(hasUpload
+            ? { cvId: targetId }
+            : { cvId: null, onlineCvId: targetId }),
           userId: params.userId,
-          jobId: params.jobId,
           applicationId: params.applicationId,
+          jobId: params.jobId,
+          cvContentVersion: params.cvContentVersion,
           contentHash: params.contentHash,
           jobSourceVersion: params.jobSourceVersion,
-          status: CVProcessingStatus.PENDING,
-          isDeleted: false,
-          deletedAt: null,
-        }),
+          aiRankingConsentGranted: true,
+          aiRankingConsentVersion: params.aiRankingConsentVersion,
+          aiRankingConsentPolicyHash: params.aiRankingConsentPolicyHash,
+          consentIdempotencyKey: consentIdempotencyKey(
+            params.applicationId,
+            params.cvContentVersion,
+            params.jobSourceVersion,
+          ),
+        };
+
+        return {
+          savedResult,
+          dispatch: {
+            kind: 'process',
+            payload,
+            logTarget: `${hasUpload ? 'CV' : 'OnlineCV'} ${targetId} for Job ${
+              params.jobId
+            }`,
+          },
+        };
+      });
+
+    // Enqueue after COMMIT so the Bull worker never observes uncommitted rows as stale.
+    if (dispatch?.kind === 'reprocess') {
+      await this.cvProcessingQueue.add(
+        'reprocess-cv',
+        { cvMatchResultId: dispatch.cvMatchResultId },
+        {
+          ...retryOptions,
+          jobId: dispatch.jobId,
+          removeOnComplete: true,
+          removeOnFail: true,
+        },
       );
-
-      const payload: CVProcessingJobData = {
-        cvMatchResultId: savedResult._id,
-        ...(hasUpload
-          ? { cvId: targetId }
-          : { cvId: null, onlineCvId: targetId }),
-        userId: params.userId,
-        applicationId: params.applicationId,
-        jobId: params.jobId,
-        cvContentVersion: params.cvContentVersion,
-        contentHash: params.contentHash,
-        jobSourceVersion: params.jobSourceVersion,
-        aiRankingConsentGranted: true,
-        aiRankingConsentVersion: params.aiRankingConsentVersion,
-        aiRankingConsentPolicyHash: params.aiRankingConsentPolicyHash,
-        consentIdempotencyKey: consentIdempotencyKey(
-          params.applicationId,
-          params.cvContentVersion,
-          params.jobSourceVersion,
-        ),
-      };
-
-      await this.cvProcessingQueue.add('process-cv', payload, {
+    } else if (dispatch?.kind === 'process') {
+      await this.cvProcessingQueue.add('process-cv', dispatch.payload, {
         ...retryOptions,
-        jobId: payload.consentIdempotencyKey,
+        jobId: dispatch.payload.consentIdempotencyKey,
         removeOnComplete: true,
         removeOnFail: true,
       });
-      this.logger.log(
-        `Queued CV processing: ${
-          hasUpload ? 'CV' : 'OnlineCV'
-        } ${targetId} for Job ${params.jobId}`,
-      );
-      return savedResult;
-    });
+      this.logger.log(`Queued CV processing: ${dispatch.logTarget}`);
+    }
+
+    return savedResult;
   }
 
   async getRankedCandidates(
@@ -429,12 +486,7 @@ export class CVProcessingService {
       .andWhere('application.isDeleted = false')
       .andWhere('application.deletedAt IS NULL')
       .andWhere('application.status IN (:...eligibleStatuses)', {
-        eligibleStatuses: [
-          ApplicationStatus.PENDING,
-          ApplicationStatus.REVIEWING,
-          ApplicationStatus.CONSIDERING,
-          ApplicationStatus.APPROVED,
-        ],
+        eligibleStatuses: [...ELIGIBLE_AI_MATCH_APPLICATION_STATUSES],
       })
       .andWhere('user.isDeleted = false')
       .andWhere('user.deletedAt IS NULL')
@@ -541,6 +593,7 @@ export class CVProcessingService {
         matchedSkills: [],
         missingSkills: [],
         explanation: null as any,
+        errorMessage: null as any,
       });
       await this.cvProcessingQueue.add(
         'reprocess-cv',

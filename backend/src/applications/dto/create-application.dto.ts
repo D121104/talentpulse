@@ -26,9 +26,8 @@ export class CreateApplicationDto {
   coverLetter?: string;
 
   @ApiPropertyOptional({
-    deprecated: true,
     description:
-      'Legacy field; ignored for new applications, including false. Submission authorizes AI analysis and ranking of the selected CV for this job only under application-ai-ranking-submission-v2, not an explicit checkbox grant. Withdrawing removes the application and its AI matching results and prevents further matching for that application. An AI request already in progress may finish, but its result will not be retained for the withdrawn application. No global CV search, other-job processing or AI training authorization is granted.',
+      'Explicit candidate consent for AI analysis and ranking of the selected CV for this job application only. Only true authorizes AI matching; false or omitted records non-consent and skips AI scoring. Withdrawing removes the application and its AI matching results and prevents further matching for that application.',
   })
   @IsOptional()
   @IsBoolean()

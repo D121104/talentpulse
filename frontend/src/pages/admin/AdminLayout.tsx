@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Component, useState } from 'react';
 import { NavLink, Outlet, useLocation, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -39,7 +39,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     to: '/admin/packages',
     label: 'Gói Premium & AI Quota',
     icon: Crown,
-    desc: 'Quản lý giá, thời hạn sử dụng, quota và đồng bộ PayOS',
+    desc: 'Quản lý giá bán, thời hạn sử dụng và hạn mức quyền lợi các gói',
     badge: 'PREMIUM',
     badgeColor: 'bg-amber-400 text-slate-950 font-black',
   },
@@ -65,7 +65,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     to: '/admin/companies',
     label: 'Doanh nghiệp',
     icon: Building2,
-    desc: 'Xác minh doanh nghiệp và kiểm tra mã số thuế',
+    desc: 'Kiểm duyệt hoạt động doanh nghiệp và danh sách tin tuyển dụng',
   },
   {
     to: '/admin/jobs',
@@ -80,6 +80,46 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     desc: 'Chuẩn hóa danh mục kỹ năng hệ thống',
   },
 ];
+
+class AdminTabErrorBoundary extends Component<
+  { routeKey: string; children: React.ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  componentDidUpdate(prevProps: { routeKey: string }) {
+    if (prevProps.routeKey !== this.props.routeKey && this.state.error) {
+      this.setState({ error: null });
+    }
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="mx-auto max-w-lg rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-xs dark:border-rose-900/50 dark:bg-slate-900">
+          <h2 className="text-base font-black text-rose-600 dark:text-rose-400">
+            Không thể hiển thị mục quản trị này
+          </h2>
+          <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+            {this.state.error.message || 'Đã xảy ra lỗi hiển thị dữ liệu.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-4 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark cursor-pointer"
+          >
+            Tải lại trang
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export const AdminLayout: React.FC = () => {
   const { user, logout } = useAuth();
@@ -244,7 +284,7 @@ export const AdminLayout: React.FC = () => {
               </div>
               <div className="hidden md:block text-left leading-tight">
                 <p className="text-xs font-bold text-slate-900 dark:text-white">{user?.name}</p>
-                <p className="text-[10px] text-slate-400">admin@talentpulse.com</p>
+                <p className="text-[10px] text-slate-400">{user?.email || 'admin@talentpulse.com'}</p>
               </div>
             </div>
           </div>
@@ -252,7 +292,9 @@ export const AdminLayout: React.FC = () => {
 
         {/* Dynamic Nested Route Content */}
         <main className="flex-1 overflow-y-auto p-4 sm:p-8">
-          <Outlet />
+          <AdminTabErrorBoundary routeKey={location.pathname}>
+            <Outlet />
+          </AdminTabErrorBoundary>
         </main>
       </div>
     </div>

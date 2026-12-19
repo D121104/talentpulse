@@ -74,6 +74,33 @@ export class JobsController {
     });
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('recommended')
+  @ResponseMessage('Lấy danh sách việc làm phù hợp với bạn')
+  async getRecommendedJobs(
+    @User() user: IUser,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+    @Query('cvSource') cvSource?: string,
+    @Query('minScore') minScore?: string,
+    @Query('location') location?: string,
+    @Query('workingModel') workingModel?: string,
+    @Query('level') level?: string,
+    @Query('excludeApplied') excludeApplied?: string,
+  ) {
+    return this.jobsService.getRecommendedJobs(user, {
+      page: Number(page) || 1,
+      limit: Number(limit) || 12,
+      cvSource: cvSource?.trim() || 'auto',
+      minScore: minScore !== undefined ? Number(minScore) : undefined,
+      location: location?.trim() || undefined,
+      workingModel: workingModel?.trim() || undefined,
+      level: level?.trim() || undefined,
+      excludeApplied:
+        excludeApplied !== undefined ? excludeApplied !== 'false' : true,
+    });
+  }
+
   @Get('search-es')
   searchElasticsearch(
     @Query('query') query?: string,

@@ -24,6 +24,11 @@ import {
   Clock,
   AlertCircle,
   Zap,
+  Sparkles,
+  ArrowRight,
+  Banknote,
+  CheckCircle2,
+  Flame,
 } from "lucide-react";
 import Header from "../../components/layout/Header";
 import Footer from "../../components/layout/Footer";
@@ -32,9 +37,21 @@ import { formatDate, formatDateTime, parseDate } from "../../lib/dateUtils";
 import { MobileNoticeModal } from "../../components/cv/MobileNoticeModal";
 import { DownloadCVModal } from "../../components/cv/DownloadCVModal";
 import { CVPreviewCanvas } from "../../components/cv/CVPreviewCanvas";
+import JobApplyModal from "../../components/jobs/JobApplyModal";
 import { useAuth } from "../../auth/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { onlineCvApi, userCvApi, fileUploadApi } from "../../lib/cvApi";
+import {
+  formatDaysRemaining,
+  formatLocation,
+  formatSalary,
+  getCompanyInitial,
+  getMySavedJobIdsApi,
+  getRecommendedJobsApi,
+  RecommendedJobItem,
+  RecommendedJobsResponse,
+  toggleSaveJobApi,
+} from "../../lib/jobApi";
 import { candidateApi, userApi, type BoostStatusResult, type UserEntitlementsResult } from "../../lib/userApi";
 import { authApi } from "../../lib/api";
 import type { OnlineCV, UserCV } from "../../lib/cvTypes";
@@ -139,6 +156,15 @@ export default function MyCVPage() {
   const [searchableMap, setSearchableMap] = useState<Record<string, boolean>>(
     {},
   );
+
+  // Recommended Jobs & Apply / Save state
+  const [recommendedJobs, setRecommendedJobs] = useState<RecommendedJobItem[]>([]);
+  const [recommendationMeta, setRecommendationMeta] =
+    useState<RecommendedJobsResponse["meta"] | null>(null);
+  const [loadingRecommended, setLoadingRecommended] = useState(true);
+  const [savedJobIds, setSavedJobIds] = useState<string[]>([]);
+  const [applyingJob, setApplyingJob] = useState<RecommendedJobItem | null>(null);
+  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 
   // Mobile check
   const [isMobileNoticeOpen, setIsMobileNoticeOpen] = useState(false);
@@ -316,6 +342,31 @@ export default function MyCVPage() {
     }
   };
 
+  // Fetch real recommended jobs from Backend
+  const fetchRecommendedJobs = async () => {
+    if (!accessToken) {
+      setLoadingRecommended(false);
+      return;
+    }
+    setLoadingRecommended(true);
+    try {
+      const [recRes, savedIds] = await Promise.all([
+        getRecommendedJobsApi({ limit: 4, excludeApplied: true }, accessToken),
+        getMySavedJobIdsApi(accessToken).catch(() => []),
+      ]);
+      setRecommendedJobs(recRes.result || []);
+      setRecommendationMeta(recRes.meta || null);
+      if (Array.isArray(savedIds)) {
+        setSavedJobIds(savedIds);
+      }
+    } catch (err) {
+      console.error("Error fetching recommended jobs:", err);
+      setRecommendedJobs([]);
+    } finally {
+      setLoadingRecommended(false);
+    }
+  };
+
   useEffect(() => {
     if (accessToken) {
       void fetchSettings();
@@ -323,6 +374,7 @@ export default function MyCVPage() {
       void fetchUploadedCvs();
       void fetchBoostStatus();
       void fetchEntitlements();
+      void fetchRecommendedJobs();
     }
   }, [accessToken]);
 
@@ -409,6 +461,7 @@ export default function MyCVPage() {
         type: "success",
         message: val ? "Đã bật gợi ý việc làm" : "Đã tắt gợi ý việc làm",
       });
+      void fetchRecommendedJobs();
     } catch (err: any) {
       setJobRecommendationActive(!val);
       toast.showToast({
@@ -457,8 +510,9 @@ export default function MyCVPage() {
       await onlineCvApi.setPrimary(cvId, accessToken);
       toast.showToast({
         type: "success",
-        message: "⭐ Đã đặt làm CV chính thành công!",
+        message: "Đã đặt làm CV chính thành công",
       });
+      void fetchRecommendedJobs();
     } catch (err: any) {
       void fetchOnlineCvs();
       toast.showToast({
@@ -484,8 +538,9 @@ export default function MyCVPage() {
       await userCvApi.setPrimary(cvId, accessToken);
       toast.showToast({
         type: "success",
-        message: "⭐ Đã đặt làm CV chính thành công!",
+        message: "Đã đặt làm CV chính thành công",
       });
+      void fetchRecommendedJobs();
     } catch (err: any) {
       void fetchUploadedCvs();
       toast.showToast({
@@ -746,43 +801,30 @@ export default function MyCVPage() {
     }
   };
 
-  // Recommended Jobs Mock Data (matches image 2)
-  const recommendedJobs = [
-    {
-      id: "1",
-      title:
-        "Kỹ Sư Lập Trình Fullstack: Backend (Golang), Frontend (ReactJS, TypeScript)",
-      company: "Công ty TNHH Công Nghệ Dicom",
-      logo: "https://images.unsplash.com/photo-1549924231-f129b911e442?w=100&h=100&fit=crop&q=80",
-      location: "Hà Nội",
-      deadline: "Còn 4 ngày để ứng tuyển",
-      salary: "Thỏa thuận",
-      updatedAt: "Cập nhật 4 giờ trước",
-      isHot: true,
-    },
-    {
-      id: "2",
-      title: "Senior Fullstack Developer (NodeJS / NestJS, ReactJS)",
-      company: "Công ty Cổ phần TOPCV Việt Nam",
-      logo: "https://images.unsplash.com/photo-1572021335469-31706a17aaef?w=100&h=100&fit=crop&q=80",
-      location: "Hà Nội",
-      deadline: "Còn 10 ngày để ứng tuyển",
-      salary: "Thỏa thuận",
-      updatedAt: "Cập nhật 15 phút trước",
-      isHot: true,
-    },
-    {
-      id: "3",
-      title: "Nhân Viên JavaScript / TypeScript Fullstack [HN]",
-      company: "CÔNG TY TNHH GIẢI PHÁP CÔNG NGHỆ VIK SOLUTION",
-      logo: "https://images.unsplash.com/photo-1551434678-e076c223a692?w=100&h=100&fit=crop&q=80",
-      location: "Hà Nội",
-      deadline: "Còn 12 ngày để ứng tuyển",
-      salary: "Thỏa thuận",
-      updatedAt: "Cập nhật 1 ngày trước",
-      isHot: false,
-    },
-  ];
+  const handleToggleSaveRecommendedJob = async (jobId: string) => {
+    if (!accessToken) return;
+    const currentlySaved = savedJobIds.includes(jobId);
+    setSavedJobIds((prev) =>
+      currentlySaved ? prev.filter((id) => id !== jobId) : [...prev, jobId],
+    );
+    try {
+      const res = await toggleSaveJobApi(jobId, accessToken);
+      toast.showToast({
+        type: "success",
+        message: res.isSaved
+          ? "Đã lưu việc làm"
+          : "Đã bỏ lưu việc làm",
+      });
+    } catch (err: any) {
+      setSavedJobIds((prev) =>
+        currentlySaved ? [...prev, jobId] : prev.filter((id) => id !== jobId),
+      );
+      toast.showToast({
+        type: "error",
+        message: err?.message || "Không thể cập nhật việc làm đã lưu",
+      });
+    }
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-slate-950 font-sans">
@@ -797,78 +839,85 @@ export default function MyCVPage() {
               {/* 0. CV QUOTA & TIER STATUS BANNER */}
               <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                         Dung lượng tạo CV
                       </span>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-black border ${
-                          user?.isPremium
-                            ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
-                            : user?.isVerified
+                      {user?.isPremium ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                          <Crown className="h-3.5 w-3.5 text-amber-500" />
+                          <span>Không giới hạn lượt tạo</span>
+                        </span>
+                      ) : (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                            user?.isVerified
                               ? "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30"
                               : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-200 dark:border-slate-700"
-                        }`}
-                      >
-                        {user?.isPremium ? (
-                          <>👑 {entitlements?.package?.name || 'Candidate Premium'} (Không giới hạn)</>
-                        ) : user?.isVerified ? (
-                          <>🛡️ Đã Xác Thực (Tối đa {maxCvLimit} CV)</>
-                        ) : (
-                          <>Tài khoản Thường (Tối đa {maxCvLimit} CV)</>
-                        )}
-                      </span>
+                          }`}
+                        >
+                          {user?.isVerified ? (
+                            <>
+                              <ShieldCheck className="h-3.5 w-3.5 text-sky-500" />
+                              <span>Đã xác thực (Tối đa {maxCvLimit} CV)</span>
+                            </>
+                          ) : (
+                            <span>Tài khoản thường (Tối đa {maxCvLimit} CV)</span>
+                          )}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-baseline gap-2">
-                      <h3 className="text-2xl font-black text-slate-900 dark:text-white">
-                        {onlineCvs.length}
-                        <span className="text-sm font-semibold text-slate-400">
-                          {' '}/ {user?.isPremium ? '∞' : maxCvLimit} CV đã tạo
-                        </span>
-                      </h3>
+                      {user?.isPremium ? (
+                        <h3 className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                          {onlineCvs.length}{" "}
+                          <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
+                            CV đã tạo
+                          </span>
+                        </h3>
+                      ) : (
+                        <h3 className="text-2xl font-black text-slate-900 dark:text-white tabular-nums">
+                          {onlineCvs.length}
+                          <span className="text-sm font-semibold text-slate-400">
+                            {" "}/ {maxCvLimit} CV đã tạo
+                          </span>
+                        </h3>
+                      )}
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                    {!user?.isPremium && (
+                  {!user?.isPremium && (
+                    <div className="flex items-center gap-2.5 w-full sm:w-auto">
                       <Link
                         to="/premium"
-                        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-amber-500/20 active:scale-98 transition cursor-pointer"
+                        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-amber-500/20 active:scale-95 transition cursor-pointer"
                       >
                         <Crown className="h-3.5 w-3.5" />
-                        <span>Nâng Cấp Premium (Không giới hạn)</span>
+                        <span>Nâng cấp Premium (Không giới hạn)</span>
                       </Link>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
 
-                {/* Progress Bar */}
-                <div className="mt-3.5">
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                    <div
-                      className={`h-full rounded-full transition-all duration-500 ${
-                        user?.isPremium
-                          ? "bg-gradient-to-r from-amber-400 to-amber-500"
-                          : isCvLimitReached
-                            ? "bg-red-500"
-                            : "bg-primary"
-                      }`}
-                      style={{
-                        width: `${
-                          user?.isPremium
-                            ? 100
-                            : Math.min(
-                                100,
-                                Math.round(
-                                  (onlineCvs.length / maxCvLimit) * 100,
-                                ),
-                              )
-                        }%`,
-                      }}
-                    />
+                {/* Progress Bar (Only shown for non-Premium accounts with finite cap) */}
+                {!user?.isPremium && (
+                  <div className="mt-3.5">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
+                          isCvLimitReached ? "bg-red-500" : "bg-primary"
+                        }`}
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.round((onlineCvs.length / maxCvLimit) * 100),
+                          )}%`,
+                        }}
+                      />
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Unverified Alert */}
                 {!user?.isVerified && !user?.isPremium && (
@@ -1437,89 +1486,234 @@ export default function MyCVPage() {
 
               {/* 4. SECTION: VIỆC LÀM PHÙ HỢP VỚI BẠN */}
               <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
-                  <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                    {t("cv.matchingJobsTitle", "Việc làm phù hợp với bạn")}
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    {t(
-                      "cv.jobAlertsHint",
-                      "Để nhận được gợi ý việc làm chính xác hơn, hãy",
-                    )}{" "}
-                    <Link
-                      to="/job-alerts"
-                      className="text-primary hover:underline font-bold"
-                    >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div>
+                    <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                      <Sparkles className="h-4.5 w-4.5 text-primary shrink-0" />
+                      <span>{t("cv.matchingJobsTitle", "Việc làm phù hợp với bạn")}</span>
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {t(
-                        "cv.jobAlertsLink",
-                        "tùy chỉnh cài đặt gợi ý việc làm",
-                      )}
-                    </Link>
-                    .
-                  </p>
+                        "cv.jobAlertsHint",
+                        "Để nhận được gợi ý việc làm chính xác hơn, hãy",
+                      )}{" "}
+                      <Link
+                        to="/job-alerts"
+                        className="text-primary hover:underline font-bold"
+                      >
+                        {t(
+                          "cv.jobAlertsLink",
+                          "tùy chỉnh cài đặt gợi ý việc làm",
+                        )}
+                      </Link>
+                      .
+                    </p>
+                  </div>
+
+                  <Link
+                    to="/matching-jobs"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:text-primary-dark dark:hover:text-primary-light transition-colors shrink-0"
+                  >
+                    <span>Xem tất cả</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
 
-                <div className="space-y-4">
-                  {recommendedJobs.map((job) => (
-                    <div
-                      key={job.id}
-                      className="p-4 rounded-2xl border border-slate-200/80 bg-white hover:border-primary/40 hover:shadow-md transition dark:border-slate-800 dark:bg-slate-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
-                    >
-                      <div className="flex items-start gap-3.5 min-w-0">
-                        <img
-                          src={job.logo}
-                          alt={job.company}
-                          className="h-12 w-12 rounded-xl object-cover border border-slate-200 shrink-0"
-                        />
-                        <div className="min-w-0">
-                          {job.isHot && (
-                            <span className="inline-block rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-extrabold text-amber-600 dark:bg-amber-500/20 mb-1">
-                              {t("cv.featuredBadge", "✨ Nổi bật")}
+                {/* Guidance Banner when fallback popular mode or suggestions disabled */}
+                {!loadingRecommended &&
+                  (recommendationMeta?.recommendationMode === "POPULAR_FALLBACK" ||
+                    recommendationMeta?.isRecommendationEnabled === false) && (
+                    <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-3.5 text-xs text-amber-800 dark:text-amber-300">
+                      <div className="flex items-start gap-2.5">
+                        <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                        <div>
+                          {recommendationMeta?.isRecommendationEnabled === false ? (
+                            <span>
+                              Gợi ý việc làm cá nhân hóa đang tắt. Hệ thống đang hiển thị các vị trí phổ biến nhiều lượt ứng tuyển.
+                            </span>
+                          ) : (
+                            <span>
+                              Hãy cập nhật kỹ năng trong{" "}
+                              <Link to="/cv-templates" className="font-bold underline">
+                                CV Online
+                              </Link>{" "}
+                              hoặc{" "}
+                              <Link to="/job-alerts" className="font-bold underline">
+                                đăng ký kỹ năng gợi ý việc làm
+                              </Link>{" "}
+                              để hệ thống gợi ý chuẩn xác hơn. Dưới đây là các công việc phổ biến hiện tại:
                             </span>
                           )}
-                          <h4 className="font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug hover:text-primary transition-colors cursor-pointer">
-                            {job.title}
-                          </h4>
-                          <p className="text-xs text-slate-500 mt-0.5 font-medium">
-                            {job.company}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400 mt-2">
-                            <span className="flex items-center gap-1">
-                              <MapPin className="h-3 w-3 text-slate-400" />
-                              {job.location}
+                        </div>
+                      </div>
+                      {recommendationMeta?.isRecommendationEnabled === false && (
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleJobRecommendation(true)}
+                          className="shrink-0 rounded-xl bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-amber-700 transition cursor-pointer"
+                        >
+                          Bật gợi ý lại
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                {loadingRecommended ? (
+                  <div className="space-y-3">
+                    {Array.from({ length: 3 }).map((_, idx) => (
+                      <div
+                        key={idx}
+                        className="h-24 rounded-2xl border border-slate-200/70 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 animate-pulse"
+                      />
+                    ))}
+                  </div>
+                ) : recommendedJobs.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-8 text-center">
+                    <Briefcase className="h-10 w-10 text-slate-400 mx-auto mb-2" />
+                    <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      Chưa có vị trí tuyển dụng đang mở phù hợp lúc này.
+                    </p>
+                    <Link
+                      to="/jobs"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark transition"
+                    >
+                      <span>Khám phá tất cả việc làm</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {recommendedJobs.map((job) => {
+                      const companyName = job.company?.name || "Doanh nghiệp tuyển dụng";
+                      const hasLogo = Boolean(job.company?.logo && !imageErrors[job._id]);
+                      const isSaved = savedJobIds.includes(job._id);
+
+                      return (
+                        <div
+                          key={job._id}
+                          className="p-4 rounded-2xl border border-slate-200/80 bg-white hover:border-primary/40 hover:shadow-md transition dark:border-slate-800 dark:bg-slate-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+                        >
+                          <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                            <Link
+                              to={`/jobs/${job._id}`}
+                              className="h-12 w-12 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center shrink-0"
+                            >
+                              {hasLogo ? (
+                                <img
+                                  src={job.company?.logo}
+                                  alt={companyName}
+                                  onError={() =>
+                                    setImageErrors((prev) => ({
+                                      ...prev,
+                                      [job._id]: true,
+                                    }))
+                                  }
+                                  className="h-full w-full object-contain p-1"
+                                />
+                              ) : (
+                                <span className="text-xs font-extrabold text-primary">
+                                  {getCompanyInitial(companyName)}
+                                </span>
+                              )}
+                            </Link>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5 mb-1">
+                                {job.recommendationMode === "PERSONALIZED" ? (
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
+                                    <Sparkles className="h-3 w-3" />
+                                    {job.matchScore}% phù hợp
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-300 border border-blue-500/20">
+                                    {job.applicantCount > 0
+                                      ? `${job.applicantCount} ứng viên quan tâm`
+                                      : "Việc làm phổ biến"}
+                                  </span>
+                                )}
+                                {job.isHot && (
+                                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
+                                    <Flame className="h-3 w-3" />
+                                    Nổi bật
+                                  </span>
+                                )}
+                              </div>
+
+                              <Link
+                                to={`/jobs/${job._id}`}
+                                className="block font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug hover:text-primary transition-colors"
+                              >
+                                {job.name}
+                              </Link>
+                              <p className="text-xs text-slate-500 mt-0.5 font-medium truncate">
+                                {companyName}
+                              </p>
+
+                              {job.matchedSkills && job.matchedSkills.length > 0 && (
+                                <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                                  {job.matchedSkills.slice(0, 3).map((sk) => (
+                                    <span
+                                      key={sk}
+                                      className="rounded-md bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:text-slate-300"
+                                    >
+                                      {sk}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-400 mt-2">
+                                <span className="flex items-center gap-1">
+                                  <MapPin className="h-3 w-3 text-slate-400" />
+                                  {formatLocation(job.location)}
+                                </span>
+                                <span>&bull;</span>
+                                <span className="text-primary font-semibold">
+                                  {formatDaysRemaining(job.endDate)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-3 shrink-0">
+                            <span className="inline-flex items-center gap-1 font-bold text-xs sm:text-sm text-primary tabular-nums">
+                              <Banknote className="h-3.5 w-3.5" />
+                              {formatSalary(job.salary)}
                             </span>
-                            <span>&bull;</span>
-                            <span className="text-primary font-semibold">
-                              {job.deadline}
-                            </span>
-                            <span>&bull;</span>
-                            <span>{job.updatedAt}</span>
+                            <div className="flex items-center gap-2">
+                              {job.isApplied ? (
+                                <span className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Đã ứng tuyển
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setApplyingJob(job)}
+                                  className="rounded-xl bg-primary px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-primary-dark transition cursor-pointer"
+                                >
+                                  {t("cv.applyNow", "Ứng tuyển")}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleSaveRecommendedJob(job._id)}
+                                aria-label={isSaved ? "Bỏ lưu việc làm" : "Lưu việc làm"}
+                                className={`flex h-8 w-8 items-center justify-center rounded-xl border transition cursor-pointer ${
+                                  isSaved
+                                    ? "border-rose-300 bg-rose-50 text-rose-500 dark:border-rose-800 dark:bg-rose-950/40"
+                                    : "border-slate-200 text-slate-400 hover:text-rose-500 dark:border-slate-700"
+                                }`}
+                              >
+                                <Heart className={`h-3.5 w-3.5 ${isSaved ? "fill-rose-500" : ""}`} />
+                              </button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-
-                      <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-3 shrink-0">
-                        <span className="font-bold text-xs sm:text-sm text-primary">
-                          💰 {job.salary}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            className="rounded-xl bg-primary px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-primary-dark transition cursor-pointer"
-                          >
-                            {t("cv.applyNow", "Ứng tuyển")}
-                          </button>
-                          <button
-                            type="button"
-                            className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:text-rose-500 dark:border-slate-700 cursor-pointer"
-                          >
-                            <Heart className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -1545,11 +1739,11 @@ export default function MyCVPage() {
                   </h3>
                   {user?.isPremium ? (
                     <span title="Candidate Premium" className="text-amber-500">
-                      👑
+                      <Crown className="h-4.5 w-4.5" />
                     </span>
                   ) : user?.isVerified ? (
-                    <span title="Đã Xác Thực">
-                      <ShieldCheck className="h-4.5 w-4.5 text-sky-500 fill-sky-500 text-white" />
+                    <span title="Đã xác thực">
+                      <ShieldCheck className="h-4.5 w-4.5 text-sky-500" />
                     </span>
                   ) : null}
                 </div>
@@ -1901,6 +2095,18 @@ export default function MyCVPage() {
           user?.role === "USER" && !!(user as any)?.candidateSubscription
         }
       />
+      {/* Apply Job Modal */}
+      {applyingJob && (
+        <JobApplyModal
+          job={applyingJob}
+          isOpen={true}
+          onClose={() => setApplyingJob(null)}
+          onSuccess={() => {
+            setApplyingJob(null);
+            void fetchRecommendedJobs();
+          }}
+        />
+      )}
     </div>
   );
 }

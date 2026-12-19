@@ -49,6 +49,7 @@ Before generating XML, check scope and clarify ambiguous boundaries with the use
   - `<<Controller>>`: Exact route handlers from `*.controller.ts` matching HTTP methods used in scope.
   - `<<Service>>`: Business services injecting TypeORM repositories directly via `-xxxRepo : Repository<Entity>` (do **not** invent custom `*Repository` or `JpaRepository` DAO classes when code uses `@InjectRepository(Entity)`).
   - `<<Processor>>`: BullMQ async queue workers (for example `CVProcessingProcessor`, `MailProcessor`).
+  - `<<Gateway>>`: Socket.IO / WebSocket realtime gateways (`NotificationsGateway`).
   - `<<Helper>>`: Pure domain policies/state machines (`ApplicationStateMachine`).
   - `<<DTO>>`: Request DTO classes from `backend/src/*/dto/*.ts` with their validated properties.
   - **Compact Cross-Module Services**: External module services (`UsersService`, `JobsService`, `UserCVsService`, `OnlineCVsService`, `NotificationsService`, `MailService`) appear as compact `<<Service>>` boxes showing only the methods invoked by this module.

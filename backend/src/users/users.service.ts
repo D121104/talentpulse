@@ -89,8 +89,20 @@ export class UsersService {
       .createQueryBuilder('user')
       .where('user.isDeleted = :isDeleted', { isDeleted: false });
 
-    if (filter.role) {
+    if (qs?.pendingHr === 'true' || qs?.pendingHr === true) {
+      queryBuilder
+        .andWhere('user.role = :hrRole', { hrRole: Role.HR })
+        .andWhere('user.isApproved = false');
+    } else if (filter.role) {
       queryBuilder.andWhere('user.role = :role', { role: filter.role });
+    }
+    const search =
+      typeof qs?.search === 'string' ? qs.search.trim() : '';
+    if (search) {
+      queryBuilder.andWhere(
+        `(user.name ILIKE :search OR user.email ILIKE :search OR "user"."company"->>'name' ILIKE :search OR "user"."registrationCompany"->>'name' ILIKE :search)`,
+        { search: `%${search}%` },
+      );
     }
     if (filter.email) {
       queryBuilder.andWhere('user.email ILIKE :email', {
@@ -121,10 +133,13 @@ export class UsersService {
 
     const totalPage = Math.ceil(totalRecord / limit);
 
-    // Remove sensitive fields
+    // Remove sensitive fields and expose resolved company name for Admin listing
     const sanitizedUsers = users.map((u) => {
       const { password, refreshToken, ...rest } = u;
-      return rest;
+      return {
+        ...rest,
+        companyName: u.company?.name || u.registrationCompany?.name || null,
+      };
     });
 
     return {
@@ -460,15 +475,16 @@ export class UsersService {
       },
     });
 
-    // If HR registered with company information and has no company yet, automatically create company active
+    // If HR registered with company information and has no company yet, create new or enqueue into existing company's pendingHrs
     if (user.registrationCompany?.name && !user.company) {
+      const regName = user.registrationCompany.name.trim();
       const existingCompany = await this.companyRepo.findOne({
-        where: { name: user.registrationCompany.name },
+        where: { name: ILike(regName), isDeleted: false },
       });
 
       if (!existingCompany) {
         const newCompany = this.companyRepo.create({
-          name: user.registrationCompany.name,
+          name: regName,
           taxCode: user.registrationCompany.taxCode || '',
           scale: user.registrationCompany.scale || '',
           isActive: true,
@@ -486,6 +502,23 @@ export class UsersService {
             isActive: true,
           },
         });
+      } else {
+        const pending = existingCompany.pendingHrs || [];
+        const alreadyPending = pending.some(
+          (p) => p.userId === user._id.toString(),
+        );
+        if (!alreadyPending) {
+          pending.push({
+            userId: user._id.toString(),
+            name: user.name || '',
+            email: user.email,
+            avatar: user.avatar || '',
+            requestedAt: new Date(),
+          });
+          await this.companyRepo.update(existingCompany._id, {
+            pendingHrs: pending,
+          });
+        }
       }
     }
 
@@ -735,31 +768,17 @@ export class UsersService {
 
   /**
    * Giới hạn số lượt xem số lượng người ứng tuyển công việc hàng tuần cho ứng viên
-   * - Admin: 999999
-   * - Candidate Premium Annual: 999999 (không giới hạn)
-   * - Candidate Premium Semi-Annual: 20 lượt/tuần
-   * - Candidate Premium Monthly: 5 lượt/tuần
+   * - Admin / Mọi gói Candidate Premium: 999999 (không giới hạn)
    * - Free: 0
    */
   async getUserCandidateWeeklyApplicantLimit(
     user: User | IUser | any,
   ): Promise<number> {
     if (!user) return 0;
-    if (user.role === Role.ADMIN) return 999999;
-    if (!this.isCandidatePremium(user)) return 0;
-
-    const pkg = await this.getUserPackage(user);
-    if (!pkg) return 5;
-    if (pkg.code === 'CANDIDATE_ANNUAL' || pkg.billingCycle === 'annual') {
+    if (user.role === Role.ADMIN || this.isCandidatePremium(user)) {
       return 999999;
     }
-    if (
-      pkg.code === 'CANDIDATE_SEMI_ANNUAL' ||
-      pkg.billingCycle === 'semi_annual'
-    ) {
-      return 20;
-    }
-    return 5;
+    return 0;
   }
 
   /**

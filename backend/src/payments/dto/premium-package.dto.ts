@@ -20,6 +20,23 @@ const transformNumber = ({ value }: { value: any }) => {
   return isNaN(num) ? undefined : num;
 };
 
+const transformNullableNumber = ({ value }: { value: any }) => {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  const num = Number(value);
+  return isNaN(num) ? undefined : num;
+};
+
+const transformNullableString = ({ value }: { value: any }) => {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  }
+  return value;
+};
+
 const transformNumberWithDefault =
   (defaultValue: number) =>
   ({ value }: { value: any }) => {
@@ -90,6 +107,7 @@ export class CreatePremiumPackageDto {
   @IsOptional()
   @Transform(transformNumberWithDefault(0))
   @IsNumber()
+  @Min(0)
   candidateSearchLimit?: number;
 
   @IsOptional()
@@ -120,8 +138,9 @@ export class UpdatePremiumPackageDto {
   name?: string;
 
   @IsOptional()
+  @Transform(transformNullableString)
   @IsString()
-  description?: string;
+  description?: string | null;
 
   @IsOptional()
   @Transform(transformNumber)
@@ -130,10 +149,10 @@ export class UpdatePremiumPackageDto {
   price?: number;
 
   @IsOptional()
-  @Transform(transformNumber)
+  @Transform(transformNullableNumber)
   @IsNumber({}, { message: 'Giá gốc phải là số' })
   @Min(0, { message: 'Giá gốc không được âm' })
-  originalPrice?: number;
+  originalPrice?: number | null;
 
   @IsOptional()
   @Transform(transformNumber)
@@ -147,8 +166,9 @@ export class UpdatePremiumPackageDto {
   chatbotDailyLimit?: number | null;
 
   @IsOptional()
+  @Transform(transformNullableString)
   @IsString()
-  badge?: string;
+  badge?: string | null;
 
   @IsOptional()
   @IsArray()
@@ -163,6 +183,7 @@ export class UpdatePremiumPackageDto {
   @IsOptional()
   @Transform(transformNumberWithDefault(0))
   @IsNumber()
+  @Min(0)
   candidateSearchLimit?: number;
 
   @IsOptional()

@@ -1,5 +1,31 @@
-import type { MatchingAnalysisComponent } from './employerApi';
-import type { CandidatePublicItem } from './employerApi';
+import type { ApplicationItem, CandidatePublicItem, MatchingAnalysisComponent } from './employerApi';
+
+export type ApplicationAiDisplayStatus =
+  | 'COMPLETED'
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'FAILED'
+  | 'MISSING'
+  | 'STALE'
+  | 'UNAVAILABLE'
+  | 'NO_CONSENT';
+
+/** Distinguish explicit AI non-consent from other unavailable states for HR views. */
+export function resolveApplicationAiScoreStatus(app: {
+  aiScore?: ApplicationItem['aiScore'];
+  aiRankingConsentGranted?: boolean | null;
+}): ApplicationAiDisplayStatus {
+  const status = app.aiScore?.status;
+  if (status === 'COMPLETED') return 'COMPLETED';
+  if (app.aiRankingConsentGranted === false) return 'NO_CONSENT';
+  if (
+    (status === 'UNAVAILABLE' || status === undefined) &&
+    app.aiRankingConsentGranted !== true
+  ) {
+    return 'NO_CONSENT';
+  }
+  return status ?? 'MISSING';
+}
 
 export function storedCandidateScore(jobId: string | null, score?: CandidatePublicItem['aiScore']) {
   return jobId && score?.status === 'COMPLETED' ? analysisPercent(score.overallScore) : null;

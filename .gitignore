@@ -155,6 +155,7 @@ secrets/
 *.pfx
 
 /docs/*
+!/docs/vp/
 !/docs/architecture/
 /docs/architecture/*
 !/docs/architecture/agent-foundation-integration.md

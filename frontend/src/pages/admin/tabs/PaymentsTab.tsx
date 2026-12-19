@@ -13,12 +13,25 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { adminApi, type AdminTransactionItem } from '../../../lib/adminApi';
+import { AdminPagination } from '../../../components/admin/AdminPagination';
+import { extractPaginatedList } from '../../../lib/adminPagination';
+import {
+  adminApi,
+  type AdminTransactionItem,
+  type AdminPaginationMeta,
+} from '../../../lib/adminApi';
 
 interface PaymentsTabProps {
   transactions?: AdminTransactionItem[];
   isLoading?: boolean;
 }
+
+const DEFAULT_META: AdminPaginationMeta = {
+  current: 1,
+  pageSize: 15,
+  pages: 1,
+  total: 0,
+};
 
 export const PaymentsTab: React.FC<PaymentsTabProps> = ({
   transactions: initialTransactions,
@@ -27,20 +40,42 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
   const { accessToken } = useAuth();
   const { error } = useToast();
 
+  const isControlled = initialTransactions !== undefined;
   const [transactions, setTransactions] = useState<AdminTransactionItem[]>(
     initialTransactions || [],
   );
+  const [meta, setMeta] = useState<AdminPaginationMeta>(DEFAULT_META);
+  const [page, setPage] = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [isLoading, setIsLoading] = useState<boolean>(
     initialLoading !== undefined ? initialLoading : !initialTransactions,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [selectedTx, setSelectedTx] = useState<AdminTransactionItem | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const fetchTransactions = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken || isControlled) return;
     try {
       setIsLoading(true);
-      const data = await adminApi.getTransactions(accessToken, { pageSize: 100 });
-      setTransactions(data);
+      const res = await adminApi.getTransactions(accessToken, {
+        current: page,
+        pageSize: 15,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+        search: debouncedSearch || undefined,
+      });
+      const normalized = extractPaginatedList(res, page, 15);
+      setTransactions(normalized.result);
+      setMeta(normalized.meta);
     } catch (err: any) {
       console.error('Failed to load transactions', err);
       error(err.message || 'Không thể tải danh sách giao dịch');
@@ -48,7 +83,7 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [accessToken, error]);
+  }, [accessToken, isControlled, page, statusFilter, debouncedSearch, error]);
 
   useEffect(() => {
     if (initialTransactions !== undefined) {
@@ -58,26 +93,27 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
     fetchTransactions();
   }, [initialTransactions, fetchTransactions]);
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [selectedTx, setSelectedTx] = useState<AdminTransactionItem | null>(null);
-
   const handleManualRefresh = () => {
     setIsRefreshing(true);
     fetchTransactions();
   };
 
-  const filteredTransactions = transactions.filter((tx) => {
-    const matchSearch =
-      tx.orderCode.toString().includes(searchTerm) ||
-      (tx.user &&
-        (tx.user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          tx.user.email.toLowerCase().includes(searchTerm.toLowerCase())));
+  const filteredTransactions = isControlled
+    ? transactions.filter((tx) => {
+        const q = searchTerm.toLowerCase();
+        const matchSearch =
+          tx.orderCode.toString().includes(searchTerm) ||
+          Boolean(
+            tx.user &&
+              ((tx.user.name || '').toLowerCase().includes(q) ||
+                (tx.user.email || '').toLowerCase().includes(q)),
+          );
 
-    const matchStatus = statusFilter === 'ALL' || tx.status === statusFilter;
+        const matchStatus = statusFilter === 'ALL' || tx.status === statusFilter;
 
-    return matchSearch && matchStatus;
-  });
+        return matchSearch && matchStatus;
+      })
+    : transactions;
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -107,6 +143,13 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
           <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
             <AlertCircle className="h-3 w-3" />
             Hết hạn
+          </span>
+        );
+      case 'FAILED':
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+            <XCircle className="h-3 w-3" />
+            Thất bại
           </span>
         );
       default:
@@ -152,11 +195,15 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
               { id: 'PENDING', label: 'Chờ thanh toán' },
               { id: 'CANCELLED', label: 'Đã hủy' },
               { id: 'EXPIRED', label: 'Hết hạn' },
+              { id: 'FAILED', label: 'Thất bại' },
             ].map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setStatusFilter(item.id)}
+                onClick={() => {
+                  setStatusFilter(item.id);
+                  setPage(1);
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                   statusFilter === item.id
                     ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
@@ -210,7 +257,9 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
                       ? '1 Tháng'
                       : tx.billingCycle === 'semi_annual'
                       ? '6 Tháng'
-                      : '1 Năm';
+                      : tx.billingCycle === 'annual'
+                      ? '1 Năm'
+                      : tx.billingCycle;
 
                   return (
                     <tr
@@ -227,17 +276,17 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
                             {tx.user.avatar ? (
                               <img
                                 src={tx.user.avatar}
-                                alt={tx.user.name}
+                                alt={tx.user.name || tx.user.email}
                                 className="h-7 w-7 rounded-full object-cover"
                               />
                             ) : (
                               <div className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-600 font-bold dark:bg-slate-800 dark:text-slate-300">
-                                {tx.user.name.charAt(0).toUpperCase()}
+                                {(tx.user.name || tx.user.email || '?').charAt(0).toUpperCase()}
                               </div>
                             )}
                             <div>
                               <p className="font-bold text-slate-900 dark:text-white">
-                                {tx.user.name}
+                                {tx.user.name || 'Người dùng'}
                               </p>
                               <p className="text-[11px] text-slate-400">{tx.user.email}</p>
                             </div>
@@ -300,6 +349,14 @@ export const PaymentsTab: React.FC<PaymentsTabProps> = ({
             </tbody>
           </table>
         </div>
+        {!isControlled && (
+          <AdminPagination
+            meta={meta}
+            itemLabel="giao dịch"
+            disabled={isLoading}
+            onPageChange={(nextPage) => setPage(nextPage)}
+          />
+        )}
       </div>
 
       {/* Transaction Detail Modal */}

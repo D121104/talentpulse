@@ -1,6 +1,8 @@
 export const vi = {
   jobApplication: {
-    aiDisclosure: 'Khi nộp đơn, bạn cho phép nhà tuyển dụng dùng AI để phân tích và đánh giá CV đã chọn cho riêng công việc này. Việc này không cho phép tìm kiếm CV toàn hệ thống, xử lý cho công việc khác hoặc dùng dữ liệu để huấn luyện AI. Khi hủy đơn, đơn ứng tuyển và kết quả đánh giá AI của đơn sẽ được xóa, và hệ thống sẽ không tiếp tục đánh giá CV cho đơn đó. Yêu cầu AI đang chạy có thể hoàn tất, nhưng kết quả sẽ không được lưu cho đơn đã hủy.',
+    aiConsentLabel: 'Cho phép AI phân tích và chấm điểm CV cho công việc này',
+    aiDisclosure: 'Khi chọn mục này, nhà tuyển dụng được dùng AI để phân tích và đánh giá CV đã chọn cho riêng công việc này. Việc này không cho phép tìm kiếm CV toàn hệ thống, xử lý cho công việc khác hoặc dùng dữ liệu để huấn luyện AI. Nếu bỏ chọn, hồ sơ vẫn được gửi bình thường và không qua bước chấm điểm AI. Khi hủy đơn, đơn ứng tuyển và kết quả đánh giá AI của đơn sẽ được xóa.',
+    aiOptOutNotice: 'Bạn đang tắt chấm điểm AI. Hồ sơ vẫn được gửi tới nhà tuyển dụng như bình thường.',
     withdraw: 'Hủy đơn ứng tuyển',
     withdrawing: 'Đang hủy đơn…',
     withdrawConfirm: 'Hủy đơn ứng tuyển này? Khi hủy đơn, đơn ứng tuyển và kết quả đánh giá AI của đơn sẽ được xóa, và hệ thống sẽ không tiếp tục đánh giá CV cho đơn đó. Yêu cầu AI đang chạy có thể hoàn tất, nhưng kết quả sẽ không được lưu cho đơn đã hủy.',
@@ -593,6 +595,7 @@ export const vi = {
       aiScoreStatus: {
         COMPLETED: 'Đã chấm điểm', PENDING: 'Đang chờ', PROCESSING: 'Đang xử lý', FAILED: 'Thất bại',
         MISSING: 'Chưa có điểm', STALE: 'Điểm đã cũ', UNAVAILABLE: 'Không khả dụng',
+        NO_CONSENT: 'Không bật AI',
       },
       colCandidate: 'Ứng viên',
       colJob: 'Vị trí nộp',
@@ -632,9 +635,9 @@ export const vi = {
       aiMatchedSkills: 'Kỹ năng đáp ứng',
     },
     searchCvTab: {
-      jobContext: 'Công việc để xem điểm CV đã lưu (không bắt buộc)',
-      noJobContext: 'Chưa chọn công việc — xem hồ sơ không có điểm',
-      scoreScope: 'Điểm là kết quả đã lưu cho đúng CV và công việc, chỉ có khi đơn ứng tuyển cho phép phân tích AI. Chọn công việc không chạy AI hoặc cấp quyền phân tích.',
+      jobContext: 'Lọc theo tin tuyển dụng & xem điểm CV đã lưu (không bắt buộc)',
+      noJobContext: 'Chưa chọn công việc — xem toàn bộ hồ sơ',
+      scoreScope: 'Khi chọn công việc, hệ thống lọc và xếp ưu tiên hồ sơ có kỹ năng hoặc vị trí khớp JD; điểm AI chỉ hiện với hồ sơ đã nộp đơn và cho phép AI chấm điểm.',
       jobsLoading: 'Đang tải công việc…',
       jobsFailed: 'Không thể tải công việc. Bạn vẫn có thể tìm hồ sơ không kèm công việc.',
       storedScore: 'Điểm CV–công việc đã lưu: {{job}}',

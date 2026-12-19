@@ -16,13 +16,26 @@ import {
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { adminApi, type AdminJobItem } from '../../../lib/adminApi';
+import { AdminPagination } from '../../../components/admin/AdminPagination';
+import { extractPaginatedList } from '../../../lib/adminPagination';
+import {
+  adminApi,
+  type AdminJobItem,
+  type AdminPaginationMeta,
+} from '../../../lib/adminApi';
 
 interface JobsTabProps {
   jobs?: AdminJobItem[];
   isLoading?: boolean;
   onToggleActive?: (id: string) => Promise<void>;
 }
+
+const DEFAULT_META: AdminPaginationMeta = {
+  current: 1,
+  pageSize: 15,
+  pages: 1,
+  total: 0,
+};
 
 export const JobsTab: React.FC<JobsTabProps> = ({
   jobs: initialJobs,
@@ -36,21 +49,44 @@ export const JobsTab: React.FC<JobsTabProps> = ({
   const { accessToken } = useAuth();
   const { success, error } = useToast();
 
+  const isControlled = initialJobs !== undefined;
   const [jobs, setJobs] = useState<AdminJobItem[]>(initialJobs || []);
+  const [meta, setMeta] = useState<AdminPaginationMeta>(DEFAULT_META);
+  const [page, setPage] = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [isLoading, setIsLoading] = useState<boolean>(
     initialLoading !== undefined ? initialLoading : !initialJobs,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  useEffect(() => {
+    setPage(1);
+  }, [companyFilterId]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   const fetchJobs = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken || isControlled) return;
     try {
       setIsLoading(true);
-      const data = await adminApi.getJobs(accessToken, {
-        pageSize: 100,
+      const res = await adminApi.getJobs(accessToken, {
+        current: page,
+        pageSize: 15,
+        search: debouncedSearch || undefined,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
         companyId: companyFilterId || undefined,
       });
-      setJobs(data);
+      const normalized = extractPaginatedList(res, page, 15);
+      setJobs(normalized.result);
+      setMeta(normalized.meta);
     } catch (err: any) {
       console.error('Failed to load jobs', err);
       error(err.message || 'Không thể tải danh sách tin tuyển dụng');
@@ -58,7 +94,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [accessToken, companyFilterId, error]);
+  }, [accessToken, isControlled, page, debouncedSearch, statusFilter, companyFilterId, error]);
 
   useEffect(() => {
     if (initialJobs !== undefined) {
@@ -87,9 +123,6 @@ export const JobsTab: React.FC<JobsTabProps> = ({
     setIsRefreshing(true);
     fetchJobs();
   };
-
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
 
   const getJobTitle = (job: AdminJobItem): string => {
     return job.title || job.name || 'Tin tuyển dụng';
@@ -120,27 +153,29 @@ export const JobsTab: React.FC<JobsTabProps> = ({
     return String(salary);
   };
 
-  const filteredJobs = jobs.filter((job) => {
-    const title = getJobTitle(job).toLowerCase();
-    const companyName = (job.company?.name || '').toLowerCase();
-    const locationText = getJobLocation(job.location).toLowerCase();
-    const query = searchTerm.toLowerCase();
+  const filteredJobs = isControlled
+    ? jobs.filter((job) => {
+        const title = getJobTitle(job).toLowerCase();
+        const companyName = (job.company?.name || '').toLowerCase();
+        const locationText = getJobLocation(job.location).toLowerCase();
+        const query = searchTerm.toLowerCase();
 
-    const matchSearch =
-      title.includes(query) ||
-      companyName.includes(query) ||
-      locationText.includes(query);
+        const matchSearch =
+          title.includes(query) ||
+          companyName.includes(query) ||
+          locationText.includes(query);
 
-    const matchStatus =
-      statusFilter === 'ALL' ? true : statusFilter === 'ACTIVE' ? job.isActive : !job.isActive;
+        const matchStatus =
+          statusFilter === 'ALL' ? true : statusFilter === 'ACTIVE' ? job.isActive : !job.isActive;
 
-    const matchCompany = companyFilterId
-      ? job.company?._id === companyFilterId ||
-        Boolean(companyFilterName && job.company?.name?.toLowerCase() === companyFilterName.toLowerCase())
-      : true;
+        const matchCompany = companyFilterId
+          ? job.company?._id === companyFilterId ||
+            Boolean(companyFilterName && job.company?.name?.toLowerCase() === companyFilterName.toLowerCase())
+          : true;
 
-    return matchSearch && matchStatus && matchCompany;
-  });
+        return matchSearch && matchStatus && matchCompany;
+      })
+    : jobs;
 
   if (isLoading && jobs.length === 0) {
     return (
@@ -163,7 +198,7 @@ export const JobsTab: React.FC<JobsTabProps> = ({
               <strong className="underline underline-offset-2">
                 {companyFilterName || companyFilterId}
               </strong>{' '}
-              ({filteredJobs.length} việc làm)
+              ({isControlled ? filteredJobs.length : meta.total} việc làm)
             </span>
           </div>
           <button
@@ -201,36 +236,49 @@ export const JobsTab: React.FC<JobsTabProps> = ({
           <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
-              onClick={() => setStatusFilter('ALL')}
+              onClick={() => {
+                setStatusFilter('ALL');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'ALL'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Tất cả ({jobs.length})
+              {isControlled ? `Tất cả (${jobs.length})` : 'Tất cả'}
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter('ACTIVE')}
+              onClick={() => {
+                setStatusFilter('ACTIVE');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'ACTIVE'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Đang hiển thị ({jobs.filter((j) => j.isActive).length})
+              {isControlled
+                ? `Đang hiển thị (${jobs.filter((j) => j.isActive).length})`
+                : 'Đang hiển thị'}
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter('INACTIVE')}
+              onClick={() => {
+                setStatusFilter('INACTIVE');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'INACTIVE'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Đã ẩn / Tạm dừng ({jobs.filter((j) => !j.isActive).length})
+              {isControlled
+                ? `Đã ẩn / Tạm dừng (${jobs.filter((j) => !j.isActive).length})`
+                : 'Đã ẩn / Tạm dừng'}
             </button>
           </div>
 
@@ -384,6 +432,14 @@ export const JobsTab: React.FC<JobsTabProps> = ({
             </tbody>
           </table>
         </div>
+        {!isControlled && (
+          <AdminPagination
+            meta={meta}
+            itemLabel="tin tuyển dụng"
+            disabled={isLoading}
+            onPageChange={(nextPage) => setPage(nextPage)}
+          />
+        )}
       </div>
     </div>
   );

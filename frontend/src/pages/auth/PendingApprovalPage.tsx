@@ -72,7 +72,7 @@ export default function PendingApprovalPage() {
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-primary-dark cursor-pointer shadow-sm"
           >
             <LogOut className="h-4 w-4" />
-            {t('auth.signOut')}
+            {t('nav.signOut', 'Đăng xuất')}
           </button>
         </div>
       </section>

@@ -1,3 +1,4 @@
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsDateString,
@@ -6,8 +7,10 @@ import {
   IsNumber,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   IsArray,
+  MaxLength,
   Min,
 } from 'class-validator';
 import { InterviewRoundType } from '../entities/interview-round.entity';
@@ -45,6 +48,21 @@ export class CreateInterviewRoundDto {
   @IsOptional()
   @IsString({ message: 'Địa điểm phải là chuỗi' })
   location?: string;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === ''
+      ? undefined
+      : typeof value === 'string'
+        ? value.trim()
+        : value,
+  )
+  @IsUrl(
+    { protocols: ['http', 'https'], require_protocol: true },
+    { message: 'Link họp ngoài phải bắt đầu bằng http:// hoặc https://' },
+  )
+  @MaxLength(500, { message: 'Link họp ngoài tối đa 500 ký tự' })
+  meetingLink?: string;
 
   @IsOptional()
   @IsString({ message: 'Ghi chú phải là chuỗi' })

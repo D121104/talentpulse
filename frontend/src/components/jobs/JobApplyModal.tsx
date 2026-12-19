@@ -17,7 +17,7 @@ import { useToast } from '../../context/ToastContext';
 import { JobItem, formatSalary } from '../../lib/jobApi';
 import { userCvApi, onlineCvApi, fileUploadApi } from '../../lib/cvApi';
 import type { UserCV, OnlineCV } from '../../lib/cvTypes';
-import { apiRequest } from '../../lib/api';
+import { applicationsApi } from '../../lib/applicationsApi';
 
 interface JobApplyModalProps {
   job: JobItem | null;
@@ -41,16 +41,24 @@ export default function JobApplyModal({
   const [onlineCvs, setOnlineCvs] = useState<OnlineCV[]>([]);
   const [selectedCvId, setSelectedCvId] = useState<string>('');
   const [coverLetter, setCoverLetter] = useState<string>('');
+  const [allowAiScoring, setAllowAiScoring] = useState<boolean>(true);
 
   const [loadingCvs, setLoadingCvs] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
 
   useEffect(() => {
-    if (isOpen && user && accessToken) {
+    if (isOpen) {
+      setAllowAiScoring(true);
+      setCoverLetter('');
+    }
+  }, [isOpen, job?._id]);
+
+  useEffect(() => {
+    if (isOpen && user?._id && accessToken) {
       loadUserCvs();
     }
-  }, [isOpen, user, accessToken]);
+  }, [isOpen, user?._id, accessToken]);
 
   const loadUserCvs = async () => {
     try {
@@ -138,16 +146,16 @@ export default function JobApplyModal({
 
     try {
       setSubmitting(true);
-      await apiRequest('/applications', {
-        method: 'POST',
-        body: {
+      await applicationsApi.create(
+        {
           cvId: selectedCvId,
           jobId: job._id,
           companyId: job.company?._id || '',
           coverLetter: coverLetter.trim() || undefined,
+          aiRankingConsent: allowAiScoring,
         },
         accessToken,
-      });
+      );
 
       success('Nộp hồ sơ ứng tuyển thành công! Nhà tuyển dụng sẽ sớm phản hồi.');
       onSuccess?.();
@@ -469,9 +477,34 @@ export default function JobApplyModal({
                 />
               </div>
 
-              <p id="application-ai-disclosure" className="p-3 rounded-xl bg-blue-50/60 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-900/40 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                {t('jobApplication.aiDisclosure')}
-              </p>
+              <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3.5 dark:border-blue-900/40 dark:bg-blue-950/30">
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={allowAiScoring}
+                    onChange={(e) => setAllowAiScoring(e.target.checked)}
+                    aria-describedby="application-ai-disclosure"
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-primary focus:ring-2 focus:ring-primary/30 cursor-pointer shrink-0 dark:border-slate-600 dark:bg-slate-800"
+                  />
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    {t('jobApplication.aiConsentLabel')}
+                  </span>
+                </label>
+                <p
+                  id="application-ai-disclosure"
+                  className="mt-2 pl-6 text-xs text-slate-600 dark:text-slate-300 leading-relaxed"
+                >
+                  {t('jobApplication.aiDisclosure')}
+                </p>
+                {!allowAiScoring && (
+                  <p
+                    role="status"
+                    className="mt-2 pl-6 text-xs font-medium text-amber-700 dark:text-amber-300"
+                  >
+                    {t('jobApplication.aiOptOutNotice')}
+                  </p>
+                )}
+              </div>
 
               {/* Action Buttons */}
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">

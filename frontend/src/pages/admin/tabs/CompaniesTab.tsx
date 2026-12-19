@@ -15,16 +15,31 @@ import {
   DollarSign,
   Eye,
   EyeOff,
+  AlertTriangle,
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { adminApi, type AdminCompanyItem, type AdminJobItem } from '../../../lib/adminApi';
+import { AdminPagination } from '../../../components/admin/AdminPagination';
+import { extractPaginatedList } from '../../../lib/adminPagination';
+import {
+  adminApi,
+  type AdminCompanyItem,
+  type AdminJobItem,
+  type AdminPaginationMeta,
+} from '../../../lib/adminApi';
 
 interface CompaniesTabProps {
   companies?: AdminCompanyItem[];
   isLoading?: boolean;
   onToggleActive?: (id: string) => Promise<void>;
 }
+
+const DEFAULT_META: AdminPaginationMeta = {
+  current: 1,
+  pageSize: 15,
+  pages: 1,
+  total: 0,
+};
 
 export const CompaniesTab: React.FC<CompaniesTabProps> = ({
   companies: initialCompanies,
@@ -35,23 +50,46 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
   const { accessToken } = useAuth();
   const { success, error } = useToast();
 
+  const isControlled = initialCompanies !== undefined;
   const [companies, setCompanies] = useState<AdminCompanyItem[]>(initialCompanies || []);
+  const [meta, setMeta] = useState<AdminPaginationMeta>(DEFAULT_META);
+  const [page, setPage] = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [isLoading, setIsLoading] = useState<boolean>(
     initialLoading !== undefined ? initialLoading : !initialCompanies,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [confirmLockCompany, setConfirmLockCompany] = useState<AdminCompanyItem | null>(null);
+  const [togglingCompanyId, setTogglingCompanyId] = useState<string | null>(null);
 
   // Selected company modal for viewing jobs
   const [selectedCompany, setSelectedCompany] = useState<AdminCompanyItem | null>(null);
   const [companyJobs, setCompanyJobs] = useState<AdminJobItem[]>([]);
   const [isLoadingCompanyJobs, setIsLoadingCompanyJobs] = useState(false);
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   const fetchCompanies = useCallback(async () => {
-    if (!accessToken) return;
+    if (!accessToken || isControlled) return;
     try {
       setIsLoading(true);
-      const data = await adminApi.getCompanies(accessToken, { pageSize: 100 });
-      setCompanies(data);
+      const res = await adminApi.getCompanies(accessToken, {
+        current: page,
+        pageSize: 15,
+        search: debouncedSearch || undefined,
+        status: statusFilter === 'ALL' ? undefined : statusFilter,
+      });
+      const normalized = extractPaginatedList(res, page, 15);
+      setCompanies(normalized.result);
+      setMeta(normalized.meta);
     } catch (err: any) {
       console.error('Failed to load companies', err);
       error(err.message || 'Không thể tải danh sách doanh nghiệp');
@@ -59,7 +97,7 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [accessToken, error]);
+  }, [accessToken, isControlled, page, debouncedSearch, statusFilter, error]);
 
   useEffect(() => {
     if (initialCompanies !== undefined) {
@@ -70,17 +108,20 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
   }, [initialCompanies, fetchCompanies]);
 
   const handleToggleActive = async (id: string) => {
-    if (externalToggle) {
-      await externalToggle(id);
-      return;
-    }
-    if (!accessToken) return;
+    setTogglingCompanyId(id);
     try {
+      if (externalToggle) {
+        await externalToggle(id);
+        return;
+      }
+      if (!accessToken) return;
       await adminApi.toggleCompanyActive(accessToken, id);
       success('Đã cập nhật trạng thái hoạt động của doanh nghiệp');
-      fetchCompanies();
+      await fetchCompanies();
     } catch (err: any) {
       error(err.message || 'Thao tác thất bại');
+    } finally {
+      setTogglingCompanyId(null);
     }
   };
 
@@ -95,11 +136,11 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
     setIsLoadingCompanyJobs(true);
     try {
       if (!accessToken) return;
-      const jobs = await adminApi.getJobs(accessToken, {
+      const res = await adminApi.getJobs(accessToken, {
         companyId: company._id,
-        pageSize: 100,
+        pageSize: 50,
       });
-      setCompanyJobs(jobs);
+      setCompanyJobs(extractPaginatedList(res, 1, 50).result);
     } catch (err: any) {
       error(err.message || 'Không thể tải danh sách việc làm');
     } finally {
@@ -121,9 +162,9 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
       if (selectedCompany) {
         const updated = await adminApi.getJobs(accessToken, {
           companyId: selectedCompany._id,
-          pageSize: 100,
+          pageSize: 50,
         });
-        setCompanyJobs(updated);
+        setCompanyJobs(extractPaginatedList(updated, 1, 50).result);
       }
       fetchCompanies();
     } catch (err: any) {
@@ -131,8 +172,21 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
     }
   };
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const formatJobLocation = (loc: any): string => {
+    if (!loc) return 'Toàn quốc';
+    if (typeof loc === 'string') return loc.trim() || 'Toàn quốc';
+    if (typeof loc === 'object') {
+      if (typeof loc.name === 'string' && loc.name.trim()) return loc.name;
+      if (typeof loc.address === 'string' && loc.address.trim()) return loc.address;
+      if (Array.isArray(loc.coordinates) && loc.coordinates.length >= 2) {
+        const [lng, lat] = loc.coordinates;
+        if (typeof lat === 'number' && typeof lng === 'number') {
+          return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+        }
+      }
+    }
+    return 'Toàn quốc';
+  };
 
   const getCompanyLocation = (c: AdminCompanyItem): string => {
     if (c.address && typeof c.address === 'string' && c.address.trim()) {
@@ -161,19 +215,21 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
     return String(salary);
   };
 
-  const filteredCompanies = companies.filter((c) => {
-    const locStr = getCompanyLocation(c).toLowerCase();
-    const query = searchTerm.toLowerCase();
-    const matchSearch =
-      (c.name || '').toLowerCase().includes(query) ||
-      (c.taxCode && c.taxCode.toLowerCase().includes(query)) ||
-      locStr.includes(query);
+  const filteredCompanies = isControlled
+    ? companies.filter((c) => {
+        const locStr = getCompanyLocation(c).toLowerCase();
+        const query = searchTerm.toLowerCase();
+        const matchSearch =
+          (c.name || '').toLowerCase().includes(query) ||
+          (c.taxCode && c.taxCode.toLowerCase().includes(query)) ||
+          locStr.includes(query);
 
-    const matchStatus =
-      statusFilter === 'ALL' ? true : statusFilter === 'ACTIVE' ? c.isActive : !c.isActive;
+        const matchStatus =
+          statusFilter === 'ALL' ? true : statusFilter === 'ACTIVE' ? c.isActive : !c.isActive;
 
-    return matchSearch && matchStatus;
-  });
+        return matchSearch && matchStatus;
+      })
+    : companies;
 
   if (isLoading && companies.length === 0) {
     return (
@@ -205,36 +261,49 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
           <div className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
             <button
               type="button"
-              onClick={() => setStatusFilter('ALL')}
+              onClick={() => {
+                setStatusFilter('ALL');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'ALL'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Tất cả ({companies.length})
+              {isControlled ? `Tất cả (${companies.length})` : 'Tất cả'}
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter('ACTIVE')}
+              onClick={() => {
+                setStatusFilter('ACTIVE');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'ACTIVE'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Đang hoạt động ({companies.filter((c) => c.isActive).length})
+              {isControlled
+                ? `Đang hoạt động (${companies.filter((c) => c.isActive).length})`
+                : 'Đang hoạt động'}
             </button>
             <button
               type="button"
-              onClick={() => setStatusFilter('INACTIVE')}
+              onClick={() => {
+                setStatusFilter('INACTIVE');
+                setPage(1);
+              }}
               className={`rounded-lg px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
                 statusFilter === 'INACTIVE'
                   ? 'bg-white text-primary shadow-xs dark:bg-slate-900 dark:text-primary-light'
                   : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              Tạm khóa ({companies.filter((c) => !c.isActive).length})
+              {isControlled
+                ? `Tạm khóa (${companies.filter((c) => !c.isActive).length})`
+                : 'Tạm khóa'}
             </button>
           </div>
 
@@ -287,7 +356,7 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
                           />
                         ) : (
                           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-50 text-purple-600 font-bold dark:bg-purple-950/50 dark:text-purple-300">
-                            {c.name.charAt(0).toUpperCase()}
+                            {(c.name || '?').charAt(0).toUpperCase()}
                           </div>
                         )}
                         <div>
@@ -357,15 +426,26 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
                     <td className="py-3.5 px-4 text-right">
                       <button
                         type="button"
-                        onClick={() => handleToggleActive(c._id)}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
+                        disabled={togglingCompanyId === c._id}
+                        onClick={() => {
+                          if (c.isActive) {
+                            setConfirmLockCompany(c);
+                          } else {
+                            void handleToggleActive(c._id);
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition disabled:opacity-50 cursor-pointer ${
                           c.isActive
                             ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400'
                             : 'bg-emerald-50 text-emerald-600 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-400'
                         }`}
                       >
                         <Power className="h-3 w-3" />
-                        {c.isActive ? 'Khóa DN' : 'Mở khóa DN'}
+                        {togglingCompanyId === c._id
+                          ? 'Đang xử lý...'
+                          : c.isActive
+                            ? 'Khóa DN'
+                            : 'Mở khóa DN'}
                       </button>
                     </td>
                   </tr>
@@ -374,6 +454,14 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
             </tbody>
           </table>
         </div>
+        {!isControlled && (
+          <AdminPagination
+            meta={meta}
+            itemLabel="doanh nghiệp"
+            disabled={isLoading}
+            onPageChange={(nextPage) => setPage(nextPage)}
+          />
+        )}
       </div>
 
       {/* Modal: Company Jobs List */}
@@ -471,9 +559,7 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
                             {job.location && (
                               <span className="flex items-center gap-1">
                                 <MapPin className="h-3 w-3" />
-                                {typeof job.location === 'string'
-                                  ? job.location
-                                  : 'Theo thỏa thuận'}
+                                {formatJobLocation(job.location)}
                               </span>
                             )}
                             <span>&bull; {job.level || 'Chuyên viên'}</span>
@@ -538,6 +624,49 @@ export const CompaniesTab: React.FC<CompaniesTabProps> = ({
                 className="rounded-xl px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 transition cursor-pointer"
               >
                 Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Lock Company Modal */}
+      {confirmLockCompany && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <h3 className="text-base font-black text-rose-600 flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" />
+              Xác Nhận Khóa Doanh Nghiệp
+            </h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Bạn có chắc chắn muốn khóa doanh nghiệp{' '}
+              <strong>{confirmLockCompany.name}</strong>? Tất cả{' '}
+              <strong>{confirmLockCompany.jobCount ?? 0}</strong> tin tuyển dụng thuộc doanh nghiệp
+              này sẽ tạm ngừng hiển thị với ứng viên và trên kết quả tìm kiếm cho đến khi được mở
+              khóa lại.
+            </p>
+            <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                disabled={togglingCompanyId === confirmLockCompany._id}
+                onClick={() => setConfirmLockCompany(null)}
+                className="rounded-xl px-4 py-2 font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={togglingCompanyId === confirmLockCompany._id}
+                onClick={async () => {
+                  const targetId = confirmLockCompany._id;
+                  await handleToggleActive(targetId);
+                  setConfirmLockCompany(null);
+                }}
+                className="rounded-xl bg-rose-600 px-5 py-2 font-bold text-white shadow-md shadow-rose-600/25 hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+              >
+                {togglingCompanyId === confirmLockCompany._id
+                  ? 'Đang khóa...'
+                  : 'Xác Nhận Khóa Doanh Nghiệp'}
               </button>
             </div>
           </div>

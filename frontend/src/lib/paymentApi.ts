@@ -54,6 +54,23 @@ export interface CreatePaymentOrderResult {
   expiresAt: string;
 }
 
+export interface VatDefaults {
+  companyName: string;
+  taxCode: string;
+  address: string;
+}
+
+export interface OrderStatusResult {
+  order: PaymentOrder;
+  redirectPath: string;
+}
+
+export interface ConfirmMockPaymentResult {
+  order: PaymentOrder;
+  status: PaymentStatus;
+  redirectPath: string;
+}
+
 export const paymentApi = {
   createPaymentOrder: async (
     accessToken: string,
@@ -64,6 +81,38 @@ export const paymentApi = {
       accessToken,
       body: input,
     });
+  },
+
+  getVatDefaults: async (accessToken: string): Promise<VatDefaults> => {
+    return apiRequest<VatDefaults>('/payments/vat-defaults', {
+      method: 'GET',
+      accessToken,
+    });
+  },
+
+  getOrderStatus: async (
+    accessToken: string,
+    orderCode: number,
+  ): Promise<OrderStatusResult> => {
+    return apiRequest<OrderStatusResult>(`/payments/orders/${orderCode}/status`, {
+      method: 'GET',
+      accessToken,
+    });
+  },
+
+  confirmMockPayment: async (
+    accessToken: string,
+    orderCode: number,
+    outcome: 'success' | 'cancelled' = 'success',
+  ): Promise<ConfirmMockPaymentResult> => {
+    return apiRequest<ConfirmMockPaymentResult>(
+      `/payments/${orderCode}/confirm-mock`,
+      {
+        method: 'POST',
+        accessToken,
+        body: { outcome },
+      },
+    );
   },
 
   getPaymentHistory: async (
@@ -104,3 +153,38 @@ export const paymentApi = {
     });
   },
 };
+
+export function getCycleLabel(cycle: string): string {
+  switch (cycle) {
+    case 'monthly':
+      return '1 Tháng';
+    case 'semi_annual':
+      return '6 Tháng';
+    case 'annual':
+      return '1 Năm';
+    default:
+      return cycle;
+  }
+}
+
+export function matchesPaymentSearch(
+  order: PaymentOrder,
+  statusFilter: string,
+  searchQuery: string,
+): boolean {
+  const matchesStatus = statusFilter === 'ALL' || order.status === statusFilter;
+  const q = searchQuery.trim().toLowerCase();
+  if (!q) return matchesStatus;
+
+  const haystack = [
+    String(order.orderCode),
+    order.description || '',
+    order.transactionReference || '',
+    order.vatCompanyName || '',
+    order.vatTaxCode || '',
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  return matchesStatus && haystack.includes(q);
+}

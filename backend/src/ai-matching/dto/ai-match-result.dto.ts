@@ -52,11 +52,27 @@ export interface ICandidateMatchResult {
   appliedAt: string;
 }
 
+export interface INoConsentCandidateItem {
+  applicationId: string;
+  candidateId: string;
+  candidateName: string;
+  candidateEmail: string;
+  candidateAvatar?: string;
+  cvId: string;
+  onlineCvId?: string | null;
+  cvTitle: string;
+  cvUrl: string;
+  applicationStatus: string;
+  appliedAt: string;
+}
+
 export interface IAIRankingResponse {
   jobId: string;
   jobName: string;
   totalApplications: number;
   rankedCandidates: ICandidateMatchResult[];
+  noConsentCount?: number;
+  noConsentCandidates?: INoConsentCandidateItem[];
   processedAt: string;
   processingStatus?: {
     total: number;

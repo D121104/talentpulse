@@ -88,8 +88,14 @@ def approx_text_w(text: str, font_px: int = 11) -> int:
 def _compute_lifelines(
     lifeline_defs: Sequence[Tuple[str, str]],
     steps: Sequence[StepDef],
-    min_gap: int = 145,
+    min_gap: int = 98,
+    max_gap: int = 148,
 ) -> Tuple[List[LifelineDef], Dict[str, LifelineDef]]:
+    """Compute compact <= 3-4cm (98-148px) column centers based on header widths.
+
+    Long Self Message or multi-line captions are allowed to extend across inactive
+    dashed lifelines rather than bloating diagram width past 3-4cm per gap.
+    """
     lls = [
         LifelineDef(name=n, kind=k, width=60 if k == "actor" else 70)
         for n, k in lifeline_defs
@@ -97,30 +103,26 @@ def _compute_lifelines(
     ll_map = {ll.name: ll for ll in lls}
     idx_map = {ll.name: i for i, ll in enumerate(lls)}
 
-    max_self_w: Dict[str, int] = {ll.name: 0 for ll in lls}
     max_hop_w: Dict[int, int] = {i: 0 for i in range(1, len(lls))}
-
     for st in steps:
-        full = f"{st.seq}: {st.label}"
-        w = approx_text_w(full, 11)
-        if st.msg_type == "Self Message":
-            max_self_w[st.src] = max(max_self_w[st.src], w + 46)
-        else:
+        if st.msg_type != "Self Message":
             i1, i2 = idx_map[st.src], idx_map[st.dst]
             if abs(i1 - i2) == 1:
                 pair_idx = max(i1, i2)
-                max_hop_w[pair_idx] = max(max_hop_w[pair_idx], w + 42)
+                w = approx_text_w(f"{st.seq}: {st.label}", 11)
+                max_hop_w[pair_idx] = max(max_hop_w[pair_idx], min(max_gap, w + 24))
 
-    lls[0].cx = 135
+    lls[0].cx = 155
     for i in range(1, len(lls)):
         prev = lls[i - 1]
         cur = lls[i]
-        hw_prev = approx_text_w(prev.name, 11) // 2 + 16
-        hw_cur = approx_text_w(cur.name, 11) // 2 + 16
-        min_header_gap = hw_prev + hw_cur + 24
-        self_need = max_self_w[prev.name] + 18 if max_self_w[prev.name] > 0 else 0
-        hop_need = max_hop_w[i]
-        cur.cx = prev.cx + max(min_gap, min_header_gap, self_need, hop_need)
+        hw_prev = approx_text_w(prev.name, 11) // 2 + 8
+        hw_cur = approx_text_w(cur.name, 11) // 2 + 8
+        min_header_gap = hw_prev + hw_cur + 12
+        # Give adjacent ultra-long >=24-char names >=8px text separation while keeping <=4cm (151px)
+        tight_cap = max(max_gap, min(151, int(round((len(prev.name) + len(cur.name)) * 2.8 + 10))))
+        gap = max(min_gap, min(tight_cap, max(min_header_gap, max_hop_w[i])))
+        cur.cx = prev.cx + gap
 
     return lls, ll_map
 
@@ -269,7 +271,8 @@ def build_sequence_diagram(
     seed_xml: Path = DEFAULT_CLIENT_SEED,
     terminal_return_seqs: Iterable[int] = (),
     expected_lifelines: Optional[Iterable[str]] = None,
-    min_gap: int = 145,
+    min_gap: int = 98,
+    max_gap: int = 148,
 ) -> Dict[str, int]:
     """Generate VP XML + 1-to-1 Vietnamese scenario markdown and assert parity."""
     tree = ET.parse(seed_xml)
@@ -292,7 +295,7 @@ def build_sequence_diagram(
         for i, s in enumerate(raw_steps)
     ]
 
-    lls, ll_map = _compute_lifelines(lifeline_defs, steps, min_gap=min_gap)
+    lls, ll_map = _compute_lifelines(lifeline_defs, steps, min_gap=min_gap, max_gap=max_gap)
     for ll in lls:
         ll.model_id = ids.next("LL")
         ll.shape_id = ids.next("LLSh")
@@ -306,7 +309,15 @@ def build_sequence_diagram(
     total_h, frag_bounds = _simulate_layout(
         steps, ll_map, fragment_meta, ids, terminal_return_seqs=terminal_return_seqs
     )
-    total_w = lls[-1].cx + 210
+    last_self_pad = max(
+        [
+            approx_text_w(f"{st.seq}: {st.label}", 11) + 75
+            for st in steps
+            if st.src == lls[-1].name and st.msg_type == "Self Message"
+        ]
+        + [210]
+    )
+    total_w = lls[-1].cx + last_self_pad
 
     # Rebuild <Models> preserving seed <DataType> and <Stereotype>
     models = root.find("Models")
@@ -439,8 +450,9 @@ def build_sequence_diagram(
         involved_lls = [ll for ll in lls if ll.name in involved_names]
         min_cx = min(ll.cx for ll in involved_lls)
         max_cx = max(ll.cx for ll in involved_lls)
-        left_pad = 125 if min_cx > 300 else 65
-        cf_x = max(45, min_cx - left_pad)
+        guard_w = max((approx_text_w(f"[{g}]") for g in guards if g), default=60)
+        left_pad = max(118, min(138, guard_w))
+        cf_x = max(18, min_cx - left_pad)
         cf_w = (max_cx + 85) - cf_x
         cf_y = fb["start_y"]
         cf_h = fb["end_y"] - cf_y

@@ -44,6 +44,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     initialLoading !== undefined ? initialLoading : !initialStats,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [rejectModalHr, setRejectModalHr] = useState<{
+    _id: string;
+    name?: string | null;
+    email: string;
+  } | null>(null);
+  const [isRejectingHr, setIsRejectingHr] = useState(false);
 
   const fetchStats = useCallback(async () => {
     if (!accessToken) return;
@@ -152,7 +158,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     {
       label: 'Doanh nghiệp',
       value: companies.total.toLocaleString('vi-VN'),
-      sub: `${companies.verified} đã xác minh uy tín`,
+      sub: `${companies.verified} đang hoạt động`,
       icon: Building2,
       gradient: 'from-purple-600 to-pink-600',
       tab: 'companies',
@@ -167,11 +173,19 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     },
   ];
 
+  const totalOrdersCount =
+    revenue.totalOrdersCount ??
+    revenue.paidOrdersCount + (revenue.pendingOrdersCount ?? 0) + (revenue.failedOrExpiredCount ?? 0);
+  const successRateText =
+    totalOrdersCount > 0
+      ? `Tỷ lệ thành công ${((revenue.paidOrdersCount / totalOrdersCount) * 100).toFixed(1)}% (${revenue.paidOrdersCount}/${totalOrdersCount})`
+      : 'Chưa có đơn hàng nào';
+
   const secondaryKpis = [
     {
       label: 'Gói Premium đang kích hoạt',
       value: revenue.activeSubscriptions.toLocaleString('vi-VN'),
-      sub: 'Tài khoản có quyền lợi VIP',
+      sub: 'Tài khoản có quyền lợi Premium',
       icon: Crown,
       color: 'text-amber-500 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800',
       tab: 'subscriptions',
@@ -179,10 +193,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     {
       label: 'Giao dịch thành công',
       value: revenue.paidOrdersCount.toLocaleString('vi-VN'),
-      sub: `Tỷ lệ thành công ${(
-        (revenue.paidOrdersCount / Math.max(1, revenue.paidOrdersCount + 2)) *
-        100
-      ).toFixed(1)}%`,
+      sub: successRateText,
       icon: TrendingUp,
       color: 'text-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800',
       tab: 'payments',
@@ -362,7 +373,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleRejectHr(hr._id)}
+                          onClick={() => setRejectModalHr(hr)}
                           className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 transition cursor-pointer"
                         >
                           <XCircle className="h-3 w-3" />
@@ -471,6 +482,46 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
       </div>
+      {rejectModalHr && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <h3 className="text-base font-black text-rose-600 flex items-center gap-2">
+              <XCircle className="h-5 w-5" />
+              Xác Nhận Từ Chối Nhà Tuyển Dụng
+            </h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Bạn có chắc chắn muốn từ chối và xóa mềm tài khoản nhà tuyển dụng{' '}
+              <strong>{rejectModalHr.name || rejectModalHr.email}</strong> ({rejectModalHr.email})?
+            </p>
+            <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                disabled={isRejectingHr}
+                onClick={() => setRejectModalHr(null)}
+                className="rounded-xl px-4 py-2 font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={isRejectingHr}
+                onClick={async () => {
+                  try {
+                    setIsRejectingHr(true);
+                    await handleRejectHr(rejectModalHr._id);
+                    setRejectModalHr(null);
+                  } finally {
+                    setIsRejectingHr(false);
+                  }
+                }}
+                className="rounded-xl bg-rose-600 px-5 py-2 font-bold text-white shadow-md shadow-rose-600/25 hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+              >
+                {isRejectingHr ? 'Đang xử lý...' : 'Xác Nhận Từ Chối'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

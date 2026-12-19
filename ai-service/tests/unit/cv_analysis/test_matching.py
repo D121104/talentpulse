@@ -149,6 +149,16 @@ def test_embedding_provider_failure_logs_correlated_event_and_degrades(failed_ca
     assert all(record.exc_info is None for record in caplog.records)
 
 
+def test_empty_cv_profile_scores_zero_semantic_without_calling_provider() -> None:
+    provider = Mock()
+    result = MatchService(EmbeddingSemanticScorer(provider)).match(
+        request(CVProfile(), JobProfile(required_skills=["Docker", "Grafana"]))
+    )
+    assert provider.embed_query.call_count == 0
+    assert result.components["semantic"].score == 0.0
+    assert result.overall_score == 0.0
+
+
 @pytest.mark.parametrize("failure", [TypeError("private scorer bug"), ValueError("private bug")])
 def test_local_embedding_errors_are_not_classified_as_provider_failures(failure, caplog):
     provider = Mock()

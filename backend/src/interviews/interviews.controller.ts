@@ -32,10 +32,7 @@ export class InterviewsController {
   @Roles(Role.ADMIN, Role.HR)
   @Post()
   @ResponseMessage('Lên lịch phỏng vấn thành công')
-  create(
-    @Body() createDto: CreateInterviewRoundDto,
-    @User() user: IUser,
-  ) {
+  create(@Body() createDto: CreateInterviewRoundDto, @User() user: IUser) {
     return this.interviewsService.create(createDto, user);
   }
 
@@ -50,7 +47,11 @@ export class InterviewsController {
     @User() user: IUser,
   ) {
     const companyId = user.company?._id || '';
-    return this.interviewsService.getCalendarMatrix(companyId, startDate, endDate);
+    return this.interviewsService.getCalendarMatrix(
+      companyId,
+      startDate,
+      endDate,
+    );
   }
 
   // Get interview room details by roomId
@@ -122,5 +123,18 @@ export class InterviewsController {
     @User() user: IUser,
   ) {
     return this.interviewsService.update(id, updateDto, user);
+  }
+
+  // Reschedule interview round and notify candidate in realtime for re-confirmation
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN, Role.HR)
+  @Post(':id/reschedule')
+  @ResponseMessage('Đổi lịch phỏng vấn thành công')
+  reschedule(
+    @Param('id') id: string,
+    @Body() updateDto: UpdateInterviewRoundDto,
+    @User() user: IUser,
+  ) {
+    return this.interviewsService.reschedule(id, updateDto, user);
   }
 }

@@ -9,15 +9,28 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext';
 import { useToast } from '../../../context/ToastContext';
-import { adminApi, type AdminSkillItem } from '../../../lib/adminApi';
+import { AdminPagination } from '../../../components/admin/AdminPagination';
+import { extractPaginatedList } from '../../../lib/adminPagination';
+import {
+  adminApi,
+  type AdminSkillItem,
+  type AdminPaginationMeta,
+} from '../../../lib/adminApi';
 
 interface SkillsTabProps {
   skills?: AdminSkillItem[];
   isLoading?: boolean;
-  onCreateSkill?: (data: { name: string; category?: string; description?: string }) => Promise<void>;
-  onUpdateSkill?: (id: string, data: { name?: string; category?: string; description?: string }) => Promise<void>;
+  onCreateSkill?: (data: { name: string }) => Promise<void>;
+  onUpdateSkill?: (id: string, data: { name?: string }) => Promise<void>;
   onDeleteSkill?: (id: string) => Promise<void>;
 }
+
+const DEFAULT_META: AdminPaginationMeta = {
+  current: 1,
+  pageSize: 15,
+  pages: 1,
+  total: 0,
+};
 
 export const SkillsTab: React.FC<SkillsTabProps> = ({
   skills: initialSkills,
@@ -29,17 +42,45 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
   const { accessToken } = useAuth();
   const { success, error } = useToast();
 
+  const isControlled = initialSkills !== undefined;
   const [skills, setSkills] = useState<AdminSkillItem[]>(initialSkills || []);
+  const [meta, setMeta] = useState<AdminPaginationMeta>(DEFAULT_META);
+  const [page, setPage] = useState(1);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isLoading, setIsLoading] = useState<boolean>(
     initialLoading !== undefined ? initialLoading : !initialSkills,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingSkill, setEditingSkill] = useState<AdminSkillItem | null>(null);
+  const [skillName, setSkillName] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [deleteModalSkill, setDeleteModalSkill] = useState<AdminSkillItem | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
   const fetchSkills = useCallback(async () => {
+    if (isControlled) return;
     try {
       setIsLoading(true);
-      const data = await adminApi.getSkills();
-      setSkills(data);
+      const res = await adminApi.getSkills({
+        current: page,
+        pageSize: 15,
+        name: debouncedSearch || undefined,
+      });
+      const normalized = extractPaginatedList(res, page, 15);
+      setSkills(normalized.result);
+      setMeta(normalized.meta);
     } catch (err: any) {
       console.error('Failed to load skills', err);
       error(err.message || 'Không thể tải từ điển kỹ năng');
@@ -47,7 +88,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [error]);
+  }, [isControlled, page, debouncedSearch, error]);
 
   useEffect(() => {
     if (initialSkills !== undefined) {
@@ -57,7 +98,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
     fetchSkills();
   }, [initialSkills, fetchSkills]);
 
-  const handleCreateSkill = async (data: { name: string; category?: string; description?: string }) => {
+  const handleCreateSkill = async (data: { name: string }) => {
     if (externalCreate) {
       await externalCreate(data);
       return;
@@ -73,10 +114,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
     }
   };
 
-  const handleUpdateSkill = async (
-    id: string,
-    data: { name?: string; category?: string; description?: string },
-  ) => {
+  const handleUpdateSkill = async (id: string, data: { name?: string }) => {
     if (externalUpdate) {
       await externalUpdate(id, data);
       return;
@@ -104,6 +142,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
       fetchSkills();
     } catch (err: any) {
       error(err.message || 'Xóa kỹ năng thất bại');
+      throw err;
     }
   };
 
@@ -112,56 +151,38 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
     fetchSkills();
   };
 
-  const [searchTerm, setSearchTerm] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingSkill, setEditingSkill] = useState<AdminSkillItem | null>(null);
-  const [formData, setFormData] = useState({ name: '', category: '', description: '' });
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  // Extract unique categories
-  const categories = Array.from(
-    new Set(skills.map((s) => s.category).filter(Boolean)),
-  ) as string[];
-
-  const filteredSkills = skills.filter((s) => {
-    const matchSearch =
-      s.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (s.category && s.category.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (s.description && s.description.toLowerCase().includes(searchTerm.toLowerCase()));
-
-    const matchCategory =
-      categoryFilter === 'ALL' ? true : s.category === categoryFilter;
-
-    return matchSearch && matchCategory;
-  });
+  const filteredSkills = isControlled
+    ? skills.filter((s) =>
+        s.name.toLowerCase().includes(searchTerm.toLowerCase()),
+      )
+    : skills;
 
   const handleOpenCreateModal = () => {
     setEditingSkill(null);
-    setFormData({ name: '', category: 'Công nghệ thông tin', description: '' });
+    setSkillName('');
     setIsModalOpen(true);
   };
 
   const handleOpenEditModal = (skill: AdminSkillItem) => {
     setEditingSkill(skill);
-    setFormData({
-      name: skill.name,
-      category: skill.category || '',
-      description: skill.description || '',
-    });
+    setSkillName(skill.name);
     setIsModalOpen(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmed = skillName.trim();
+    if (!trimmed) return;
     try {
       setIsSubmitting(true);
       if (editingSkill) {
-        await handleUpdateSkill(editingSkill._id, formData);
+        await handleUpdateSkill(editingSkill._id, { name: trimmed });
       } else {
-        await handleCreateSkill(formData);
+        await handleCreateSkill({ name: trimmed });
       }
       setIsModalOpen(false);
+    } catch {
+      // Error toast is already displayed by the handler.
     } finally {
       setIsSubmitting(false);
     }
@@ -187,26 +208,13 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Tìm theo tên kỹ năng, danh mục, mô tả..."
+            placeholder="Tìm theo tên kỹ năng..."
             className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 dark:border-slate-800 dark:bg-slate-900 dark:text-white"
           />
         </div>
 
-        {/* Categories Filter, Refresh & Add Button */}
+        {/* Refresh & Add Button */}
         <div className="flex flex-wrap items-center gap-3">
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
-          >
-            <option value="ALL">Tất cả danh mục ({skills.length})</option>
-            {categories.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-
           <button
             type="button"
             onClick={handleManualRefresh}
@@ -235,8 +243,6 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/70 text-slate-500 dark:border-slate-800 dark:bg-slate-800/50">
                 <th className="py-3.5 px-4 font-bold">Tên kỹ năng (Skill)</th>
-                <th className="py-3.5 px-4 font-bold">Danh mục</th>
-                <th className="py-3.5 px-4 font-bold">Mô tả</th>
                 <th className="py-3.5 px-4 font-bold">Ngày tạo</th>
                 <th className="py-3.5 px-4 text-right font-bold">Thao tác</th>
               </tr>
@@ -244,7 +250,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredSkills.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-slate-400">
+                  <td colSpan={3} className="py-12 text-center text-slate-400">
                     Không tìm thấy kỹ năng nào phù hợp
                   </td>
                 </tr>
@@ -265,16 +271,6 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-3.5 px-4">
-                      <span className="inline-flex items-center rounded-md bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                        {skill.category || 'Chung'}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">
-                      {skill.description || '—'}
-                    </td>
-
                     <td className="py-3.5 px-4 text-slate-400 whitespace-nowrap">
                       {new Date(skill.createdAt).toLocaleDateString('vi-VN')}
                     </td>
@@ -291,11 +287,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`Bạn có chắc muốn xóa kỹ năng "${skill.name}"?`)) {
-                            handleDeleteSkill(skill._id);
-                          }
-                        }}
+                        onClick={() => setDeleteModalSkill(skill)}
                         className="inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400 transition cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -308,6 +300,14 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
             </tbody>
           </table>
         </div>
+        {!isControlled && (
+          <AdminPagination
+            meta={meta}
+            itemLabel="kỹ năng"
+            disabled={isLoading}
+            onPageChange={(nextPage) => setPage(nextPage)}
+          />
+        )}
       </div>
 
       {/* Modal Add / Edit Skill */}
@@ -319,7 +319,7 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
               {editingSkill ? 'Chỉnh Sửa Kỹ Năng' : 'Thêm Kỹ Năng Chuẩn Mới'}
             </h3>
             <p className="mt-1 text-xs text-slate-400">
-              Định nghĩa kỹ năng dùng chung cho hệ thống gợi ý và tìm kiếm
+              Tên kỹ năng được tự động chuẩn hóa chữ in hoa cho hệ thống tìm kiếm và gợi ý
             </p>
 
             <form onSubmit={handleSubmit} className="mt-4 space-y-4 text-xs">
@@ -330,35 +330,9 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
                 <input
                   type="text"
                   required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="VD: React.js, NestJS, Docker..."
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Danh mục nhóm (Category)
-                </label>
-                <input
-                  type="text"
-                  value={formData.category}
-                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                  placeholder="VD: Frontend, Backend, DevOps, Design..."
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  Mô tả chi tiết
-                </label>
-                <textarea
-                  rows={3}
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Mô tả tóm tắt kỹ năng hoặc từ khóa tương đương..."
+                  value={skillName}
+                  onChange={(e) => setSkillName(e.target.value)}
+                  placeholder="VD: REACTJS, NESTJS, DOCKER..."
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800 dark:text-white"
                 />
               </div>
@@ -380,6 +354,47 @@ export const SkillsTab: React.FC<SkillsTabProps> = ({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Delete Skill */}
+      {deleteModalSkill && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <h3 className="text-base font-black text-rose-600 flex items-center gap-2">
+              <Trash2 className="h-5 w-5" />
+              Xác Nhận Xóa Kỹ Năng
+            </h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              Bạn có chắc muốn xóa kỹ năng <strong>{deleteModalSkill.name}</strong> khỏi từ điển hệ thống?
+            </p>
+            <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => setDeleteModalSkill(null)}
+                className="rounded-xl px-4 py-2 font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={async () => {
+                  try {
+                    setIsDeleting(true);
+                    await handleDeleteSkill(deleteModalSkill._id);
+                    setDeleteModalSkill(null);
+                  } finally {
+                    setIsDeleting(false);
+                  }
+                }}
+                className="rounded-xl bg-rose-600 px-5 py-2 font-bold text-white shadow-md shadow-rose-600/25 hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+              >
+                {isDeleting ? 'Đang xóa...' : 'Xác Nhận Xóa'}
+              </button>
+            </div>
           </div>
         </div>
       )}

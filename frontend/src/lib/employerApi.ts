@@ -180,6 +180,7 @@ export interface InterviewParticipantItem {
   roundId: string;
   userId: string;
   role: 'INTERVIEWER' | 'CANDIDATE' | 'OBSERVER';
+  isDeleted?: boolean;
   joinedAt?: string;
   leftAt?: string;
   feedback?: string;
@@ -261,6 +262,7 @@ export interface CreateInterviewRoundPayload {
   scheduledEndAt: string;
   isOnline?: boolean;
   location?: string;
+  meetingLink?: string;
   notes?: string;
   interviewerIds?: string[];
   sendEmailInvite?: boolean;
@@ -268,6 +270,7 @@ export interface CreateInterviewRoundPayload {
 
 export interface ApplicationItem {
   _id: string;
+  aiRankingConsentGranted?: boolean | null;
   aiScore?: {
     status: 'COMPLETED' | 'PENDING' | 'PROCESSING' | 'FAILED' | 'MISSING' | 'STALE' | 'UNAVAILABLE';
     overallScore: number | null;
@@ -337,6 +340,20 @@ export interface HRMatchingAnalysis {
   versions: { scoring: string | null; model: string | null; normalization: string | null };
   degraded: boolean | null;
   explanation: { text: string | null; source: 'deterministic_matching' | 'stored_unknown' | 'unavailable'; locale: 'en' | 'und' };
+}
+
+export interface NoConsentCandidateItem {
+  applicationId: string;
+  candidateId: string;
+  candidateName: string;
+  candidateEmail: string;
+  candidateAvatar?: string;
+  cvId: string;
+  onlineCvId?: string | null;
+  cvTitle: string;
+  cvUrl: string;
+  applicationStatus: string;
+  appliedAt: string;
 }
 
 export interface AIRankedCandidate {
@@ -747,6 +764,8 @@ export const employerApi = {
       jobName: string;
       totalApplications: number;
       rankedCandidates: AIRankedCandidate[];
+      noConsentCount?: number;
+      noConsentCandidates?: NoConsentCandidateItem[];
       processingStatus?: {
         total: number;
         completed: number;
@@ -985,10 +1004,11 @@ export const employerApi = {
     apiRequest<InterviewRoundItem>(`/interviews/${id}`, { accessToken }),
 
   getInterviewRoom: (roomId: string, accessToken: string) =>
-    apiRequest<{ round: InterviewRoundItem; userRoleInRoom: 'INTERVIEWER' | 'CANDIDATE' }>(
-      `/interviews/room/${roomId}`,
-      { accessToken },
-    ),
+    apiRequest<{
+      round: InterviewRoundItem;
+      userRoleInRoom: 'INTERVIEWER' | 'CANDIDATE';
+      serverNow?: string;
+    }>(`/interviews/room/${roomId}`, { accessToken }),
 
   endInterviewRoom: (roomId: string, accessToken: string) =>
     apiRequest<{ success: boolean; message: string }>(
@@ -1008,11 +1028,40 @@ export const employerApi = {
 
   updateInterviewRound: (
     id: string,
-    data: Partial<InterviewRoundItem> & { expectedVersion?: number },
+    data: Partial<InterviewRoundItem> & {
+      expectedVersion?: number;
+      rescheduleReason?: string;
+      sendEmailInvite?: boolean;
+      interviewerIds?: string[];
+    },
     accessToken: string,
   ) =>
     apiRequest<InterviewRoundItem>(`/interviews/${id}`, {
       method: 'PATCH',
+      body: data,
+      accessToken,
+    }),
+
+  rescheduleInterviewRound: (
+    id: string,
+    data: {
+      title?: string;
+      roundType?: InterviewRoundType;
+      scheduledAt: string;
+      scheduledEndAt: string;
+      isOnline?: boolean;
+      location?: string;
+      meetingLink?: string;
+      notes?: string;
+      rescheduleReason?: string;
+      sendEmailInvite?: boolean;
+      interviewerIds?: string[];
+      expectedVersion?: number;
+    },
+    accessToken: string,
+  ) =>
+    apiRequest<InterviewRoundItem>(`/interviews/${id}/reschedule`, {
+      method: 'POST',
       body: data,
       accessToken,
     }),

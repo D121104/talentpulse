@@ -49,6 +49,8 @@ class EmbeddingSemanticScorer:
     version: str = "embedding-semantic-v1"
 
     def score(self, candidate: CVProfile, job: JobProfile) -> float | None:
+        if not candidate.skills and candidate.years_experience is None and candidate.level is None:
+            return 0.0
         try:
             try:
                 candidate_vector = self.provider.embed_query(_profile_text(candidate))

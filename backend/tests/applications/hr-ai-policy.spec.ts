@@ -179,6 +179,65 @@ describe('HR AI ranking and search boundaries', () => {
     expect(response.rankedCandidates[0]).not.toHaveProperty('aiAnalysis');
   });
 
+  it('returns unconsented application breakdown without leaking private CV or user fields', async () => {
+    const { service, user } = rankingHarness(Role.HR, true);
+    const qb: any = {
+      leftJoinAndSelect: jest.fn(() => qb),
+      where: jest.fn(() => qb),
+      andWhere: jest.fn(() => qb),
+      orderBy: jest.fn(() => qb),
+      getMany: jest.fn().mockResolvedValue([
+        {
+          _id: 'app-no-consent',
+          userId: 'cand-2',
+          cvId: 'cv-2',
+          onlineCvId: null,
+          status: 'PENDING',
+          createdAt: new Date('2026-04-01T00:00:00.000Z'),
+          user: {
+            _id: 'cand-2',
+            name: 'Tran Van B',
+            email: 'b@example.test',
+            avatar: 'https://cdn.example.test/b.png',
+            password: 'secret-password',
+          },
+          cv: {
+            _id: 'cv-2',
+            title: 'Backend CV',
+            url: 'https://cdn.example.test/cv.pdf',
+            parsedText: 'secret-cv-text',
+          },
+          onlineCv: null,
+        },
+      ]),
+    };
+    Object.assign(service, {
+      applicationRepo: {
+        count: jest.fn().mockResolvedValue(2),
+        createQueryBuilder: jest.fn(() => qb),
+      },
+    });
+
+    const response = await service.getAIRankedCandidates('job', 10, user);
+    expect(response.noConsentCount).toBe(1);
+    expect(response.noConsentCandidates).toEqual([
+      {
+        applicationId: 'app-no-consent',
+        candidateId: 'cand-2',
+        candidateName: 'Tran Van B',
+        candidateEmail: 'b@example.test',
+        candidateAvatar: 'https://cdn.example.test/b.png',
+        cvId: 'cv-2',
+        cvTitle: 'Backend CV',
+        cvUrl: 'https://cdn.example.test/cv.pdf',
+        applicationStatus: 'PENDING',
+        appliedAt: '2026-04-01T00:00:00.000Z',
+      },
+    ]);
+    expect(JSON.stringify(response)).not.toContain('secret-password');
+    expect(JSON.stringify(response)).not.toContain('secret-cv-text');
+  });
+
   it.each([
     [Role.HR, false],
     [Role.HR, true],

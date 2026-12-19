@@ -28,13 +28,15 @@ export enum CVProcessingStatus {
   'CHK_cv_match_results_single_cv_source',
   '("cvId" IS NOT NULL AND "onlineCvId" IS NULL) OR ("cvId" IS NULL AND "onlineCvId" IS NOT NULL)',
 )
-@Index('UQ_cv_match_results_cv_job', ['cvId', 'jobId'], {
-  unique: true,
+@Index('IDX_cv_match_results_cv_job', ['cvId', 'jobId'], {
   where: '"cvId" IS NOT NULL',
 })
-@Index('UQ_cv_match_results_online_cv_job', ['onlineCvId', 'jobId'], {
-  unique: true,
+@Index('IDX_cv_match_results_online_cv_job', ['onlineCvId', 'jobId'], {
   where: '"onlineCvId" IS NOT NULL',
+})
+@Index('UQ_cv_match_results_application', ['applicationId'], {
+  unique: true,
+  where: '"applicationId" IS NOT NULL',
 })
 @Index(['jobId', 'matchScore'])
 export class CVMatchResult {
