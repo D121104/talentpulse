@@ -1,0 +1,32 @@
+version: 1.0.0
+description: >-
+  React/Vite client. Pages compose reusable UI and call NestJS business APIs
+  through the shared client libraries; FastAPI is not called directly.
+components:
+  application-shell:
+    description: Route setup, shared application context, authentication state, and localization.
+    paths:
+      - App.tsx
+      - main.tsx
+      - context/**
+      - auth/**
+      - i18n/**
+    components: ["#user-workflows", "#business-api-clients"]
+  user-workflows:
+    description: Candidate and employer pages and reusable interface components.
+    paths:
+      - pages/**
+      - components/**
+      - hooks/**
+    components: ["#business-api-clients", "#business-api"]
+    flows: [$cv-generation, $cv-processing, $candidate-assistant]
+  business-api-clients:
+    description: Typed API clients and shared browser-side data contracts for NestJS endpoints.
+    paths:
+      - lib/**
+    components: ["#business-api", "#nest-ai-service-client"]
+  client-tests:
+    description: Frontend component and workflow tests.
+    paths:
+      - test/**
+    components: ["#user-workflows"]

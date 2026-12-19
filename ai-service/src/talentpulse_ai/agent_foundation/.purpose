@@ -1,0 +1,34 @@
+version: 1.0.0
+description: >-
+  Shared, request-scoped agent primitives enforce typed contracts, capability
+  allowlists, operation authorization, bounded execution, and validated model output.
+components:
+  agent-contracts:
+    description: Typed agent definitions, requests, decisions, results, and execution-state contracts.
+    paths: [contracts.py]
+    components: ["#agent-execution-engine", "#agent-tool-dispatcher", "#agent-approval-management"]
+  agent-execution-policy:
+    description: Step, model, tool, time, and cancellation budgets constrain a single agent execution.
+    paths: [policy.py]
+    components: ["#agent-execution-engine"]
+  agent-model-adapter:
+    description: Converts configured GenerationProvider calls into schema-validated agent decisions.
+    paths: [model.py]
+    components: ["#llm-provider-adapters", "#agent-execution-engine"]
+  agent-tool-dispatcher:
+    description: Resolves only capability-allowlisted tools and checks application authorization before dispatch.
+    paths: [tools.py]
+    components: ["#agent-contracts", "#agent-execution-engine"]
+  agent-execution-engine:
+    description: LangGraph execution composes model decisions, authorized tools, policy budgets, cancellation, and structured results.
+    paths: [execution.py]
+    components: ["#agent-contracts", "#agent-execution-policy", "#agent-model-adapter", "#agent-tool-dispatcher"]
+  agent-approval-management:
+    description: Approval manager stores resumable approval state through the injected checkpointer and validates resume decisions.
+    paths: [approval.py]
+    components: ["#agent-contracts", "#agent-checkpointer", "#agent-approval-route"]
+    flows: [$internal-agent-approval-resume]
+  agent-capability-selection:
+    description: Capability selector chooses only implementations registered for the configured runtime.
+    paths: [selector.py]
+    components: ["#agent-contracts", "#ai-service-runtime"]

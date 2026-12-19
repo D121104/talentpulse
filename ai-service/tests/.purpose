@@ -1,0 +1,12 @@
+version: 1.0.0
+description: >-
+  AI service tests validate schemas, orchestration, retrieval, and API behavior
+  with deterministic fixtures and mocked external provider boundaries.
+components:
+  ai-service-test-suite:
+    description: Unit and integration tests for FastAPI AI-service modules.
+    paths:
+      - unit/**
+      - integration/**
+      - fixtures/**
+    components: ["#core-runtime", "#agent-foundation", "#provider-infrastructure", "#cv-analysis", "#cv-generation", "#job-indexing", "#recruitment-chat"]

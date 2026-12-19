@@ -23,7 +23,7 @@ from talentpulse_ai.modules.cv_analysis.schemas import (
 )
 
 logger = logging.getLogger(__name__)
-MATCH_ANALYSIS_GENERATION_TIMEOUT_SECONDS = 20
+MATCH_ANALYSIS_GENERATION_TIMEOUT_SECONDS = 60
 
 
 class MatchAnalysisService:

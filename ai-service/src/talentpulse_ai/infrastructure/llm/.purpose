@@ -1,0 +1,13 @@
+version: 1.0.0
+description: >-
+  Generation adapters normalize Bedrock Nova, Gemini, and local Ollama behind
+  the generation contracts, including schema-aware output and provider failures.
+components:
+  llm-provider-adapters:
+    description: Bedrock, Gemini, Ollama, and deterministic test providers implement configured text or structured generation.
+    paths: [bedrock.py, gemini.py, ollama.py, deterministic.py]
+    components: ["#provider-bundle-composition", "#agent-model-adapter", "#cv-generation-agent", "#cv-match-analysis", "#rag-generation-service"]
+  ollama-http-client:
+    description: Shared Ollama transport validates JSON responses and is reused by both Ollama embedding and generation adapters.
+    paths: [client.py]
+    components: ["#ollama-embedding-adapter", "#llm-provider-adapters"]

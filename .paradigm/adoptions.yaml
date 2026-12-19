@@ -1,0 +1,45 @@
+version: "1.0"
+adopted-at: "2026-11-29T14:18:10.662Z"
+project-type: generic
+integrity-hash: e7a66edbddb9bf69f2cfbb6ede553523b05bb39b4edd5df4a6b58c800f32756e
+agents:
+  advocate:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  architect:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  builder:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  compliance:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  debugger:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  documentor:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  qa:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  reviewer:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  security:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true
+  tester:
+    adopted: "2026-11-29T14:18:10.662Z"
+    source: core
+    defaults-accepted: true

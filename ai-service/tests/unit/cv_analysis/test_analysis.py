@@ -83,7 +83,7 @@ def test_valid_generation_and_private_prompt():
     args, kwargs = provider.generate_structured.call_args
     assert str(request.identity.trace_id) not in args[0]
     assert request.analysis_version_key not in args[0]
-    assert kwargs == {"timeout": 20, "num_predict": 4_096}
+    assert kwargs == {"timeout": 60, "num_predict": 4_096}
     provider.generate_structured.assert_called_once()
 
 
@@ -118,7 +118,7 @@ def test_local_ollama_analysis_keeps_schema_and_bounded_request(monkeypatch):
     assert request["options"] == {"temperature": 0, "num_predict": 4_096}
     assert request["think"] is False
     assert request["format"]["properties"]["summary"]["type"] == "object"
-    assert timeout == 20
+    assert timeout == 60
 
 
 def test_generation_schema_constrains_refs_before_decoding():

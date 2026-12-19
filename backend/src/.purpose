@@ -1,0 +1,183 @@
+version: 1.0.0
+description: >-
+  NestJS application layer. Feature modules own business rules and call
+  PostgreSQL, Redis, queues, and the FastAPI service through existing boundaries.
+components:
+  identity-and-access:
+    description: Authentication, user identity, OTP, guards, and candidate access policies.
+    paths:
+      - auth/**
+      - users/**
+      - otps/**
+      - guards/**
+      - decorator/**
+      - candidate-access/**
+    components: ["#platform-infrastructure"]
+  recruitment-workflows:
+    description: Job, company, application, saved-job, interview, and active-job business workflows.
+    paths:
+      - jobs/**
+      - companies/**
+      - applications/**
+      - saved-jobs/**
+      - active-jobs/**
+      - interviews/**
+      - comments/**
+      - skills/**
+    components: ["#job-indexing-pipeline", "#candidate-assistant-orchestration"]
+  candidate-profile-and-cv:
+    description: Candidate career profiles, uploaded CVs, online CV editing, and AI draft persistence.
+    paths:
+      - candidate-career-profile/**
+      - usercvs/**
+      - online-cvs/**
+    components: ["#online-cv-ai-generation", "#cv-parse-and-match", "#candidate-cv-human-review"]
+  ai-capabilities:
+    description: Consent, CV matching, candidate assistant, and job-indexing integration with AI service.
+    paths:
+      - ai-consents/**
+      - ai-matching/**
+      - candidate-assistant/**
+      - job-indexing/**
+    components:
+      - "#nest-ai-service-client"
+      - "#job-indexing-pipeline"
+      - "#candidate-assistant-orchestration"
+      - "#online-cv-ai-generation"
+      - "#cv-parse-and-match"
+      - "#candidate-assistant-ai-bridge"
+  payments:
+    description: Subscription packages, payment orders, and provider webhook processing.
+    paths:
+      - payments/**
+    components: ["#identity-and-access", "#online-cv-ai-generation"]
+  platform-infrastructure:
+    description: Shared configuration, persistence, queueing, cache, observability, and application bootstrap.
+    paths:
+      - app.module.ts
+      - app.controller.ts
+      - app.service.ts
+      - main.ts
+      - config/**
+      - core/**
+      - database/**
+      - queues/**
+      - redis/**
+      - observability/**
+      - mail/**
+      - notifications/**
+      - files/**
+      - elasticsearch/**
+    components: ["#identity-and-access", "#recruitment-workflows", "#ai-capabilities"]
+  nest-ai-service-client:
+    description: >-
+      AiServiceClient validates requests and responses and AiServiceTransport
+      signs scoped calls to FastAPI CV, RAG, and job-indexing endpoints.
+    paths:
+      - ai-matching/**
+    components: ["#ai-service", "#ai-service-transport", "#ai-service-contracts", "#job-indexing-api", "#cv-generation-route", "#rag-retrieval-service"]
+    flows: [$job-indexing-sync, $cv-generation, $cv-processing, $candidate-assistant]
+  job-indexing-pipeline:
+    description: >-
+      TypeORM job/company changes create durable outbox rows; the scheduled
+      processor reconciles canonical snapshots and sends versioned upsert/delete
+      operations through the AI service client.
+    paths:
+      - job-indexing/**
+    components: ["#job-indexing-outbox", "#job-indexing-processor", "#nestjs-job-indexing", "#nest-ai-service-client", "#job-indexing-api"]
+    flows: [$job-indexing-sync]
+  job-indexing-outbox:
+    description: TypeORM subscriber records idempotent, versioned job/company changes in the PostgreSQL outbox within the business write transaction.
+    paths:
+      - job-indexing/job-indexing.subscriber.ts
+    components: ["#nestjs-job-indexing", "#recruitment-workflows"]
+    flows: [$job-indexing-sync]
+  job-indexing-processor:
+    description: Scheduled NestJS processor drains and reconciles bounded batches of pending or expired job-index outbox records.
+    paths:
+      - job-indexing/job-indexing.processor.ts
+    components: ["#nestjs-job-indexing", "#job-indexing-outbox"]
+    flows: [$job-indexing-sync]
+  nestjs-job-indexing:
+    description: JobIndexingService claims leases, loads canonical PostgreSQL projections, dispatches versioned upsert/delete requests, and retries failures.
+    paths:
+      - job-indexing/job-indexing.service.ts
+    components: ["#job-indexing-outbox", "#job-indexing-processor", "#nest-ai-service-client"]
+    flows: [$job-indexing-sync]
+  candidate-assistant-orchestration:
+    description: >-
+      Owns candidate sessions, messages, consent, quota leases, authorized job
+      and CV snapshots, calls retrieval/generation, and persists citations.
+    paths:
+      - candidate-assistant/**
+    components: ["#candidate-assistant-ai-bridge", "#candidate-assistant-data-governance", "#candidate-profile-and-cv"]
+    gates: ["^candidate-assistant-consent", "^backend-authenticated-owner"]
+    flows: [$candidate-assistant]
+  online-cv-ai-generation:
+    description: >-
+      Queues CV generation, verifies ownership, consent, entitlement and source
+      versions, delegates to FastAPI, then keeps the returned draft pending for
+      explicit candidate review.
+    paths:
+      - online-cvs/**
+    components: ["#cv-generation-queue-worker", "#candidate-cv-human-review", "#nest-ai-service-client", "#candidate-profile-and-cv"]
+    gates: ["^backend-authenticated-owner", "^ai-cv-generation-consent", "^candidate-premium-entitlement"]
+    flows: [$cv-generation]
+  cv-parse-and-match:
+    description: >-
+      User CV parsing and deterministic CV/job matching use the scoped AI
+      client; generated narrative analysis is separately schema-validated.
+    paths:
+      - usercvs/**
+      - ai-matching/**
+    components: ["#nest-ai-service-client", "#cv-analysis", "#embedding-provider-adapters", "#llm-provider-adapters"]
+    gates: ["^backend-authenticated-owner", "^ai-service-jwt-scope"]
+    flows: [$cv-processing]
+  ai-service-transport:
+    description: AiServiceTransport signs internal HTTP requests with scoped service JWTs, applies timeouts, and maps provider failures to safe backend errors.
+    paths:
+      - ai-matching/ai-service.transport.ts
+      - ai-matching/ai-service.common.ts
+    components: ["#nest-ai-service-client", "#ai-service-jwt-scope-auth"]
+  ai-service-contracts:
+    description: Shared TypeScript request/response contracts validate CV analysis, draft generation, RAG, and job-index operations at the service boundary.
+    paths:
+      - ai-matching/ai-service.*.ts
+    components: ["#nest-ai-service-client", "#cv-analysis", "#cv-generation-route", "#rag-retrieval-service", "#job-indexing-api"]
+  candidate-assistant-ai-bridge:
+    description: CandidateAssistantAiClient separates host-prepared retrieval evidence from grounded answer generation over the signed AI-service transport.
+    paths:
+      - candidate-assistant/candidate-assistant-ai.client.ts
+    components: ["#candidate-assistant-orchestration", "#nest-ai-service-client", "#rag-retrieval-service", "#career-chat-agent"]
+    flows: [$candidate-assistant]
+  candidate-assistant-data-governance:
+    description: Consent, quota reservation, lease, renewal, and commit/release logic gates and accounts for candidate assistant requests.
+    paths:
+      - candidate-assistant/candidate-assistant-consent.service.ts
+      - candidate-assistant/candidate-assistant-quota.service.ts
+    components: ["#candidate-assistant-orchestration"]
+    gates: ["^candidate-assistant-consent", "^backend-authenticated-owner"]
+  cv-generation-queue-worker:
+    description: Queue worker rechecks owner, CV/profile source versions, consent, and premium entitlement before requesting a CV draft from FastAPI.
+    paths:
+      - online-cvs/online-cv-generation-worker.service.ts
+      - online-cvs/online-cv-generation.processor.ts
+    components: ["#online-cv-ai-generation", "#nest-ai-service-client", "#cv-generation-route"]
+    gates: ["^backend-authenticated-owner", "^ai-cv-generation-consent", "^candidate-premium-entitlement"]
+    flows: [$cv-generation]
+  candidate-cv-human-review:
+    description: Online CV lifecycle holds generated drafts as pending review and persists selected changes only after explicit candidate approval.
+    paths:
+      - online-cvs/online-cvs.service.ts
+      - online-cvs/online-cv-draft-lifecycle.service.ts
+    components: ["#online-cv-ai-generation", "#cv-generation-queue-worker"]
+    flows: [$cv-generation]
+gates:
+  backend-authenticated-owner:
+    description: NestJS authenticates the caller and checks ownership or role before accessing candidate CV or assistant data.
+  candidate-assistant-consent:
+    description: Candidate-assistant sessions and messages require active candidate consent; administrators follow the implemented bypass.
+  ai-cv-generation-consent:
+    description: The generation worker rechecks the active consent version and policy hash before sending candidate profile data to AI.
+  candidate-premium-entitlement:
+    description: Non-default CV templates require candidate Premium at generation time; the worker rechecks the entitlement.

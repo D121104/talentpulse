@@ -1,0 +1,20 @@
+version: 1.0.0
+description: >-
+  Internal agent-approval routes resume an existing approval through the
+  configured manager and checkpointer; they do not initiate an application flow.
+components:
+  agent-approval-route:
+    description: Scoped FastAPI endpoint accepts an approval decision and delegates validation/resume to ApprovalManager.
+    paths: [router.py]
+    components: ["#ai-service-jwt-scope-auth", "#agent-approval-management", "#agent-checkpointer"]
+    gates: ["^ai-service-jwt-scope"]
+    flows: [$internal-agent-approval-resume]
+flows:
+  internal-agent-approval-resume:
+    description: An authorized internal caller resumes an existing LangGraph approval thread through ApprovalManager and the isolated PostgreSQL checkpoint store.
+    steps:
+      - "#agent-approval-route"
+      - "#ai-service-jwt-scope-auth"
+      - "#agent-approval-management"
+      - "#agent-checkpointer"
+    gates: ["^ai-service-jwt-scope"]

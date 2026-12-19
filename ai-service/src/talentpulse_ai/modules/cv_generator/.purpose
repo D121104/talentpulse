@@ -1,0 +1,15 @@
+version: 1.0.0
+description: >-
+  CV generation turns a validated candidate profile and optional target-job
+  context into a source-grounded structured draft and review metadata.
+components:
+  cv-generation-route:
+    description: Scoped FastAPI endpoint validates a draft request and delegates to the configured CV generation agent.
+    paths: [router.py, schemas.py]
+    components: ["#ai-service-jwt-scope-auth", "#cv-generation-agent"]
+    gates: ["^ai-service-jwt-scope"]
+  cv-generation-agent:
+    description: CvGenerationAgent calls a structured model, preserves source attribution, and validates omissions before returning a draft.
+    paths: [agent.py, core_generation.py]
+    components: ["#agent-model-adapter", "#agent-execution-engine", "#llm-provider-adapters"]
+    flows: [$cv-generation]

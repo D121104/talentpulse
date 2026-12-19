@@ -413,7 +413,7 @@ describe('AI narrative schema boundary', () => {
     if (mode === 'empty') response.summary.evidence = [];
     expect(() => validateNarrative(response, req)).toThrow();
   });
-  it('uses signed match scope and a fixed transport timeout', async () => {
+  it('uses signed match scope and allows time for the 60-second generation budget', async () => {
     const client = Object.create(AiServiceClient.prototype) as AiServiceClient;
     const { req, response } = fixture();
     const post = jest.fn().mockResolvedValue(response);
@@ -423,7 +423,7 @@ describe('AI narrative schema boundary', () => {
       '/internal/v1/cv/match-analysis',
       req,
       'cv:match',
-      25000,
+      65_000,
     );
   });
 });

@@ -1,0 +1,56 @@
+version: 1.0.0
+description: Reusable Paradigm task prompts for common implementation, investigation, and validation workflows.
+updated: 2026-11-29
+documents:
+  - id: add-feature
+    file: add-feature.md
+    title: Add a Feature
+    summary: Structure feature work around requirements, existing symbols, gates, signals, and verification.
+    tags: [feature, implementation, workflow]
+  - id: add-gate
+    file: add-gate.md
+    title: Add an Authorization Gate
+    summary: Define and connect an authorization gate to the protected route or workflow.
+    tags: [authorization, security, gates]
+  - id: debug-auth
+    file: debug-auth.md
+    title: Debug Authentication
+    summary: Trace authentication and authorization behavior to isolate a failing access path.
+    tags: [authentication, debugging, security]
+  - id: implement-ftux
+    file: implement-ftux.md
+    title: Implement First-Time User Experience
+    summary: Plan onboarding behavior and validation for first-time users.
+    tags: [onboarding, user-experience, implementation]
+  - id: implement-sandbox
+    file: implement-sandbox.md
+    title: Implement a Sandbox
+    summary: Specify an isolated sandbox workflow and its boundaries before implementation.
+    tags: [sandbox, isolation, implementation]
+  - id: read-docs
+    file: read-docs.md
+    title: Read Project Documentation
+    summary: Locate authoritative project documentation and gather focused context for a task.
+    tags: [documentation, discovery, context]
+  - id: refactor
+    file: refactor.md
+    title: Refactor Code
+    summary: Describe current behavior, refactoring goals, constraints, and regression checks.
+    tags: [refactoring, maintenance, tests]
+  - id: run-e2e-tests
+    file: run-e2e-tests.md
+    title: Run End-to-End Tests
+    summary: Select an end-to-end scenario, prerequisites, observable outcomes, and cleanup.
+    tags: [testing, end-to-end, verification]
+  - id: trace-flow
+    file: trace-flow.md
+    title: Trace a Flow
+    summary: Follow a multi-step flow through its components and locate a failing transition.
+    tags: [flows, debugging, discovery]
+  - id: validate-portals
+    file: validate-portals.md
+    title: Validate Protected Routes
+    summary: Compare route declarations, authorization gates, and implemented handlers.
+    tags: [routes, authorization, validation]
+dependencies: []
+subdirs: []

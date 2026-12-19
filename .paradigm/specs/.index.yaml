@@ -1,0 +1,56 @@
+version: 1.0.0
+description: Paradigm specifications for project symbols, purpose files, navigation, logging, and workflow practices.
+updated: 2026-11-29
+documents:
+  - id: context-tracking
+    file: context-tracking.md
+    title: Context Tracking
+    summary: Organize project documentation with indexes, dependencies, and targeted section reads.
+    tags: [context, documentation, navigation]
+  - id: context
+    file: context.md
+    title: Context and Documentation Index System
+    summary: Define the hierarchy and maintenance rules for project documentation indexes.
+    tags: [context, documentation, indexes]
+  - id: disciplines
+    file: disciplines.md
+    title: Disciplines
+    summary: Describe discipline-oriented development practices and review responsibilities.
+    tags: [disciplines, workflow, quality]
+  - id: history
+    file: history.md
+    title: Implementation History
+    summary: Explain Paradigm history records and how implementation changes are tracked.
+    tags: [history, changes, tracking]
+  - id: logger
+    file: logger.md
+    title: Structured Logging
+    summary: Specify structured logger usage and symbol-aware logging conventions.
+    tags: [logging, observability, symbols]
+  - id: navigator
+    file: navigator.md
+    title: Project Navigation
+    summary: Explain generated navigation indexes and how agents should locate source files.
+    tags: [navigation, indexes, discovery]
+  - id: probe
+    file: probe.md
+    title: Probe Protocol
+    summary: Describe visual discovery and mapping interface elements to source code.
+    tags: [probe, discovery, ui]
+  - id: purpose
+    file: purpose.md
+    title: Purpose Files
+    summary: Define components, features, flows, gates, signals, and purpose coverage semantics.
+    tags: [purpose, symbols, coverage]
+  - id: symbols
+    file: symbols.md
+    title: Symbol System
+    summary: Define symbol types, prefixes, references, and relationships used in Paradigm.
+    tags: [symbols, components, flows]
+  - id: wisdom
+    file: wisdom.md
+    title: Team Wisdom
+    summary: Describe the management and retrieval of durable project decisions and practices.
+    tags: [wisdom, decisions, practices]
+dependencies: []
+subdirs: []

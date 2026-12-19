@@ -1,0 +1,22 @@
+version: 1.0.0
+description: >-
+  CV analysis endpoints parse uploaded documents, calculate deterministic and
+  semantic CV/job match signals, then generate a validated narrative separately.
+components:
+  cv-parser:
+    description: Parser validates CV media and extracts candidate profile fields from supported documents with bounded OCR handling.
+    paths: [parser.py, schemas.py]
+    components: ["#cv-analysis", "#nest-ai-service-client"]
+  cv-semantic-matcher:
+    description: MatchService combines normalized profile/job text embeddings with deterministic skill and compatibility signals.
+    paths: [matching.py, skills.py]
+    components: ["#embedding-provider-adapters", "#cv-analysis"]
+  cv-match-analysis:
+    description: MatchAnalysisService explains supplied scoring facts using structured generation and rejects unsupported narrative claims.
+    paths: [analysis.py]
+    components: ["#llm-provider-adapters", "#cv-semantic-matcher", "#cv-analysis"]
+  cv-analysis-endpoints:
+    description: Scoped FastAPI routes expose parse, match, and match-analysis contracts to the NestJS client.
+    paths: [router.py, dependencies.py, schemas.py]
+    components: ["#ai-service-jwt-scope-auth", "#cv-parser", "#cv-semantic-matcher", "#cv-match-analysis"]
+    gates: ["^ai-service-jwt-scope"]
