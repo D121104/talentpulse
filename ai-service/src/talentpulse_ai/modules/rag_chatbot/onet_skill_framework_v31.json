@@ -1,0 +1,420 @@
+{
+  "metadata": {
+    "framework": "O*NET",
+    "framework_version": "31.0",
+    "retrieved_at": "2026-11-18",
+    "source_url": "https://www.onetcenter.org/database.html",
+    "occupation_source_url": "https://www.onetcenter.org/dataUpdates/occupations/15-1252.00",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "database_license_url": "https://www.onetcenter.org/license_db.html",
+    "attribution": "This package includes information from the O*NET 31.0 Database by the U.S. Department of Labor, Employment and Training Administration (USDOL/ETA). Used under the CC BY 4.0 license. O*NET® is a trademark of USDOL/ETA. TalentPulse has modified all or some of this information. USDOL/ETA has not approved, endorsed, or tested these modifications.",
+    "change_statement": "Filtered to occupation 15-1252.00; joined Essential Skills and Transferable Skills with Content Model Reference; retained unsuppressed IM/LV values and suppression metadata. The application maps common middle- and senior-level developer titles to this broad occupation; O*NET does not define seniority."
+  },
+  "occupation": {
+    "onetsoc_code": "15-1252.00",
+    "title": "Software Developers",
+    "description": "Research, design, and develop computer and network software or specialized utility programs. Analyze user needs and develop software solutions, applying principles and techniques of computer science, engineering, and mathematical analysis. Update software or enhance existing software capabilities. May work with computer hardware engineers to integrate hardware and software systems, and develop specifications and performance requirements. May maintain databases within an application area, working individually or coordinating database development as part of a team."
+  },
+  "scales": [
+    {
+      "scale_id": "IM",
+      "scale_name": "Importance",
+      "minimum": 1,
+      "maximum": 5
+    },
+    {
+      "scale_id": "LV",
+      "scale_name": "Level",
+      "minimum": 0,
+      "maximum": 7
+    }
+  ],
+  "skills": [
+    {
+      "element_id": "2.A.1.a",
+      "element_name": "Reading Comprehension",
+      "domain": "essential",
+      "description": "Understanding written sentences and paragraphs in work-related documents.",
+      "importance": 3.5,
+      "importance_suppression": "N",
+      "level": 4.25,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.1.b",
+      "element_name": "Active Listening",
+      "domain": "essential",
+      "description": "Giving full attention to what other people are saying, taking time to understand the points being made, asking questions as appropriate, and not interrupting at inappropriate times.",
+      "importance": 3.38,
+      "importance_suppression": "N",
+      "level": 3.88,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.1.c",
+      "element_name": "Writing",
+      "domain": "essential",
+      "description": "Communicating effectively in writing as appropriate for the needs of the audience.",
+      "importance": 3.25,
+      "importance_suppression": "N",
+      "level": 3.62,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.1.d",
+      "element_name": "Speaking",
+      "domain": "essential",
+      "description": "Talking to others to convey information effectively.",
+      "importance": 3.12,
+      "importance_suppression": "N",
+      "level": 3.62,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.1.e",
+      "element_name": "Mathematics",
+      "domain": "essential",
+      "description": "Using mathematics to solve problems.",
+      "importance": 2.75,
+      "importance_suppression": "N",
+      "level": 3.25,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.1.f",
+      "element_name": "Science",
+      "domain": "essential",
+      "description": "Using scientific rules and methods to solve problems.",
+      "importance": 2.12,
+      "importance_suppression": "N",
+      "level": null,
+      "level_suppression": "Y",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.2.a",
+      "element_name": "Critical Thinking",
+      "domain": "essential",
+      "description": "Using logic and reasoning to identify the strengths and weaknesses of alternative solutions, conclusions, or approaches to problems.",
+      "importance": 3.88,
+      "importance_suppression": "N",
+      "level": 4.12,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.2.b",
+      "element_name": "Active Learning",
+      "domain": "essential",
+      "description": "Understanding the implications of new information for both current and future problem-solving and decision-making.",
+      "importance": 3.5,
+      "importance_suppression": "N",
+      "level": 3.62,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.2.c",
+      "element_name": "Learning Strategies",
+      "domain": "essential",
+      "description": "Selecting and using training/instructional methods and procedures appropriate for the situation when learning or teaching new things.",
+      "importance": 2.62,
+      "importance_suppression": "N",
+      "level": 3.12,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.A.2.d",
+      "element_name": "Monitoring",
+      "domain": "essential",
+      "description": "Monitoring/Assessing performance of yourself, other individuals, or organizations to make improvements or take corrective action.",
+      "importance": 3,
+      "importance_suppression": "N",
+      "level": 3.5,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.1.a",
+      "element_name": "Social Perceptiveness",
+      "domain": "transferable",
+      "description": "Being aware of others' reactions and understanding why they react as they do.",
+      "importance": 2.88,
+      "importance_suppression": "N",
+      "level": 3.38,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.1.b",
+      "element_name": "Coordination",
+      "domain": "transferable",
+      "description": "Adjusting actions in relation to others' actions.",
+      "importance": 3,
+      "importance_suppression": "N",
+      "level": 3.12,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.1.c",
+      "element_name": "Persuasion",
+      "domain": "transferable",
+      "description": "Persuading others to change their minds or behavior.",
+      "importance": 2.75,
+      "importance_suppression": "N",
+      "level": 3.12,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.1.d",
+      "element_name": "Negotiation",
+      "domain": "transferable",
+      "description": "Bringing others together and trying to reconcile differences.",
+      "importance": 2.62,
+      "importance_suppression": "N",
+      "level": 2.88,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.1.e",
+      "element_name": "Instructing",
+      "domain": "transferable",
+      "description": "Teaching others how to do something.",
+      "importance": 2.88,
+      "importance_suppression": "N",
+      "level": 3.12,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.1.f",
+      "element_name": "Service Orientation",
+      "domain": "transferable",
+      "description": "Actively looking for ways to help people.",
+      "importance": 2.88,
+      "importance_suppression": "N",
+      "level": 3,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.2.i",
+      "element_name": "Complex Problem Solving",
+      "domain": "transferable",
+      "description": "Identifying complex problems and reviewing related information to develop and evaluate options and implement solutions.",
+      "importance": 3.38,
+      "importance_suppression": "N",
+      "level": 3.5,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.a",
+      "element_name": "Operations Analysis",
+      "domain": "transferable",
+      "description": "Analyzing needs and product requirements to create a design.",
+      "importance": 3.25,
+      "importance_suppression": "N",
+      "level": null,
+      "level_suppression": "Y",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.b",
+      "element_name": "Technology Design",
+      "domain": "transferable",
+      "description": "Generating or adapting equipment and technology to serve user needs.",
+      "importance": 3.38,
+      "importance_suppression": "N",
+      "level": 3.62,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.c",
+      "element_name": "Equipment Selection",
+      "domain": "transferable",
+      "description": "Determining the kind of tools and equipment needed to do a job.",
+      "importance": 2.12,
+      "importance_suppression": "N",
+      "level": null,
+      "level_suppression": "Y",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.d",
+      "element_name": "Installation",
+      "domain": "transferable",
+      "description": "Installing equipment, machines, wiring, or programs to meet specifications.",
+      "importance": 1.88,
+      "importance_suppression": "N",
+      "level": 1,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.e",
+      "element_name": "Programming",
+      "domain": "transferable",
+      "description": "Writing computer programs for various purposes.",
+      "importance": 4,
+      "importance_suppression": "N",
+      "level": null,
+      "level_suppression": "Y",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.g",
+      "element_name": "Operations Monitoring",
+      "domain": "transferable",
+      "description": "Watching gauges, dials, or other indicators to make sure a machine is working properly.",
+      "importance": 2.75,
+      "importance_suppression": "N",
+      "level": 2.38,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.h",
+      "element_name": "Operation and Control",
+      "domain": "transferable",
+      "description": "Controlling operations of equipment or systems.",
+      "importance": 2,
+      "importance_suppression": "N",
+      "level": null,
+      "level_suppression": "Y",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.j",
+      "element_name": "Equipment Maintenance",
+      "domain": "transferable",
+      "description": "Performing routine maintenance on equipment and determining when and what kind of maintenance is needed.",
+      "importance": 1.25,
+      "importance_suppression": "N",
+      "level": 0.25,
+      "level_suppression": "N",
+      "level_not_relevant": "Y"
+    },
+    {
+      "element_id": "2.B.3.k",
+      "element_name": "Troubleshooting",
+      "domain": "transferable",
+      "description": "Determining causes of operating errors and deciding what to do about it.",
+      "importance": 2.62,
+      "importance_suppression": "N",
+      "level": 2.38,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.3.l",
+      "element_name": "Repairing",
+      "domain": "transferable",
+      "description": "Repairing machines or systems using the needed tools.",
+      "importance": 1.12,
+      "importance_suppression": "N",
+      "level": 0.25,
+      "level_suppression": "N",
+      "level_not_relevant": "Y"
+    },
+    {
+      "element_id": "2.B.3.m",
+      "element_name": "Quality Control Analysis",
+      "domain": "transferable",
+      "description": "Conducting tests and inspections of products, services, or processes to evaluate quality or performance.",
+      "importance": 2.75,
+      "importance_suppression": "N",
+      "level": null,
+      "level_suppression": "Y",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.4.e",
+      "element_name": "Judgment and Decision Making",
+      "domain": "transferable",
+      "description": "Considering the relative costs and benefits of potential actions to choose the most appropriate one.",
+      "importance": 3.62,
+      "importance_suppression": "N",
+      "level": 3.75,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.4.g",
+      "element_name": "Systems Analysis",
+      "domain": "transferable",
+      "description": "Determining how a system should work and how changes in conditions, operations, and the environment will affect outcomes.",
+      "importance": 3.5,
+      "importance_suppression": "N",
+      "level": 3.88,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.4.h",
+      "element_name": "Systems Evaluation",
+      "domain": "transferable",
+      "description": "Identifying measures or indicators of system performance and the actions needed to improve or correct performance, relative to the goals of the system.",
+      "importance": 3.38,
+      "importance_suppression": "N",
+      "level": 4.12,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.5.a",
+      "element_name": "Time Management",
+      "domain": "transferable",
+      "description": "Managing one's own time and the time of others.",
+      "importance": 3.12,
+      "importance_suppression": "N",
+      "level": 3.25,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.5.b",
+      "element_name": "Management of Financial Resources",
+      "domain": "transferable",
+      "description": "Determining how money will be spent to get the work done, and accounting for these expenditures.",
+      "importance": 1.75,
+      "importance_suppression": "N",
+      "level": 1,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.5.c",
+      "element_name": "Management of Material Resources",
+      "domain": "transferable",
+      "description": "Obtaining and seeing to the appropriate use of equipment, facilities, and materials needed to do certain work.",
+      "importance": 1.62,
+      "importance_suppression": "N",
+      "level": 1,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    },
+    {
+      "element_id": "2.B.5.d",
+      "element_name": "Management of Personnel Resources",
+      "domain": "transferable",
+      "description": "Motivating, developing, and directing people as they work, identifying the best people for the job.",
+      "importance": 2.25,
+      "importance_suppression": "N",
+      "level": 2.62,
+      "level_suppression": "N",
+      "level_not_relevant": "N"
+    }
+  ]
+}
