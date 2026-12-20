@@ -334,7 +334,7 @@ export const en = {
 
     // Promo banner
     promoBannerTitle: 'Turn on Job Seeking for CV',
-    promoBannerDesc: 'Your CV was recently updated. Turn on Job Seeking to highlight your CV in recruiters search results.',
+    promoBannerDesc: 'Turn on job seeking to highlight your CV in recruiters search results.',
     turnOnSeekingBtn: 'Turn on job seeking now',
 
     // Online CVs section

@@ -71,4 +71,25 @@ describe('ApplicationStateMachine', () => {
       ).toThrow(BadRequestException);
     }
   });
+
+  it('allows re-apply only for ended non-passed lifecycles (REJECTED and WITHDRAWN)', () => {
+    expect(ApplicationStateMachine.canReapply(ApplicationStatus.WITHDRAWN)).toBe(true);
+    expect(ApplicationStateMachine.canReapply(ApplicationStatus.REJECTED)).toBe(true);
+
+    for (const blockedStatus of [
+      ApplicationStatus.PENDING,
+      ApplicationStatus.REVIEWING,
+      ApplicationStatus.CONSIDERING,
+      ApplicationStatus.INTERVIEWING,
+      ApplicationStatus.SUITABLE,
+      ApplicationStatus.APPROVED,
+    ]) {
+      expect(ApplicationStateMachine.canReapply(blockedStatus)).toBe(false);
+    }
+
+    expect(ApplicationStateMachine.isPassed(ApplicationStatus.SUITABLE)).toBe(true);
+    expect(ApplicationStateMachine.isPassed(ApplicationStatus.APPROVED)).toBe(true);
+    expect(ApplicationStateMachine.isPassed(ApplicationStatus.WITHDRAWN)).toBe(false);
+    expect(ApplicationStateMachine.isPassed(ApplicationStatus.REJECTED)).toBe(false);
+  });
 });

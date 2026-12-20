@@ -149,6 +149,7 @@ export default function MyCVPage() {
   const [isResendingVerify, setIsResendingVerify] = useState(false);
 
   // Toggles
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [jobSeekingActive, setJobSeekingActive] = useState(true);
   const [jobRecommendationActive, setJobRecommendationActive] = useState(true);
   const [allowRecruiterSearchActive, setAllowRecruiterSearchActive] =
@@ -275,6 +276,8 @@ export default function MyCVPage() {
       }
     } catch (err) {
       console.error("Error fetching candidate settings:", err);
+    } finally {
+      setSettingsLoaded(true);
     }
   };
 
@@ -947,32 +950,36 @@ export default function MyCVPage() {
                 )}
               </div>
 
-              {/* 1. TOP PROMO BANNER: Bật tìm việc cho CV */}
-              <div className="relative overflow-hidden rounded-3xl border border-blue-200/80 bg-gradient-to-r from-blue-500/10 via-indigo-500/5 to-white p-5 sm:p-6 shadow-sm dark:border-blue-900/50 dark:from-blue-950/40 dark:to-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="max-w-md">
-                  <h3 className="text-base sm:text-lg font-extrabold text-blue-700 dark:text-blue-400">
-                    {t("cv.promoBannerTitle", "Bật tìm việc cho CV")}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                    {t(
-                      "cv.promoBannerDesc",
-                      "CV của bạn vừa mới được cập nhật. Hãy Bật tìm việc để CV nổi bật hơn trong Danh sách tìm kiếm của Nhà tuyển dụng.",
-                    )}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setJobSeekingActive(true)}
-                    className="mt-3.5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-md shadow-primary/20 hover:bg-primary-dark transition cursor-pointer"
-                  >
-                    <span>{t("cv.turnOnSeekingBtn", "Bật tìm việc ngay")}</span>
-                  </button>
-                </div>
+              {/* 1. TOP PROMO BANNER: Chỉ hiện khi người dùng đã có CV nhưng đang tắt trạng thái tìm việc */}
+              {settingsLoaded &&
+                !jobSeekingActive &&
+                (onlineCvs.length > 0 || uploadedCvs.length > 0) && (
+                <div className="relative overflow-hidden rounded-3xl border border-blue-200/80 bg-gradient-to-r from-blue-500/10 via-indigo-500/5 to-white p-5 sm:p-6 shadow-sm dark:border-blue-900/50 dark:from-blue-950/40 dark:to-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="max-w-md">
+                    <h3 className="text-base sm:text-lg font-extrabold text-blue-700 dark:text-blue-400">
+                      {t("cv.promoBannerTitle", "Bật tìm việc cho CV")}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                      {t(
+                        "cv.promoBannerDesc",
+                        "Bật trạng thái tìm việc để CV của bạn được ưu tiên hiển thị trong danh sách tìm kiếm của Nhà tuyển dụng.",
+                      )}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleJobSeeking(true)}
+                      className="mt-3.5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-md shadow-primary/20 hover:bg-primary-dark transition cursor-pointer"
+                    >
+                      <span>{t("cv.turnOnSeekingBtn", "Bật tìm việc ngay")}</span>
+                    </button>
+                  </div>
 
-                {/* Hand illustration vector */}
-                <div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-primary/20 dark:text-primary-light">
-                  <Briefcase className="h-12 w-12 text-primary animate-pulse" />
+                  {/* Hand illustration vector */}
+                  <div className="relative flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:bg-primary/20 dark:text-primary-light">
+                    <Briefcase className="h-12 w-12 text-primary animate-pulse" />
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* 2. SECTION: CV ĐÃ TẠO TRÊN TALENTPULSE */}
               <div className="rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900">

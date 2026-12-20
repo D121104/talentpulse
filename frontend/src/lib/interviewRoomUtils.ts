@@ -1,30 +1,51 @@
 export const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
 ];
 
+export function hasTurnRelayServer(iceServers?: RTCIceServer[]): boolean {
+  if (!Array.isArray(iceServers)) return false;
+  return iceServers.some((server) => {
+    const urls = Array.isArray(server?.urls) ? server.urls : [server?.urls];
+    return urls.some(
+      (u) => typeof u === 'string' && /^turns?:/i.test(u.trim()),
+    );
+  });
+}
+
+function normalizeIceServerList(rawServers?: unknown[]): RTCIceServer[] {
+  if (!Array.isArray(rawServers)) return [];
+  return rawServers.filter(
+    (item): item is RTCIceServer =>
+      Boolean(item && typeof item === 'object' && (item as RTCIceServer).urls),
+  );
+}
+
 /**
- * Builds RTCConfiguration from optional JSON env override (`VITE_WEBRTC_ICE_SERVERS`)
- * so deployments behind symmetric NAT can supply TURN credentials safely.
+ * Builds RTCConfiguration combining runtime-supplied ICE/TURN servers (e.g. Cloudflare Realtime TURN
+ * minted by backend), optional Vite build-time env JSON (`VITE_WEBRTC_ICE_SERVERS`), and STUN fallbacks.
  */
-export function buildRtcConfiguration(rawEnvServers?: string): RTCConfiguration {
+export function buildRtcConfiguration(
+  rawEnvServers?: string,
+  runtimeServers?: RTCIceServer[],
+): RTCConfiguration {
   let customServers: RTCIceServer[] = [];
   if (rawEnvServers && typeof rawEnvServers === 'string') {
     try {
       const parsed = JSON.parse(rawEnvServers);
-      if (Array.isArray(parsed)) {
-        customServers = parsed.filter(
-          (item): item is RTCIceServer =>
-            Boolean(item && typeof item === 'object' && item.urls),
-        );
-      }
+      customServers = normalizeIceServerList(parsed);
     } catch {
       customServers = [];
     }
   }
 
   return {
-    iceServers: [...customServers, ...DEFAULT_ICE_SERVERS],
+    iceServers: [
+      ...normalizeIceServerList(runtimeServers),
+      ...customServers,
+      ...DEFAULT_ICE_SERVERS,
+    ],
     iceCandidatePoolSize: 4,
   };
 }

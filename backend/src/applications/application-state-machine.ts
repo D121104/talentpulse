@@ -23,6 +23,18 @@ export class ApplicationStateMachine {
     ]);
 
   /**
+   * Terminal statuses indicating the candidate passed screening/all interview rounds.
+   */
+  public static readonly PASSED_STATUSES: ReadonlySet<ApplicationStatus> =
+    new Set([ApplicationStatus.SUITABLE, ApplicationStatus.APPROVED]);
+
+  /**
+   * Ended-lifecycle statuses from which the candidate is allowed to re-apply.
+   */
+  public static readonly REAPPLIABLE_STATUSES: ReadonlySet<ApplicationStatus> =
+    new Set([ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN]);
+
+  /**
    * Allowed state transitions map.
    */
   public static readonly ALLOWED_TRANSITIONS: ReadonlyMap<
@@ -75,6 +87,21 @@ export class ApplicationStateMachine {
    */
   public static isTerminal(status: ApplicationStatus): boolean {
     return this.TERMINAL_STATUSES.has(status);
+  }
+
+  /**
+   * Check if a status represents passing/acceptance (cannot re-apply).
+   */
+  public static isPassed(status: ApplicationStatus): boolean {
+    return this.PASSED_STATUSES.has(status);
+  }
+
+  /**
+   * Check if a prior application lifecycle ended without passing (REJECTED or WITHDRAWN),
+   * allowing the candidate to re-apply to the same job.
+   */
+  public static canReapply(status: ApplicationStatus): boolean {
+    return this.REAPPLIABLE_STATUSES.has(status);
   }
 
   /**

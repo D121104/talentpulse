@@ -1008,6 +1008,8 @@ export const employerApi = {
       round: InterviewRoundItem;
       userRoleInRoom: 'INTERVIEWER' | 'CANDIDATE';
       serverNow?: string;
+      iceServers?: RTCIceServer[];
+      turnEnabled?: boolean;
     }>(`/interviews/room/${roomId}`, { accessToken }),
 
   endInterviewRoom: (roomId: string, accessToken: string) =>

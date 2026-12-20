@@ -60,9 +60,13 @@ export default function SavedJobsPage() {
         });
         if (Array.isArray(appRes)) {
           const appliedIds = appRes
+            .filter(
+              (app) =>
+                app.status !== 'WITHDRAWN' && app.status !== 'REJECTED',
+            )
             .map((app) => app.job?._id || app.jobId?._id || app.jobId)
             .filter(Boolean);
-          setAppliedJobIds(appliedIds);
+          setAppliedJobIds(Array.from(new Set(appliedIds)));
         }
       } catch {
         // Ignore application fetch error
@@ -202,7 +206,7 @@ export default function SavedJobsPage() {
                 Vui lòng đăng nhập để xem việc làm đã lưu
               </h2>
               <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                Đăng nhập để đồng bộ và lưu giữ tất cả các cơ hội việc làm IT hấp dẫn nhất trên hệ thống TalentPulse của bạn.
+                Đăng nhập để đồng bộ và lưu giữ đa dạng cơ hội việc làm trên hệ thống TalentPulse của bạn.
               </p>
               <div className="pt-2">
                 <Link
@@ -259,7 +263,7 @@ export default function SavedJobsPage() {
                         Bạn chưa lưu việc làm nào
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">
-                        Hãy khám phá hàng ngàn công việc IT hấp dẫn trên TalentPulse và bấm vào biểu tượng Trái tim để lưu lại xem sau.
+                        Hãy khám phá đa dạng việc làm thuộc nhiều ngành nghề trên TalentPulse và bấm vào biểu tượng Trái tim để lưu lại xem sau.
                       </p>
                     </div>
                     <div className="pt-2">
@@ -268,7 +272,7 @@ export default function SavedJobsPage() {
                         className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-dark text-white text-xs sm:text-sm font-bold shadow-md shadow-primary/20 transition active:scale-95"
                       >
                         <Briefcase className="w-4 h-4" />
-                        <span>Khám phá việc làm ngay</span>
+                        <span>Khám phá đa dạng việc làm</span>
                       </Link>
                     </div>
                   </div>

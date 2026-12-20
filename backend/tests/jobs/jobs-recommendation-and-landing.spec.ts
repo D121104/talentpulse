@@ -287,5 +287,58 @@ describe('Landing Popular Jobs Fix & Recommended Jobs Engine', () => {
       expect(res.result[0]._id).toBe('job-very-popular');
       expect(res.result[0].applicantCount).toBe(14);
     });
+
+    it('does not treat WITHDRAWN or REJECTED applications as currently applied in recommendations', async () => {
+      const { service } = createHarness({
+        onlineCvs: [
+          {
+            _id: 'cv-fe',
+            isPrimary: true,
+            title: 'Frontend Developer',
+            position: 'React Developer',
+            skills: [{ name: 'React', description: '' }],
+          },
+        ],
+        userApps: [
+          { jobId: 'job-withdrawn', status: 'WITHDRAWN' },
+          { jobId: 'job-rejected', status: 'REJECTED' },
+          { jobId: 'job-passed', status: 'SUITABLE' },
+        ],
+        jobs: [
+          {
+            _id: 'job-withdrawn',
+            name: 'React Developer (Withdrawn)',
+            skills: ['React'],
+            company: { _id: 'c1', name: 'Comp 1' },
+            createdAt: new Date(),
+          },
+          {
+            _id: 'job-rejected',
+            name: 'React Developer (Rejected)',
+            skills: ['React'],
+            company: { _id: 'c2', name: 'Comp 2' },
+            createdAt: new Date(),
+          },
+          {
+            _id: 'job-passed',
+            name: 'React Developer (Passed)',
+            skills: ['React'],
+            company: { _id: 'c3', name: 'Comp 3' },
+            createdAt: new Date(),
+          },
+        ],
+      });
+
+      const res = await service.getRecommendedJobs(
+        { _id: 'cand-1', role: Role.USER } as any,
+        { excludeApplied: true },
+      );
+
+      expect(res.result.map((j) => j._id)).toEqual([
+        'job-withdrawn',
+        'job-rejected',
+      ]);
+      expect(res.result.every((j) => j.isApplied === false)).toBe(true);
+    });
   });
 });

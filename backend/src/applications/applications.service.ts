@@ -195,13 +195,21 @@ export class ApplicationsService implements OnModuleInit {
               isDeleted: false,
               deletedAt: IsNull(),
             },
-            order: { createdAt: 'DESC' },
+            order: { createdAt: 'DESC', updatedAt: 'DESC' },
           })
         : [];
-    const latestApp = existingApps[0];
-    if (latestApp && latestApp.status !== ApplicationStatus.REJECTED) {
+    const passedApp = existingApps.find((app) =>
+      ApplicationStateMachine.isPassed(app.status),
+    );
+    if (passedApp) {
       throw new BadRequestException(
-        'Bạn đã ứng tuyển công việc này rồi. Chỉ có thể ứng tuyển lại khi hồ sơ trước đó bị từ chối.',
+        'Hồ sơ của bạn đã đạt yêu cầu cho vị trí này, không thể ứng tuyển lại.',
+      );
+    }
+    const latestApp = existingApps[0];
+    if (latestApp && !ApplicationStateMachine.canReapply(latestApp.status)) {
+      throw new BadRequestException(
+        'Bạn đã ứng tuyển công việc này rồi. Chỉ có thể ứng tuyển lại khi đơn trước đó đã rút hoặc bị từ chối.',
       );
     }
 

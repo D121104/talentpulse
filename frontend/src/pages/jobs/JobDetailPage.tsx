@@ -145,9 +145,13 @@ export default function JobDetailPage() {
         try {
           const apps = await applicationsApi.mine<any>(accessToken);
           if (Array.isArray(apps)) {
-            const currentApp = apps.find(
+            const matchingApps = apps.filter(
               (a) => (a.job?._id || a.jobId?._id || a.jobId) === jobId,
             );
+            const currentApp =
+              matchingApps.find(
+                (a) => a.status === 'SUITABLE' || a.status === 'APPROVED',
+              ) || matchingApps[0];
             if (currentApp) {
               setAppliedInfo({
                 applied: true,
@@ -307,16 +311,19 @@ export default function JobDetailPage() {
     ? new Date(job.endDate).toLocaleDateString('vi-VN')
     : 'Tuyển liên tục';
 
-  const isAppliedLocked = Boolean(
-    appliedInfo?.applied && appliedInfo.status !== 'REJECTED',
-  );
+  const canReapply =
+    appliedInfo?.status === 'REJECTED' || appliedInfo?.status === 'WITHDRAWN';
+  const isPassedApplication =
+    appliedInfo?.status === 'SUITABLE' || appliedInfo?.status === 'APPROVED';
+  const isAppliedLocked = Boolean(appliedInfo?.applied && !canReapply);
   const applyButtonLabel = appliedInfo?.applied
-    ? appliedInfo.status === 'REJECTED'
+    ? canReapply
       ? 'Ứng tuyển lại'
-      : appliedInfo.status === 'WITHDRAWN'
-      ? 'Đã rút đơn'
       : 'Đã ứng tuyển'
     : 'Ứng tuyển ngay';
+  const applyLockedTooltip = isPassedApplication
+    ? 'Hồ sơ của bạn đã được đánh giá Phù hợp cho vị trí này, không thể ứng tuyển lại.'
+    : 'Bạn đã ứng tuyển công việc này rồi. Chỉ có thể ứng tuyển lại khi đơn trước đó đã rút hoặc bị từ chối.';
 
   return (
     <div className="flex min-h-screen flex-col bg-[#f4f7fa] dark:bg-slate-950 font-sans">
@@ -462,9 +469,7 @@ export default function JobDetailPage() {
                     disabled={isAppliedLocked}
                     onClick={() => setIsApplyModalOpen(true)}
                     title={
-                      isAppliedLocked
-                        ? 'Chỉ có thể ứng tuyển lại khi hồ sơ trước đó bị từ chối.'
-                        : undefined
+                      isAppliedLocked ? applyLockedTooltip : undefined
                     }
                     className={`flex-1 min-w-[200px] py-3 px-8 text-sm sm:text-base font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
                       isAppliedLocked
@@ -502,12 +507,24 @@ export default function JobDetailPage() {
                 {/* Already applied note */}
                 {appliedInfo?.applied && (
                   <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-primary" />
+                    <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
                     <span>
-                      Bạn đã gửi CV cho vị trí này ngày: <strong>{appliedInfo.date}</strong>.{' '}
-                      <Link to="/my-cv" className="text-primary font-bold hover:underline">
-                        Xem CV đã nộp
-                      </Link>
+                      {appliedInfo.status === 'WITHDRAWN' ? (
+                        <>
+                          Bạn đã rút hồ sơ trước đó (nộp ngày <strong>{appliedInfo.date}</strong>). Bạn có thể chọn CV và ứng tuyển lại.
+                        </>
+                      ) : appliedInfo.status === 'REJECTED' ? (
+                        <>
+                          Hồ sơ nộp ngày <strong>{appliedInfo.date}</strong> trước đó chưa phù hợp. Bạn có thể cập nhật CV và ứng tuyển lại.
+                        </>
+                      ) : (
+                        <>
+                          Bạn đã gửi CV cho vị trí này ngày: <strong>{appliedInfo.date}</strong>.{' '}
+                          <Link to="/my-cv" className="text-primary font-bold hover:underline">
+                            Xem CV đã nộp
+                          </Link>
+                        </>
+                      )}
                     </span>
                   </div>
                 )}
@@ -644,9 +661,7 @@ export default function JobDetailPage() {
                       disabled={isAppliedLocked}
                       onClick={() => setIsApplyModalOpen(true)}
                       title={
-                        isAppliedLocked
-                          ? 'Chỉ có thể ứng tuyển lại khi hồ sơ trước đó bị từ chối.'
-                          : undefined
+                        isAppliedLocked ? applyLockedTooltip : undefined
                       }
                       className={`px-8 py-3 text-sm font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
                         isAppliedLocked
@@ -844,7 +859,7 @@ export default function JobDetailPage() {
                   </div>
                   <div className="flex items-center gap-2.5">
                     <Building2 className="w-4 h-4 text-slate-400 shrink-0" />
-                    <span><strong>Lĩnh vực:</strong> {job.company?.industry || 'IT - Phần mềm'}</span>
+                    <span><strong>Lĩnh vực:</strong> {job.company?.industry || 'Đa ngành'}</span>
                   </div>
                   <div className="flex items-start gap-2.5">
                     <MapPin className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
@@ -1003,7 +1018,7 @@ export default function JobDetailPage() {
                       50+ Mẫu CV Xin Việc
                     </h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                      Chuyên nghiệp, phù hợp với từng ngành nghề IT
+                      Chuyên nghiệp, phù hợp với đa dạng ngành nghề
                     </p>
                   </div>
                   <FileText className="w-7 h-7 text-primary shrink-0 group-hover:scale-110 transition-transform" />

@@ -37,6 +37,7 @@ import {
 import {
   buildRtcConfiguration,
   getAudioConstraints,
+  hasTurnRelayServer,
   isPolitePeer,
   segmentChatMessageWithLinks,
   tuneOpusSdp,
@@ -70,7 +71,7 @@ interface PeerInfo {
   screenStream?: MediaStream;
 }
 
-const RTC_CONFIG: RTCConfiguration = buildRtcConfiguration(
+const INITIAL_RTC_CONFIG: RTCConfiguration = buildRtcConfiguration(
   import.meta.env.VITE_WEBRTC_ICE_SERVERS,
 );
 
@@ -79,6 +80,12 @@ export default function InterviewRoomPage() {
   const { user, accessToken } = useAuth();
   const { error, info } = useToast();
   const navigate = useNavigate();
+
+  const rtcConfigRef = useRef<RTCConfiguration>(INITIAL_RTC_CONFIG);
+  const [turnEnabled, setTurnEnabled] = useState<boolean>(
+    hasTurnRelayServer(INITIAL_RTC_CONFIG.iceServers),
+  );
+  const [p2pStalled, setP2pStalled] = useState(false);
 
   const [round, setRound] = useState<InterviewRoundItem | null>(null);
   const [userRoleInRoom, setUserRoleInRoom] = useState<'INTERVIEWER' | 'CANDIDATE'>('CANDIDATE');
@@ -349,6 +356,17 @@ export default function InterviewRoomPage() {
       .getInterviewRoom(roomId, accessToken)
       .then((data) => {
         if (!isMounted) return;
+        const runtimeServers = Array.isArray(data.iceServers)
+          ? data.iceServers
+          : undefined;
+        const nextConfig = buildRtcConfiguration(
+          import.meta.env.VITE_WEBRTC_ICE_SERVERS,
+          runtimeServers,
+        );
+        rtcConfigRef.current = nextConfig;
+        setTurnEnabled(
+          Boolean(data.turnEnabled) || hasTurnRelayServer(nextConfig.iceServers),
+        );
         if (data.serverNow) {
           const serverMs = new Date(data.serverNow).getTime();
           if (!Number.isNaN(serverMs)) {
@@ -771,15 +789,15 @@ export default function InterviewRoomPage() {
     return stream;
   }, [error, info, enumerateMediaDevices, setupAudioDetection]);
 
-  // Helper to drain pending ICE candidates
+  // Helper to drain pending ICE candidates safely without unhandled promise rejections
   const drainIceCandidates = (socketId: string, pc: RTCPeerConnection) => {
     const queued = pendingIceCandidatesRef.current[socketId] || [];
     for (const cand of queued) {
-      try {
-        void pc.addIceCandidate(cand);
-      } catch (err) {
-        console.warn('Lỗi khi nạp queued ICE candidate', err);
-      }
+      Promise.resolve(pc.addIceCandidate(cand)).catch((err) => {
+        if (!ignoreOfferRef.current[socketId]) {
+          console.warn('Lỗi khi nạp queued ICE candidate', err);
+        }
+      });
     }
     delete pendingIceCandidatesRef.current[socketId];
   };
@@ -843,7 +861,7 @@ export default function InterviewRoomPage() {
       }
       screenSendersRef.current.delete(targetSocketId);
 
-      const pc = new RTCPeerConnection(RTC_CONFIG);
+      const pc = new RTCPeerConnection(rtcConfigRef.current);
       peersRef.current[targetSocketId] = pc;
 
       // Add local camera & mic tracks without overwriting camera when sharing screen
@@ -863,8 +881,7 @@ export default function InterviewRoomPage() {
       // Configure 128kbps high-priority Opus audio sender
       void applyAudioSenderParams(pc);
 
-      pc.oniceconnectionstatechange = () => {
-        const state = pc.iceConnectionState;
+      const syncConnectionState = (state: RTCIceConnectionState) => {
         setRemotePeers((prev) => {
           const existing = prev[targetSocketId];
           if (!existing || existing.connectionState === state) return prev;
@@ -873,7 +890,22 @@ export default function InterviewRoomPage() {
             [targetSocketId]: { ...existing, connectionState: state },
           };
         });
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        const state = pc.iceConnectionState;
+        syncConnectionState(state);
         if (state === 'failed') {
+          void renegotiatePeer(targetSocketId, true);
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        const connState = pc.connectionState;
+        if (connState === 'connected') {
+          syncConnectionState('connected');
+        } else if (connState === 'failed') {
+          syncConnectionState('failed');
           void renegotiatePeer(targetSocketId, true);
         }
       };
@@ -1064,6 +1096,7 @@ export default function InterviewRoomPage() {
       }
       delete makingOfferRef.current[targetSocketId];
       delete ignoreOfferRef.current[targetSocketId];
+      delete pendingIceCandidatesRef.current[targetSocketId];
       screenSendersMap.delete(targetSocketId);
       cleanupRemoteAudioDetection(targetSocketId);
       const audioEl = audioElsMap.get(targetSocketId);
@@ -1635,6 +1668,14 @@ export default function InterviewRoomPage() {
         const screenTrack = displayStream.getVideoTracks()[0];
         if (!screenTrack) return;
 
+        try {
+          if ('contentHint' in screenTrack) {
+            screenTrack.contentHint = 'detail';
+          }
+        } catch {
+          // Safe fallback when browser restricts contentHint
+        }
+
         isScreenSharingRef.current = true;
         screenTrackRef.current = screenTrack;
         displayStreamRef.current = displayStream;
@@ -1781,6 +1822,32 @@ export default function InterviewRoomPage() {
   };
 
   const remotePeerList = Object.values(remotePeers);
+  const isAnyPeerConnected = remotePeerList.some(
+    (p) => p.connectionState === 'connected' || p.connectionState === 'completed',
+  );
+  const hasFailedPeer = remotePeerList.some((p) => p.connectionState === 'failed');
+
+  useEffect(() => {
+    if (remotePeerList.length === 0 || isAnyPeerConnected) {
+      setP2pStalled(false);
+      return;
+    }
+    if (hasFailedPeer) {
+      setP2pStalled(true);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setP2pStalled(true);
+    }, 12000);
+    return () => clearTimeout(timer);
+  }, [remotePeerList.length, isAnyPeerConnected, hasFailedPeer]);
+
+  const handleRestartAllP2pConnections = useCallback(async () => {
+    setP2pStalled(false);
+    for (const targetSocketId of Object.keys(peersRef.current)) {
+      await renegotiatePeer(targetSocketId, true);
+    }
+  }, [renegotiatePeer]);
 
   if (isLoading) {
     return (
@@ -2101,6 +2168,11 @@ export default function InterviewRoomPage() {
             autoPlay
             playsInline
             muted
+            onLoadedMetadata={(e) => {
+              if (e.currentTarget.paused) {
+                e.currentTarget.play().catch(() => {});
+              }
+            }}
             ref={(el) => {
               if (el && peer.stream) {
                 if (el.srcObject !== peer.stream) {
@@ -2195,6 +2267,11 @@ export default function InterviewRoomPage() {
             autoPlay
             playsInline
             muted
+            onLoadedMetadata={(e) => {
+              if (e.currentTarget.paused) {
+                e.currentTarget.play().catch(() => {});
+              }
+            }}
             ref={(el) => {
               if (el && peer.screenStream) {
                 if (el.srcObject !== peer.screenStream) {
@@ -2246,7 +2323,10 @@ export default function InterviewRoomPage() {
 
         <div className="flex items-center gap-4">
           {/* P2P ICE Status */}
-          <div className={`hidden md:flex items-center gap-1.5 text-[11px] font-medium ${connectionHealth.tone}`}>
+          <div
+            className={`hidden md:flex items-center gap-1.5 text-[11px] font-medium ${connectionHealth.tone}`}
+            title={turnEnabled ? 'Đã bật TURN Relay (Cloudflare)' : 'Đang dùng STUN P2P'}
+          >
             <Wifi className="h-3.5 w-3.5" />
             <span>{connectionHealth.label}</span>
           </div>
@@ -2275,6 +2355,25 @@ export default function InterviewRoomPage() {
             className="rounded-lg bg-slate-950 text-white px-3 py-1 text-[11px] font-bold hover:bg-slate-800 transition cursor-pointer"
           >
             Bấm để mở âm thanh ngay
+          </button>
+        </div>
+      )}
+
+      {/* P2P ICE Stall / Recovery Banner */}
+      {p2pStalled && !isAnyPeerConnected && remotePeerList.length > 0 && (
+        <div className="bg-slate-900/95 border-b border-amber-500/40 text-amber-200 px-4 py-2 text-center text-xs flex flex-wrap items-center justify-center gap-3 z-30">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+          <span>
+            {turnEnabled
+              ? 'Kết nối P2P đang mất nhiều thời gian hơn bình thường. Bấm thử kết nối lại hoặc kiểm tra mạng của bạn.'
+              : 'Đang kết nối P2P trực tiếp (STUN). Nếu hai bên ở khác mạng hoặc sau firewall, âm thanh/màn hình có thể bị chặn.'}
+          </span>
+          <button
+            type="button"
+            onClick={() => void handleRestartAllP2pConnections()}
+            className="rounded-lg bg-amber-500 text-slate-950 px-3 py-1 text-[11px] font-bold hover:bg-amber-400 transition cursor-pointer"
+          >
+            Thử kết nối lại P2P
           </button>
         </div>
       )}

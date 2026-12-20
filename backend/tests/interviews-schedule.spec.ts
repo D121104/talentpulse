@@ -507,6 +507,8 @@ describe('Interview Schedule, Room Time-Gating & Reschedule Flow', () => {
 
       const hrAccess = await service.findByRoomId('room-live-999', hrUser);
       expect(hrAccess.userRoleInRoom).toBe('INTERVIEWER');
+      expect(Array.isArray(hrAccess.iceServers)).toBe(true);
+      expect(hrAccess.turnEnabled).toBe(false);
 
       const candAccess = await service.findByRoomId('room-live-999', candUser);
       expect(candAccess.userRoleInRoom).toBe('CANDIDATE');

@@ -333,7 +333,7 @@ export const vi = {
 
     // Promo banner
     promoBannerTitle: 'Bật tìm việc cho CV',
-    promoBannerDesc: 'CV của bạn vừa mới được cập nhật. Hãy Bật tìm việc để CV nổi bật hơn trong Danh sách tìm kiếm của Nhà tuyển dụng.',
+    promoBannerDesc: 'Bật trạng thái tìm việc để CV của bạn được ưu tiên hiển thị trong danh sách tìm kiếm của Nhà tuyển dụng.',
     turnOnSeekingBtn: 'Bật tìm việc ngay',
 
     // Online CVs section

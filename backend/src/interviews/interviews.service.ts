@@ -55,6 +55,10 @@ import {
 } from 'src/notifications/entities/notification.entity';
 import { UsersService } from 'src/users/users.service';
 import { InterviewRoomGateway } from './interview-room.gateway';
+import {
+  DEFAULT_STUN_ICE_SERVERS,
+  WebRtcIceService,
+} from './webrtc-ice.service';
 
 @Injectable()
 export class InterviewsService {
@@ -85,6 +89,9 @@ export class InterviewsService {
     @Optional()
     @Inject(forwardRef(() => InterviewRoomGateway))
     private readonly roomGateway?: InterviewRoomGateway,
+
+    @Optional()
+    private readonly webrtcIceService?: WebRtcIceService,
   ) {}
 
   // 1. Create a new interview round
@@ -1426,10 +1433,19 @@ export class InterviewsService {
       });
     }
 
+    const iceConfig = this.webrtcIceService
+      ? await this.webrtcIceService.getIceConfig()
+      : {
+          iceServers: DEFAULT_STUN_ICE_SERVERS,
+          turnEnabled: false,
+        };
+
     return {
       round,
       userRoleInRoom: isCandidate ? 'CANDIDATE' : 'INTERVIEWER',
       serverNow: new Date().toISOString(),
+      iceServers: iceConfig.iceServers,
+      turnEnabled: iceConfig.turnEnabled,
     };
   }
 

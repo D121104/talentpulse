@@ -583,6 +583,15 @@ export default function AppliedJobsPage() {
                   const daysSinceApplied = getDaysSinceApplied(app.createdAt);
                   const hasNoStatusTransition = !app.history || app.history.length <= 1 || app.history.every((h) => h.status === 'PENDING');
                   const canNudge = daysSinceApplied >= 7 && app.status === 'PENDING' && hasNoStatusTransition;
+                  const canReapply =
+                    Boolean(jobId) &&
+                    (app.status === 'WITHDRAWN' || app.status === 'REJECTED') &&
+                    !applications.some(
+                      (other) =>
+                        (other.job?._id || (other.jobId as any)?._id || other.jobId) === jobId &&
+                        other.status !== 'WITHDRAWN' &&
+                        other.status !== 'REJECTED',
+                    );
                   const stepperStep = getStepperActiveIndex(app.status);
 
                   return (
@@ -797,6 +806,16 @@ export default function AppliedJobsPage() {
                               <MinusCircle className="h-3.5 w-3.5" />
                               <span>Hủy đơn</span>
                             </button>
+                          )}
+
+                          {canReapply && jobId && (
+                            <Link
+                              to={`/jobs/${jobId}`}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-primary/40 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary hover:bg-primary/20 dark:bg-primary/20 dark:text-primary-light shadow-xs transition-all duration-150 active:scale-95"
+                            >
+                              <Send className="h-3.5 w-3.5" />
+                              <span>Ứng tuyển lại</span>
+                            </Link>
                           )}
 
                           {/* "Nhắc NTD" Button - Chỉ hiển thị nếu sau 7 ngày mà CV chưa được chuyển trạng thái bất cứ lần nào */}

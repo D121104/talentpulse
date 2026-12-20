@@ -18,6 +18,7 @@ import {
   MoreThanOrEqual,
   Between,
   In,
+  Not,
 } from 'typeorm';
 import { CreateJobDto } from './dto/create-job.dto';
 import { UpdateJobDto } from './dto/update-job.dto';
@@ -29,7 +30,10 @@ import { Role } from 'src/decorator/customize';
 import { UsersService } from 'src/users/users.service';
 import { RedisService } from 'src/redis/redis.service';
 import { Company } from 'src/companies/entities/company.entity';
-import { Application } from 'src/applications/entities/application.entity';
+import {
+  Application,
+  ApplicationStatus,
+} from 'src/applications/entities/application.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
 import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
 import { CandidateCareerProfile } from 'src/candidate-career-profile/entities/candidate-career-profile.entity';
@@ -1280,8 +1284,14 @@ export class JobsService {
             })
           : Promise.resolve(null),
         this.applicationRepo.find({
-          where: { userId: user._id, isDeleted: false },
-          select: ['jobId'],
+          where: {
+            userId: user._id,
+            isDeleted: false,
+            status: Not(
+              In([ApplicationStatus.WITHDRAWN, ApplicationStatus.REJECTED]),
+            ),
+          },
+          select: ['jobId', 'status'],
         }),
       ]);
 
@@ -1431,7 +1441,14 @@ export class JobsService {
     const usePopularFallback = !isRecommendationEnabled || !hasProfileData;
 
     const appliedJobIds = new Set(
-      (userApplications || []).map((a) => a.jobId).filter(Boolean),
+      (userApplications || [])
+        .filter(
+          (a) =>
+            a.status !== ApplicationStatus.WITHDRAWN &&
+            a.status !== ApplicationStatus.REJECTED,
+        )
+        .map((a) => a.jobId)
+        .filter(Boolean),
     );
 
     const [activeJobs, applicantCounts] = await Promise.all([

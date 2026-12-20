@@ -139,4 +139,27 @@ describe('ApplicationStateMachine', () => {
       ).toThrow(BadRequestException);
     });
   });
+
+  describe('Re-apply Policy Helpers', () => {
+    it('allows re-apply only for REJECTED and WITHDRAWN ended lifecycles', () => {
+      expect(ApplicationStateMachine.canReapply(ApplicationStatus.WITHDRAWN)).toBe(true);
+      expect(ApplicationStateMachine.canReapply(ApplicationStatus.REJECTED)).toBe(true);
+
+      for (const blocked of [
+        ApplicationStatus.PENDING,
+        ApplicationStatus.REVIEWING,
+        ApplicationStatus.CONSIDERING,
+        ApplicationStatus.INTERVIEWING,
+        ApplicationStatus.SUITABLE,
+        ApplicationStatus.APPROVED,
+      ]) {
+        expect(ApplicationStateMachine.canReapply(blocked)).toBe(false);
+      }
+
+      expect(ApplicationStateMachine.isPassed(ApplicationStatus.SUITABLE)).toBe(true);
+      expect(ApplicationStateMachine.isPassed(ApplicationStatus.APPROVED)).toBe(true);
+      expect(ApplicationStateMachine.isPassed(ApplicationStatus.WITHDRAWN)).toBe(false);
+      expect(ApplicationStateMachine.isPassed(ApplicationStatus.REJECTED)).toBe(false);
+    });
+  });
 });

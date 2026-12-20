@@ -6,6 +6,7 @@ import { employerApi } from '../src/lib/employerApi';
 import {
   buildRtcConfiguration,
   getAudioConstraints,
+  hasTurnRelayServer,
   isPolitePeer,
   segmentChatMessageWithLinks,
   tuneOpusSdp,
@@ -137,6 +138,22 @@ describe('interviewRoomUtils', () => {
     expect(
       withTurn.iceServers?.some((s) => s.urls === 'turn:turn.talentpulse.vn:3478'),
     ).toBe(true);
+
+    const runtimeConfig = buildRtcConfiguration(undefined, [
+      {
+        urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'],
+        username: 'cf-user',
+        credential: 'cf-pass',
+      },
+    ]);
+    expect(hasTurnRelayServer(runtimeConfig.iceServers)).toBe(true);
+    expect(hasTurnRelayServer(fallback.iceServers)).toBe(false);
+    expect(runtimeConfig.iceServers?.[0]).toEqual(
+      expect.objectContaining({
+        username: 'cf-user',
+        credential: 'cf-pass',
+      }),
+    );
   });
 
   it('computes deterministic Perfect Negotiation polarity and segments URLs in chat', () => {
@@ -224,6 +241,14 @@ describe('InterviewRoomPage mandatory mic, dual screen share, audio settings, an
       } as any,
       userRoleInRoom: 'INTERVIEWER',
       serverNow: new Date().toISOString(),
+      turnEnabled: true,
+      iceServers: [
+        {
+          urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'],
+          username: 'cf-ephemeral',
+          credential: 'cf-secret',
+        },
+      ],
     });
   });
 
@@ -407,6 +432,16 @@ describe('InterviewRoomPage mandatory mic, dual screen share, audio settings, an
 
     const remoteScreenTrack = createMockTrack('video', 'cand-screen-track-1');
     const remotePc = pcInstances[0];
+    expect((globalThis as any).RTCPeerConnection).toHaveBeenCalledWith(
+      expect.objectContaining({
+        iceServers: expect.arrayContaining([
+          expect.objectContaining({
+            urls: expect.arrayContaining(['turn:turn.cloudflare.com:3478?transport=udp']),
+            username: 'cf-ephemeral',
+          }),
+        ]),
+      }),
+    );
     remotePc.setRemoteDescription.mockImplementationOnce(async () => {
       remotePc.ontrack?.({
         track: remoteScreenTrack,

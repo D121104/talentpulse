@@ -439,13 +439,14 @@ describe('ApplicationsService.create AI ranking consent fencing', () => {
     },
   );
 
-  it('blocks re-applying unless the latest application status is REJECTED', async () => {
+  it('blocks re-applying when active or passed, and allows re-applying after REJECTED or WITHDRAWN', async () => {
     for (const status of [
       ApplicationStatus.PENDING,
       ApplicationStatus.REVIEWING,
+      ApplicationStatus.CONSIDERING,
       ApplicationStatus.INTERVIEWING,
       ApplicationStatus.SUITABLE,
-      ApplicationStatus.WITHDRAWN,
+      ApplicationStatus.APPROVED,
     ]) {
       const harness = createHarness();
       harness.applicationRepo.find.mockResolvedValue([
@@ -465,13 +466,14 @@ describe('ApplicationsService.create AI ranking consent fencing', () => {
       ).rejects.toThrow(BadRequestException);
     }
 
-    const rejectedHarness = createHarness();
-    rejectedHarness.applicationRepo.find.mockResolvedValue([
-      { _id: ids.application, status: ApplicationStatus.REJECTED },
+    // Even if a prior row was WITHDRAWN/REJECTED, an existing SUITABLE/APPROVED row still blocks re-applying
+    const passedHistoryHarness = createHarness();
+    passedHistoryHarness.applicationRepo.find.mockResolvedValue([
+      { _id: 'app-new', status: ApplicationStatus.REJECTED },
+      { _id: ids.application, status: ApplicationStatus.SUITABLE },
     ]);
-
     await expect(
-      rejectedHarness.service.create(
+      passedHistoryHarness.service.create(
         {
           cvId: ids.cv,
           jobId: ids.job,
@@ -480,7 +482,29 @@ describe('ApplicationsService.create AI ranking consent fencing', () => {
         } as any,
         user,
       ),
-    ).resolves.toMatchObject({ _id: ids.application });
+    ).rejects.toThrow(BadRequestException);
+
+    for (const reapplyStatus of [
+      ApplicationStatus.REJECTED,
+      ApplicationStatus.WITHDRAWN,
+    ]) {
+      const reapplyHarness = createHarness();
+      reapplyHarness.applicationRepo.find.mockResolvedValue([
+        { _id: ids.application, status: reapplyStatus },
+      ]);
+
+      await expect(
+        reapplyHarness.service.create(
+          {
+            cvId: ids.cv,
+            jobId: ids.job,
+            companyId: ids.company,
+            aiRankingConsent: false,
+          } as any,
+          user,
+        ),
+      ).resolves.toMatchObject({ _id: ids.application });
+    }
   });
 
   it('binds consented submissions to the opt-in policy text and version', () => {

@@ -253,6 +253,16 @@ export function validateEnvironment(
     );
   }
 
+  const turnTtlRaw = String(config.CLOUDFLARE_TURN_TTL_SECONDS ?? '').trim();
+  if (turnTtlRaw) {
+    const turnTtl = Number(turnTtlRaw);
+    if (!Number.isInteger(turnTtl) || turnTtl < 60 || turnTtl > 86400) {
+      throw new Error(
+        'CLOUDFLARE_TURN_TTL_SECONDS must be an integer between 60 and 86400',
+      );
+    }
+  }
+
   return {
     ...config,
     NODE_ENV: nodeEnv,

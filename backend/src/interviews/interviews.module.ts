@@ -9,6 +9,7 @@ import { User } from 'src/users/entities/user.entity';
 import { InterviewsService } from './interviews.service';
 import { InterviewsController } from './interviews.controller';
 import { InterviewRoomGateway } from './interview-room.gateway';
+import { WebRtcIceService } from './webrtc-ice.service';
 import { ApplicationsModule } from 'src/applications/applications.module';
 import { NotificationsModule } from 'src/notifications/notifications.module';
 import { UsersModule } from 'src/users/users.module';
@@ -37,8 +38,9 @@ const queueWorkersEnabled = areQueueWorkersEnabled();
   providers: [
     InterviewsService,
     InterviewRoomGateway,
+    WebRtcIceService,
     ...(queueWorkersEnabled ? [] : [createNoopQueueProvider('mail-queue')]),
   ],
-  exports: [InterviewsService, InterviewRoomGateway],
+  exports: [InterviewsService, InterviewRoomGateway, WebRtcIceService],
 })
 export class InterviewsModule {}

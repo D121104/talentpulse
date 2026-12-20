@@ -163,7 +163,7 @@ describe('MyCVPage Quota & Recommended Jobs + MatchingJobsPage + FeaturedJobs', 
     });
     const saveSpy = vi
       .spyOn(jobApi, 'toggleSaveJobApi')
-      .mockResolvedValue({ isSaved: true, message: 'ok' });
+      .mockResolvedValue({ isSaved: true, message: 'ok', jobId: 'real-job-1' });
 
     render(
       <MemoryRouter initialEntries={['/my-cv']}>
@@ -341,5 +341,67 @@ describe('MyCVPage Quota & Recommended Jobs + MatchingJobsPage + FeaturedJobs', 
     );
 
     expect(await screen.findByText('Backend NestJS Engineer')).toBeTruthy();
+  });
+
+  it('hides job-seeking promo banner when already enabled and enables setting when clicked while disabled with CVs', async () => {
+    vi.spyOn(jobApi, 'getRecommendedJobsApi').mockResolvedValue({
+      meta: {
+        current: 1,
+        pageSize: 4,
+        pages: 1,
+        total: 0,
+        recommendationMode: 'POPULAR_FALLBACK',
+        isRecommendationEnabled: true,
+        hasProfileData: false,
+        hasCv: true,
+        hasSubscriber: false,
+        activeSource: 'auto',
+        activeSourceLabel: '',
+        extractedSkills: [],
+        preferredLocation: null,
+        expectedSalaryVndMonthly: null,
+        cvSources: [],
+      },
+      result: [],
+    });
+
+    const { unmount } = render(
+      <MemoryRouter initialEntries={['/my-cv']}>
+        <Routes>
+          <Route path="/my-cv" element={<MyCVPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('Không giới hạn lượt tạo');
+    expect(screen.queryByText('Bật tìm việc cho CV')).toBeNull();
+    expect(screen.queryByText(/CV của bạn vừa mới được cập nhật/i)).toBeNull();
+    unmount();
+
+    vi.spyOn(candidateApi, 'getSettings').mockResolvedValue({
+      isJobSeeking: false,
+      isJobRecommendation: true,
+      allowRecruiterSearch: true,
+    } as any);
+    const updateSpy = vi
+      .spyOn(candidateApi, 'updateSettings')
+      .mockResolvedValue({} as any);
+
+    render(
+      <MemoryRouter initialEntries={['/my-cv']}>
+        <Routes>
+          <Route path="/my-cv" element={<MyCVPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('Bật tìm việc cho CV')).toBeTruthy();
+    expect(screen.queryByText(/CV của bạn vừa mới được cập nhật/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bật tìm việc ngay' }));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledWith({ isJobSeeking: true }, 'token-cand');
+    });
+    expect(screen.queryByText('Bật tìm việc cho CV')).toBeNull();
   });
 });
