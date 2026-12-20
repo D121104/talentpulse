@@ -11,7 +11,7 @@ export class CreateSubscriberDto {
   @IsUUID('4')
   userId?: string;
 
-  @IsNotEmpty({ message: 'Email is required' })
+  @IsNotEmpty({ message: 'Email không được để trống' })
   email: string;
 
   @IsArray()

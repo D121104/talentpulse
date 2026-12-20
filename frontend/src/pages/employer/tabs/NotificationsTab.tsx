@@ -62,7 +62,7 @@ export function NotificationsTab({ accessToken, onRefreshStats }: NotificationsT
     try {
       await employerApi.markAllNotificationsAsRead(accessToken);
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-      success(t('employer.notificationsTab.markAllRead'));
+      success('Đã đánh dấu tất cả thông báo là đã đọc.');
       await onRefreshStats();
     } catch (err: any) {
       error(err.message || 'Thao tác thất bại');

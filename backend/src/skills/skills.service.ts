@@ -107,7 +107,7 @@ export class SkillsService {
       where: { _id: id, isDeleted: false },
     });
     if (!skill) {
-      throw new BadRequestException('Skill not found');
+      throw new BadRequestException('Không tìm thấy kỹ năng');
     }
     return skill;
   }
@@ -115,7 +115,7 @@ export class SkillsService {
   async update(id: string, updateSkillDto: UpdateSkillDto, user: IUser) {
     const isExist = await this.skillRepo.findOne({ where: { _id: id } });
     if (!isExist) {
-      throw new BadRequestException('Skill not found');
+      throw new BadRequestException('Không tìm thấy kỹ năng');
     }
 
     if (updateSkillDto.name) {
@@ -142,7 +142,7 @@ export class SkillsService {
   async remove(id: string) {
     const isExist = await this.skillRepo.findOne({ where: { _id: id } });
     if (!isExist) {
-      throw new BadRequestException('Skill not found');
+      throw new BadRequestException('Không tìm thấy kỹ năng');
     }
 
     await this.skillRepo.update(id, { isDeleted: true, deletedAt: new Date() });

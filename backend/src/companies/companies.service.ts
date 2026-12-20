@@ -86,7 +86,7 @@ export class CompaniesService {
       where: { name: createCompanyDto.name },
     });
 
-    if (companyExist) throw new BadRequestException('Company already exists');
+    if (companyExist) throw new BadRequestException('Tên công ty đã tồn tại');
 
     const newCompany = this.companyRepo.create({
       ...createCompanyDto,
@@ -388,13 +388,13 @@ export class CompaniesService {
     const companyExist = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!companyExist) throw new BadRequestException('Company not found');
+    if (!companyExist) throw new BadRequestException('Không tìm thấy công ty');
 
     const usersFollow = companyExist.usersFollow || [];
     const userFollow = usersFollow.some((item) => item === user._id);
 
     if (userFollow) {
-      throw new BadRequestException('User already follows company');
+      throw new BadRequestException('Bạn đã theo dõi công ty này rồi');
     }
 
     usersFollow.push(user._id);
@@ -424,7 +424,7 @@ export class CompaniesService {
     const companyExist = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!companyExist) throw new BadRequestException('Company not found');
+    if (!companyExist) throw new BadRequestException('Không tìm thấy công ty');
 
     const isAlreadyActive = companyExist.isActive;
     const newActiveStatus = !isAlreadyActive;
@@ -481,7 +481,7 @@ export class CompaniesService {
       where: { name: createCompanyDto.name },
     });
 
-    if (companyExist) throw new BadRequestException('Company already exists');
+    if (companyExist) throw new BadRequestException('Tên công ty đã tồn tại');
 
     const newCompany = this.companyRepo.create({
       ...createCompanyDto,
@@ -504,7 +504,7 @@ export class CompaniesService {
     const companyExist = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!companyExist) throw new BadRequestException('Company not found');
+    if (!companyExist) throw new BadRequestException('Không tìm thấy công ty');
 
     const usersFollow = (companyExist.usersFollow || []).filter(
       (item) => item !== user._id,
@@ -517,7 +517,7 @@ export class CompaniesService {
   async findOne(id: string) {
     const company = await this.companyRepo.findOne({ where: { _id: id } });
 
-    if (!company) throw new NotFoundException('Company not found');
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
     const hrsInCompany = await this.getCompanyHrs(id);
 
@@ -539,7 +539,7 @@ export class CompaniesService {
     const company = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!company) throw new NotFoundException('Company not found');
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
     const hrs = await this.usersService.findAllByCompanyId(companyId);
     const creatorId = company.createdBy?._id?.toString();
@@ -558,7 +558,7 @@ export class CompaniesService {
     const company = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!company) throw new NotFoundException('Company not found');
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
     return company;
   }
@@ -571,7 +571,7 @@ export class CompaniesService {
       (!userInDb.company?._id || userInDb.company._id.toString() !== id)
     ) {
       throw new ForbiddenException(
-        'You are not allowed to update this company',
+        'Bạn không có quyền cập nhật thông tin công ty này',
       );
     }
 
@@ -642,12 +642,12 @@ export class CompaniesService {
       (!userInDb.company?._id || userInDb.company._id.toString() !== id)
     ) {
       throw new ForbiddenException(
-        'You are not allowed to delete this company',
+        'Bạn không có quyền xóa công ty này',
       );
     }
 
     const company = await this.companyRepo.findOne({ where: { _id: id } });
-    if (!company) throw new BadRequestException('Company not found');
+    if (!company) throw new BadRequestException('Không tìm thấy công ty');
 
     await this.companyRepo.update(id, {
       isActive: false,
@@ -723,7 +723,7 @@ export class CompaniesService {
     const company = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!company) throw new NotFoundException('Company not found');
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
     // Check if already a member
     const hrsInCompany = await this.usersService.findAllByCompanyId(companyId);
@@ -770,7 +770,7 @@ export class CompaniesService {
     const company = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!company) throw new NotFoundException('Company not found');
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
     if (company.createdBy?._id?.toString() !== approver._id.toString()) {
       throw new ForbiddenException(
@@ -815,7 +815,7 @@ export class CompaniesService {
     const company = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!company) throw new NotFoundException('Company not found');
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
     if (company.createdBy?._id?.toString() !== approver._id.toString()) {
       throw new ForbiddenException(
@@ -861,7 +861,7 @@ export class CompaniesService {
     const company = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
-    if (!company) throw new NotFoundException('Company not found');
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
     if (user && user.role !== Role.ADMIN) {
       const isCreator =

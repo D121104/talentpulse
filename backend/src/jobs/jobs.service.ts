@@ -331,7 +331,7 @@ export class JobsService {
     const userInDb = await this.usersService.findOneByEmail(user.email);
 
     if (!userInDb.company) {
-      throw new BadRequestException('HR does not belong to any company');
+      throw new BadRequestException('Tài khoản HR chưa thuộc công ty nào');
     }
 
     const companyInDb = await this.companyRepo.findOne({
@@ -339,11 +339,13 @@ export class JobsService {
     });
 
     if (!companyInDb) {
-      throw new BadRequestException('Company not found');
+      throw new BadRequestException('Không tìm thấy công ty');
     }
 
     if (!companyInDb.isActive) {
-      throw new BadRequestException('Company is not active');
+      throw new BadRequestException(
+        'Công ty hiện chưa được kích hoạt hoặc đang bị khóa',
+      );
     }
 
     const { filter, sort } = aqp(qs);
@@ -398,7 +400,7 @@ export class JobsService {
     const userInDb = await this.usersService.findOneByEmail(user.email);
 
     if (!userInDb.company) {
-      throw new BadRequestException('HR does not belong to any company');
+      throw new BadRequestException('Tài khoản HR chưa thuộc công ty nào');
     }
 
     const companyInDb = await this.companyRepo.findOne({
@@ -406,11 +408,13 @@ export class JobsService {
     });
 
     if (!companyInDb) {
-      throw new BadRequestException('Company not found');
+      throw new BadRequestException('Không tìm thấy công ty');
     }
 
     if (!companyInDb.isActive) {
-      throw new BadRequestException('Company is not active');
+      throw new BadRequestException(
+        'Công ty hiện chưa được kích hoạt hoặc đang bị khóa',
+      );
     }
 
     const { filter, sort } = aqp(qs);
@@ -488,11 +492,13 @@ export class JobsService {
     });
 
     if (!company) {
-      throw new BadRequestException('Company not found');
+      throw new BadRequestException('Không tìm thấy công ty');
     }
 
     if (!company.isActive) {
-      throw new BadRequestException('Company is not active');
+      throw new BadRequestException(
+        'Công ty hiện chưa được kích hoạt hoặc đang bị khóa',
+      );
     }
 
     if (
@@ -806,11 +812,13 @@ export class JobsService {
       });
 
       if (!company) {
-        throw new BadRequestException('Company not found');
+        throw new BadRequestException('Không tìm thấy công ty');
       }
 
       if (!company.isActive) {
-        throw new BadRequestException('Company is not active');
+        throw new BadRequestException(
+          'Công ty hiện chưa được kích hoạt hoặc đang bị khóa',
+        );
       }
 
       resolvedCompany = company;

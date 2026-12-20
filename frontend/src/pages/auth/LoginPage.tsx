@@ -60,10 +60,32 @@ export default function LoginPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError('');
+
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      setError('Vui lòng nhập địa chỉ email.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError('Địa chỉ email không đúng định dạng.');
+      return;
+    }
+
+    if (!password) {
+      setError('Vui lòng nhập mật khẩu.');
+      return;
+    }
+
+    if (password.length < 8) {
+      setError('Mật khẩu phải có ít nhất 8 ký tự.');
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
-      const session = await login({ email, password });
+      const session = await login({ email: normalizedEmail, password });
       navigate(getDestination(session.user, redirectParam), { replace: true });
     } catch (submissionError) {
       setError(

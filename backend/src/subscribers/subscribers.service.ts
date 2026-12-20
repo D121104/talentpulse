@@ -206,7 +206,7 @@ export class SubscribersService {
       !createSubscriberDto.skills ||
       createSubscriberDto.skills.length === 0
     ) {
-      throw new BadRequestException('Skills is required');
+      throw new BadRequestException('Vui lòng chọn ít nhất một kỹ năng');
     }
 
     const newSubscriber = this.subscriberRepo.create({
@@ -228,7 +228,7 @@ export class SubscribersService {
     });
 
     if (!subscriber) {
-      throw new BadRequestException('Subscriber not found');
+      throw new BadRequestException('Không tìm thấy đăng ký nhận thông báo');
     }
     if (subscriber.userId !== user._id && user.role !== Role.ADMIN) {
       throw new ForbiddenException(
@@ -263,12 +263,12 @@ export class SubscribersService {
       where: { _id: id },
     });
     if (!subscriber) {
-      throw new BadRequestException('Subscriber not found');
+      throw new BadRequestException('Không tìm thấy đăng ký nhận thông báo');
     }
 
     if (subscriber.userId !== user._id) {
       throw new BadRequestException(
-        'You can only toggle your own subscription',
+        'Bạn chỉ có thể bật/tắt đăng ký của chính mình',
       );
     }
 
@@ -376,7 +376,7 @@ export class SubscribersService {
       where: { _id: id },
     });
     if (!subscriber) {
-      throw new BadRequestException('Subscriber not found');
+      throw new BadRequestException('Không tìm thấy đăng ký nhận thông báo');
     }
     if (subscriber.userId !== user._id && user.role !== Role.ADMIN) {
       throw new ForbiddenException(

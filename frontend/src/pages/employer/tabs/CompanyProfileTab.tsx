@@ -182,7 +182,7 @@ export function CompanyProfileTab({
       const res = await employerApi.uploadImage(file, accessToken);
       const logoUrl = res.url || res.fileName;
       setFormData((prev) => ({ ...prev, logo: logoUrl }));
-      success(t('employer.companyTab.uploadLogoBtn', 'Tải logo lên thành công'));
+      success('Tải logo lên thành công!');
     } catch (err: any) {
       console.error('Failed to upload logo', err);
       error(err?.message || 'Tải logo thất bại');
@@ -196,12 +196,12 @@ export function CompanyProfileTab({
     if (!accessToken) return;
 
     if (!formData.name.trim()) {
-      info(t('employer.companyTab.nameLabel', 'Vui lòng nhập tên công ty'));
+      info('Vui lòng nhập tên công ty.');
       return;
     }
 
     if (!formData.description.trim() || formData.description === '<p></p>') {
-      info(t('employer.companyTab.descLabel', 'Vui lòng nhập mô tả & giới thiệu doanh nghiệp'));
+      info('Vui lòng nhập mô tả và giới thiệu doanh nghiệp.');
       return;
     }
 
@@ -223,7 +223,7 @@ export function CompanyProfileTab({
           },
           accessToken,
         );
-        success(t('employer.companyTab.saveCompanyBtn', 'Cập nhật thông tin công ty thành công!'));
+        success('Cập nhật thông tin công ty thành công!');
       } else {
         await employerApi.createCompanyByHr(
           {
@@ -244,7 +244,7 @@ export function CompanyProfileTab({
       await onRefreshData();
     } catch (err: any) {
       console.error('Failed to save company', err);
-      error(err?.response?.data?.message || err?.message || 'Không thể lưu thông tin công ty');
+      error(err?.message || 'Không thể lưu thông tin công ty');
     } finally {
       setIsSaving(false);
     }

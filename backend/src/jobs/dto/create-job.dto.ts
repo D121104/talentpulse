@@ -16,28 +16,28 @@ import {
 import { Company } from 'src/users/dto/create-user.dto';
 
 export class CreateJobDto {
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Tiêu đề công việc không được để trống' })
   name: string;
 
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Mô tả công việc không được để trống' })
   description: string;
 
-  @IsArray()
-  @IsString({ each: true })
-  @IsNotEmpty()
+  @IsArray({ message: 'Danh sách kỹ năng phải là mảng' })
+  @IsString({ each: true, message: 'Tên kỹ năng phải là chuỗi ký tự' })
+  @IsNotEmpty({ message: 'Kỹ năng yêu cầu không được để trống' })
   skills: string[];
 
-  @IsNotEmptyObject()
+  @IsNotEmptyObject({}, { message: 'Thông tin công ty không được để trống' })
   @IsObject()
   @ValidateNested()
   @Type(() => Company)
   company: Company;
 
-  @IsNumber()
-  @IsNotEmpty()
+  @IsNumber({}, { message: 'Mức lương phải là số hợp lệ' })
+  @IsNotEmpty({ message: 'Mức lương không được để trống' })
   salary: number;
 
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Cấp bậc không được để trống' })
   level: string;
 
   @IsString()
@@ -58,16 +58,16 @@ export class CreateJobDto {
   @IsOptional()
   categories?: string[];
 
-  @IsDate()
+  @IsDate({ message: 'Ngày bắt đầu không hợp lệ' })
   @Transform(({ value }) => new Date(value))
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Ngày bắt đầu không được để trống' })
   startDate: Date;
 
-  @IsNumber()
-  @IsNotEmpty()
+  @IsNumber({}, { message: 'Số lượng tuyển phải là số hợp lệ' })
+  @IsNotEmpty({ message: 'Số lượng tuyển không được để trống' })
   quantity: number;
 
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Địa điểm làm việc không được để trống' })
   location: string;
 
   @IsNumber()
@@ -83,11 +83,11 @@ export class CreateJobDto {
   lon?: number;
 
   @Transform(({ value }) => new Date(value))
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Ngày hết hạn không được để trống' })
   endDate: Date;
 
   @IsBoolean()
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Trạng thái hiển thị không được để trống' })
   isActive: boolean;
 
   @IsBoolean()

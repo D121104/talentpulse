@@ -200,7 +200,7 @@ export default function EmployerDashboardPage() {
 
   const handleOpenCreateJob = () => {
     if (!statsData?.hasCompany || !statsData?.isProfileComplete) {
-      info(t('employer.dashboardTab.onboardingTitle', 'Vui lòng hoàn tất hồ sơ doanh nghiệp trước khi đăng tin'));
+      info('Vui lòng hoàn tất hồ sơ doanh nghiệp trước khi đăng tin.');
       handleNavigateTab('company');
       return;
     }
@@ -222,22 +222,22 @@ export default function EmployerDashboardPage() {
     if (!accessToken || !statsData?.company) return;
 
     if (!formData.name.trim()) {
-      info(t('employer.jobsTab.jobNameLabel', 'Vui lòng nhập tiêu đề việc làm'));
+      info('Vui lòng nhập tiêu đề việc làm.');
       return;
     }
 
     if (!formData.skills.length) {
-      info(t('employer.jobsTab.skillsLabel', 'Vui lòng thêm ít nhất 1 kỹ năng yêu cầu'));
+      info('Vui lòng thêm ít nhất 1 kỹ năng yêu cầu.');
       return;
     }
 
     if (!formData.location.trim()) {
-      info(t('employer.jobsTab.locationLabel', 'Vui lòng chọn địa điểm làm việc'));
+      info('Vui lòng chọn địa điểm làm việc.');
       return;
     }
 
     if (!formData.description.trim() || formData.description === '<p></p>') {
-      info(t('employer.jobsTab.descLabel', 'Vui lòng nhập mô tả công việc & yêu cầu'));
+      info('Vui lòng nhập mô tả công việc và yêu cầu.');
       return;
     }
 
@@ -267,7 +267,7 @@ export default function EmployerDashboardPage() {
           },
           accessToken,
         );
-        success(t('employer.jobsTab.submitEditBtn', 'Cập nhật tin tuyển dụng thành công!'));
+        success('Cập nhật tin tuyển dụng thành công!');
       } else {
         await employerApi.createJob(
           {
@@ -298,14 +298,14 @@ export default function EmployerDashboardPage() {
           },
           accessToken,
         );
-        success(t('employer.jobsTab.submitCreateBtn', 'Đăng tin tuyển dụng thành công!'));
+        success('Đăng tin tuyển dụng thành công!');
       }
 
       await refreshAll();
       navigate('/dashboard?tab=jobs');
     } catch (err: any) {
       console.error('Failed to save job', err);
-      error(err?.response?.data?.message || 'Không thể lưu tin tuyển dụng');
+      error(err?.message || 'Không thể lưu tin tuyển dụng');
     } finally {
       setIsSubmittingJob(false);
     }

@@ -694,7 +694,7 @@ export function CandidateManagementTab({
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    success(t('employer.candidatesTab.exportCsvBtn'));
+    success('Xuất báo cáo ứng viên CSV thành công!');
   };
 
   const renderStatusBadge = (status: string) => {

@@ -1,4 +1,4 @@
-import { apiRequest } from './api';
+import { apiRequest, parseApiErrorResponse } from './api';
 
 const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1').replace(/\/$/, '');
 
@@ -130,10 +130,10 @@ export const userApi = {
       credentials: 'include',
     });
 
-    const json = await res.json();
     if (!res.ok) {
-      throw new Error(json.message || 'Tải ảnh đại diện thất bại');
+      throw await parseApiErrorResponse(res, 'Tải ảnh đại diện thất bại');
     }
+    const json = await res.json();
     return (json.data ?? json) as { fileName: string; url?: string };
   },
 

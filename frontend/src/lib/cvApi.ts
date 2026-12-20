@@ -1,4 +1,4 @@
-import { apiRequest } from "./api";
+import { apiRequest, API_URL, parseApiErrorResponse } from "./api";
 import type {
   OnlineCV,
   CvTemplateDefinition,
@@ -17,7 +17,6 @@ import type {
   AiCvMatchingConsentPolicy,
 } from "./cvTypes";
 
-import { API_URL } from "./api";
 
 export const onlineCvApi = {
   getTemplates: () =>
@@ -299,19 +298,12 @@ export const fileUploadApi = {
       },
     });
 
-    const payload = await response.json().catch(() => null);
-    const data = payload?.data ?? payload;
-
     if (!response.ok) {
-      const message =
-        (Array.isArray(payload?.message)
-          ? payload.message.join(", ")
-          : payload?.message) ??
-        data?.message ??
-        "Không thể tải file lên";
-      throw new Error(message);
+      throw await parseApiErrorResponse(response, "Không thể tải file lên");
     }
 
+    const payload = await response.json().catch(() => null);
+    const data = payload?.data ?? payload;
     return data;
   },
 
@@ -330,19 +322,12 @@ export const fileUploadApi = {
       },
     });
 
-    const payload = await response.json().catch(() => null);
-    const data = payload?.data ?? payload;
-
     if (!response.ok) {
-      const message =
-        (Array.isArray(payload?.message)
-          ? payload.message.join(", ")
-          : payload?.message) ??
-        data?.message ??
-        "Không thể tải ảnh lên";
-      throw new Error(message);
+      throw await parseApiErrorResponse(response, "Không thể tải ảnh lên");
     }
 
+    const payload = await response.json().catch(() => null);
+    const data = payload?.data ?? payload;
     return data;
   },
 };

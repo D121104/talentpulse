@@ -4,6 +4,7 @@ import {
   IsOptional,
   IsNotEmpty,
   IsObject,
+  MinLength,
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -19,7 +20,7 @@ class Company {
 
 export class UpdateUserDto {
   @IsOptional()
-  @IsEmail({}, { message: 'Invalid email format' })
+  @IsEmail({}, { message: 'Email không đúng định dạng' })
   email?: string;
 
   @IsOptional()
@@ -56,5 +57,6 @@ export class UpdateUserPasswordDto {
   currentPassword?: string;
 
   @IsNotEmpty({ message: 'Mật khẩu mới không được để trống' })
+  @MinLength(6, { message: 'Mật khẩu mới phải có ít nhất 6 ký tự' })
   newPassword: string;
 }

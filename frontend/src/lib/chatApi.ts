@@ -1,4 +1,4 @@
-import { apiRequest } from './api';
+import { apiRequest, parseApiErrorResponse } from './api';
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000/api/v1').replace(/\/$/, '');
 
@@ -210,8 +210,7 @@ export const chatApi = {
     });
 
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.message || 'Tải tệp đính kèm thất bại');
+      throw await parseApiErrorResponse(response, 'Tải tệp đính kèm thất bại');
     }
 
     const data = await response.json();

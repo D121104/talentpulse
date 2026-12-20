@@ -170,7 +170,7 @@ export function JobManagementTab({
 
   const handleOpenCreate = () => {
     if (!hasCompany || !isProfileComplete) {
-      info(t('employer.dashboardTab.onboardingTitle', 'Vui lòng cập nhật đầy đủ thông tin doanh nghiệp trước khi đăng tin'));
+      info('Vui lòng cập nhật đầy đủ thông tin doanh nghiệp trước khi đăng tin.');
       onNavigateTab('company');
       return;
     }
@@ -199,7 +199,7 @@ export function JobManagementTab({
       await onRefreshStats();
     } catch (err: any) {
       console.error('Failed to delete job', err);
-      error(err?.response?.data?.message || 'Không thể xóa tin tuyển dụng');
+      error(err?.message || 'Không thể xóa tin tuyển dụng');
     }
   };
 
@@ -226,8 +226,7 @@ export function JobManagementTab({
       await onRefreshStats();
     } catch (err: any) {
       console.error('Failed to boost job', err);
-      const errMsg =
-        err?.response?.data?.message || err?.message || 'Không thể đẩy TOP tin tuyển dụng';
+      const errMsg = err?.message || 'Không thể đẩy TOP tin tuyển dụng';
       error(errMsg);
       if (!isPremium && (errMsg.includes('HR Standard') || errMsg.includes('1 tháng'))) {
         setShowPremiumModal(true);
@@ -249,7 +248,7 @@ export function JobManagementTab({
       await onRefreshStats();
     } catch (err: any) {
       console.error('Failed to unboost job', err);
-      error(err?.response?.data?.message || err?.message || 'Không thể gỡ nhãn HOT');
+      error(err?.message || 'Không thể gỡ nhãn HOT');
     } finally {
       setUnboostingJobId(null);
     }

@@ -59,7 +59,7 @@ export class UsersService {
       where: { email: registerUserDto.email },
     });
     if (isExist) {
-      throw new BadRequestException('Email already exists');
+      throw new BadRequestException('Email đã được sử dụng');
     }
     const hashedPassword = this.hashPassword(registerUserDto.password);
 
@@ -226,7 +226,7 @@ export class UsersService {
     const existing = await this.userRepo.findOne({
       where: { _id: userId, isDeleted: false },
     });
-    if (!existing) throw new NotFoundException('User not found');
+    if (!existing) throw new NotFoundException('Không tìm thấy người dùng');
 
     await this.userRepo.update(userId, {
       ...this.profileUpdatePayload(dto),

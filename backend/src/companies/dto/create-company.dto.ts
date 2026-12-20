@@ -1,7 +1,7 @@
 import { IsNotEmpty, IsOptional } from 'class-validator';
 
 export class CreateCompanyDto {
-  @IsNotEmpty({ message: 'Name is required' })
+  @IsNotEmpty({ message: 'Tên công ty không được để trống' })
   name: string;
 
   @IsOptional()

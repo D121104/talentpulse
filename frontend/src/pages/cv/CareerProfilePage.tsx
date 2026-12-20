@@ -253,7 +253,7 @@ function validateProfileBeforeSave(profile: CandidateCareerProfile): string | nu
   return null;
 }
 
-function profileSaveErrorMessage(error: unknown): string {
+export function profileSaveErrorMessage(error: unknown): string {
   if (error instanceof ProfileSaveError) return error.message;
   if (!(error instanceof ApiError)) return PROFILE_SAVE_RETRY_MESSAGE;
 
@@ -263,16 +263,26 @@ function profileSaveErrorMessage(error: unknown): string {
   }
   if (error.status === 401) return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
   if (error.status === 403) return 'Bạn không có quyền chỉnh sửa hồ sơ này.';
-  if (serverMessage.includes('email') || serverMessage.includes('isemail') || serverMessage.includes('must be an email')) {
+  if (serverMessage.includes('isemail') || serverMessage.includes('must be an email')) {
     return 'Email không hợp lệ. Vui lòng kiểm tra lại địa chỉ email.';
   }
 
-  for (const [section, label] of Object.entries(PROFILE_SECTION_LABELS) as [ListSectionKey, string][]) {
-    if (serverMessage.includes(section) || serverMessage.includes(label.toLowerCase())) {
-      return `${label} chưa hợp lệ. Vui lòng kiểm tra lại các trường trong mục này.`;
-    }
-  }
   if (error.status === 400 || error.status === 422) {
+    const trimmed = error.message.trim();
+    if (
+      trimmed &&
+      trimmed !== 'Dữ liệu gửi lên không hợp lệ' &&
+      trimmed !== 'Bad Request' &&
+      trimmed !== 'Thông tin gửi lên chưa hợp lệ. Vui lòng kiểm tra lại.'
+    ) {
+      return trimmed;
+    }
+
+    for (const [section, label] of Object.entries(PROFILE_SECTION_LABELS) as [ListSectionKey, string][]) {
+      if (serverMessage.includes(section) || serverMessage.includes(label.toLowerCase())) {
+        return `${label} chưa hợp lệ. Vui lòng kiểm tra lại các trường trong mục này.`;
+      }
+    }
     return 'Một số thông tin trong hồ sơ chưa hợp lệ. Vui lòng kiểm tra lại các mục đã nhập.';
   }
   return PROFILE_SAVE_RETRY_MESSAGE;
@@ -295,7 +305,7 @@ function generationSaveErrorCode(error: unknown): GenerationSaveErrorCode {
   if (/quyền/.test(message)) return 'permission';
   if (/email/.test(message)) return 'email';
   if (/kỹ năng/.test(message)) return 'skill';
-  if (/trống|hợp lệ/.test(message)) return 'validation';
+  if (/trống|hợp lệ|ký tự|vượt quá|ít nhất|không đúng/.test(message)) return 'validation';
   return 'retry';
 }
 

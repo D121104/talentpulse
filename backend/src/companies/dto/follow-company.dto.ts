@@ -1,6 +1,6 @@
 import { IsNotEmpty } from 'class-validator';
 
 export class FollowCompanyDto {
-  @IsNotEmpty({ message: 'Company ID is required' })
+  @IsNotEmpty({ message: 'Mã công ty không được để trống' })
   companyId: string;
 }

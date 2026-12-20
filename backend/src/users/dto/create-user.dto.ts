@@ -12,7 +12,7 @@ import {
 import { Role } from 'src/decorator/customize';
 
 export class Company {
-  @IsNotEmpty()
+  @IsNotEmpty({ message: 'Mã công ty không được để trống' })
   _id: string;
 
   @IsOptional()
@@ -39,23 +39,23 @@ export class RegisterUserDto {
     example: 'user@example.com',
     description: 'The email of the user',
   })
-  @IsEmail({}, { message: 'Invalid email format' })
-  @IsNotEmpty({ message: 'Email cannot be empty' })
+  @IsEmail({}, { message: 'Email không đúng định dạng' })
+  @IsNotEmpty({ message: 'Email không được để trống' })
   email: string;
 
   @ApiProperty({
     example: 'password123',
     description: 'The password of the user',
   })
-  @IsNotEmpty({ message: 'Password cannot be empty' })
-  @MinLength(8, { message: 'Password must be at least 8 characters long' })
+  @IsNotEmpty({ message: 'Mật khẩu không được để trống' })
+  @MinLength(8, { message: 'Mật khẩu phải có ít nhất 8 ký tự' })
   password: string;
 
   @ApiProperty({
     example: 'John Doe',
     description: 'The name of the user',
   })
-  @IsNotEmpty({ message: 'Name cannot be empty' })
+  @IsNotEmpty({ message: 'Họ và tên không được để trống' })
   name: string;
 
   @ApiProperty({
@@ -107,23 +107,23 @@ export class CreateUserDto {
     example: 'user@example.com',
     description: 'The email of the user',
   })
-  @IsEmail({}, { message: 'Invalid email format' })
-  @IsNotEmpty({ message: 'Email cannot be empty' })
+  @IsEmail({}, { message: 'Email không đúng định dạng' })
+  @IsNotEmpty({ message: 'Email không được để trống' })
   email: string;
 
   @ApiProperty({
     example: 'password123',
     description: 'The password of the user',
   })
-  @IsNotEmpty({ message: 'Password cannot be empty' })
-  @MinLength(8, { message: 'Password must be at least 8 characters long' })
+  @IsNotEmpty({ message: 'Mật khẩu không được để trống' })
+  @MinLength(8, { message: 'Mật khẩu phải có ít nhất 8 ký tự' })
   password: string;
 
   @ApiProperty({
     example: 'John Doe',
     description: 'The name of the user',
   })
-  @IsNotEmpty({ message: 'Name cannot be empty' })
+  @IsNotEmpty({ message: 'Họ và tên không được để trống' })
   name: string;
 
   @ApiProperty({

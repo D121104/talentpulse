@@ -1,4 +1,4 @@
-import { apiRequest } from "./api";
+import { apiRequest, parseApiErrorResponse } from "./api";
 
 import { API_URL } from "./api";
 
@@ -813,10 +813,10 @@ export const employerApi = {
       credentials: "include",
     });
 
-    const json = await res.json();
     if (!res.ok) {
-      throw new Error(json.message || "Tải ảnh lên thất bại");
+      throw await parseApiErrorResponse(res, "Tải ảnh lên thất bại");
     }
+    const json = await res.json();
     return (json.data ?? json) as { fileName: string; url?: string };
   },
 

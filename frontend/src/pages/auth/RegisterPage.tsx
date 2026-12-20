@@ -27,6 +27,34 @@ export default function RegisterPage() {
     event.preventDefault();
     setError('');
 
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim();
+
+    if (!normalizedName) {
+      setError('Vui lòng nhập họ và tên.');
+      return;
+    }
+
+    if (!normalizedEmail) {
+      setError('Vui lòng nhập địa chỉ email.');
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setError('Địa chỉ email không đúng định dạng.');
+      return;
+    }
+
+    if (!password) {
+      setError('Vui lòng nhập mật khẩu.');
+      return;
+    }
+
+    if (password.length < 8) {
+      setError('Mật khẩu phải có ít nhất 8 ký tự.');
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError(t('auth.passwordMismatch'));
       return;
@@ -34,16 +62,20 @@ export default function RegisterPage() {
 
     setIsSubmitting(true);
     try {
-      const request = { name, email, password };
+      const request = {
+        name: normalizedName,
+        email: normalizedEmail,
+        password,
+      };
       if (accountType === 'candidate') {
         await authApi.register(request);
         navigate('/login?registered=1', { replace: true });
       } else {
         await authApi.registerHr({
           ...request,
-          companyName,
-          taxCode,
-          companyScale,
+          companyName: companyName.trim(),
+          taxCode: taxCode.trim(),
+          companyScale: companyScale.trim(),
         });
         navigate('/pending-approval', { replace: true });
       }

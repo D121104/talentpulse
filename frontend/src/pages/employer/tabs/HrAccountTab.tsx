@@ -46,7 +46,7 @@ export function HrAccountTab({ accessToken, onRefreshUser }: HrAccountTabProps) 
       const res = await employerApi.uploadImage(file, accessToken || undefined);
       const avatarUrl = res.url || res.fileName;
       setProfileForm((prev) => ({ ...prev, avatar: avatarUrl }));
-      success(t('employer.companyTab.uploadLogoBtn'));
+      success('Cập nhật ảnh đại diện thành công!');
     } catch (err: any) {
       error(err.message || 'Tải ảnh đại diện thất bại');
     }
@@ -59,7 +59,7 @@ export function HrAccountTab({ accessToken, onRefreshUser }: HrAccountTabProps) 
     setIsUpdatingProfile(true);
     try {
       await employerApi.updateUserProfile(user._id, profileForm, accessToken);
-      success(t('employer.accountTab.saveProfileBtn'));
+      success('Lưu thông tin cá nhân thành công!');
       await onRefreshUser();
     } catch (err: any) {
       error(err.message || 'Cập nhật thất bại');
@@ -72,13 +72,18 @@ export function HrAccountTab({ accessToken, onRefreshUser }: HrAccountTabProps) 
     e.preventDefault();
     if (!accessToken) return;
 
+    if (!passwordForm.currentPassword) {
+      info('Vui lòng nhập mật khẩu hiện tại.');
+      return;
+    }
+
     if (passwordForm.newPassword.length < 6) {
-      info(t('employer.accountTab.newPassLabel'));
+      info('Mật khẩu mới phải có ít nhất 6 ký tự.');
       return;
     }
 
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      info(t('employer.accountTab.confirmPassLabel'));
+      info('Xác nhận mật khẩu không khớp. Vui lòng kiểm tra lại.');
       return;
     }
 
@@ -92,7 +97,7 @@ export function HrAccountTab({ accessToken, onRefreshUser }: HrAccountTabProps) 
         },
         accessToken,
       );
-      success(t('employer.accountTab.changePassBtn'));
+      success('Đổi mật khẩu thành công!');
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (err: any) {
       error(err.message || 'Đổi mật khẩu thất bại');

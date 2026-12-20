@@ -242,7 +242,7 @@ export function CVSearchTab({
       query = candidateSearchQuery(criteria, canUseAdvancedSearch);
       setFilterError('');
     } catch {
-      setFilterError(t('employer.searchCvTab.invalidFilters', { defaultValue: 'Use experience from 0–100 years and whole-number salary from 0–2,147,483,647 VND/month. Minimum must not exceed maximum.' }));
+      setFilterError(t('employer.searchCvTab.invalidFilters', { defaultValue: 'Số năm kinh nghiệm phải từ 0–100 và mức lương từ 0–2.147.483.647 VND/tháng. Giá trị tối thiểu không được lớn hơn tối đa.' }));
       return;
     }
 
@@ -353,7 +353,7 @@ export function CVSearchTab({
       }
     } catch (err: any) {
       console.error('Failed to unlock candidate', err);
-      const msg = err?.response?.data?.message || err?.message || 'Không thể mở khóa hồ sơ';
+      const msg = err?.message || 'Không thể mở khóa hồ sơ';
       if (msg.includes('hết hạn mức') || msg.includes('HR Premium')) {
         setShowPremiumPromptModal(true);
       } else {
