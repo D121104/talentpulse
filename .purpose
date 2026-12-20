@@ -62,8 +62,10 @@ components:
     components: ["#business-api", "#ai-service", "#web-client"]
   project-tooling:
     description: >-
-      Local startup supports development. GitHub Actions checks and releases the
-      application images to a single EC2 Docker Compose host via ECR and SSM.
+      Local startup supports development. GitHub Actions scopes CI to changed
+      components and uses parallel, cached Docker Bake builds for missing ECR
+      images. It checks the full release and smoke-tests the selected digests
+      before rolling them out to a single EC2 Docker Compose host via SSM.
     paths:
       - scripts/**
       - infra/**

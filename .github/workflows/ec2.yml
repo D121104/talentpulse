@@ -3,8 +3,6 @@ name: TalentPulse EC2
 on:
   pull_request:
     branches: [master, develop, deploy]
-    paths-ignore:
-      - .github/workflows/ec2.yml
   push:
     branches: [master, develop, deploy]
   workflow_dispatch:
@@ -17,8 +15,54 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      frontend: ${{ steps.paths.outputs.frontend }}
+      backend: ${{ steps.paths.outputs.backend }}
+      ai: ${{ steps.paths.outputs.ai }}
+      smoke: ${{ steps.paths.outputs.smoke }}
+      release: ${{ steps.paths.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: paths
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          RELEASE: ${{ github.ref == 'refs/heads/deploy' && github.event_name != 'pull_request' }}
+        run: |
+          changed() {
+            local files
+            files=$(git diff --no-renames --name-only "$BASE" HEAD -- "$@") || return
+            [[ -n "$files" ]] && printf true || printf false
+          }
+          # A release checks the whole candidate, including changes from failed or skipped pushes.
+          if [[ "$RELEASE" == true || -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            frontend=true backend=true ai=true smoke=true
+          else
+            shared=$(changed .github/workflows/ec2.yml scripts/)
+            if [[ "$shared" == true ]]; then
+              frontend=true backend=true ai=true smoke=true
+            else
+              frontend=$(changed frontend/)
+              ai=$(changed ai-service/)
+              backend=$(changed backend/ ai-service/) # NestJS loopback tests run FastAPI.
+              smoke=$(changed frontend/ backend/ ai-service/ infra/ec2/)
+            fi
+          fi
+          printf 'frontend=%s\nbackend=%s\nai=%s\nsmoke=%s\nrelease=%s\n' \
+            "$frontend" "$backend" "$ai" "$smoke" "$RELEASE" >> "$GITHUB_OUTPUT"
+
   web-and-api:
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -28,36 +72,45 @@ jobs:
       run:
         working-directory: ${{ matrix.service }}
     steps:
-      - uses: actions/checkout@v4
+      - if: needs.changes.outputs[matrix.service] == 'true'
+        uses: actions/checkout@v4
       - uses: actions/setup-node@v4
+        if: needs.changes.outputs[matrix.service] == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: ${{ matrix.service }}/package-lock.json
       - uses: astral-sh/setup-uv@v6
-        if: matrix.service == 'backend'
+        if: matrix.service == 'backend' && needs.changes.outputs.backend == 'true'
         with:
           version: 0.12.6
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: ai-service/uv.lock
       - run: uv sync --locked --project ../ai-service
-        if: matrix.service == 'backend'
+        if: matrix.service == 'backend' && needs.changes.outputs.backend == 'true'
       - run: npm ci
+        if: needs.changes.outputs[matrix.service] == 'true'
         env:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
       - run: npm run lint
-        if: matrix.service == 'frontend'
+        if: matrix.service == 'frontend' && needs.changes.outputs.frontend == 'true'
       # Existing repository-wide backend formatting debt is outside this release.
       - run: npx eslint src/database/{bootstrap,initialize-database}.ts 'tests/database/initialize-database*.spec.ts'
-        if: matrix.service == 'backend'
+        if: matrix.service == 'backend' && needs.changes.outputs.backend == 'true'
       - run: npm run build
+        if: needs.changes.outputs[matrix.service] == 'true'
         env:
           VITE_API_URL: /api/v1
           VITE_SOCKET_URL: /
       - run: npm test
-        if: matrix.service == 'frontend'
+        if: matrix.service == 'frontend' && needs.changes.outputs.frontend == 'true'
       - run: npm test -- --runInBand
-        if: matrix.service == 'backend'
+        if: matrix.service == 'backend' && needs.changes.outputs.backend == 'true'
 
   ai:
+    needs: changes
+    if: needs.changes.outputs.ai == 'true'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -67,6 +120,9 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: 0.12.6
+          python-version: '3.12'
+          enable-cache: true
+          cache-dependency-glob: ai-service/uv.lock
       - run: |
           uv sync --locked
           uv run ruff check src tests
@@ -74,53 +130,43 @@ jobs:
           uv run mypy src/talentpulse_ai
           uv run pytest
 
-  compose-smoke:
+  deployment-scripts:
+    needs: changes
+    if: needs.changes.outputs.smoke == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
       - name: Install ShellCheck
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y shellcheck
       - name: Validate deployment scripts
         run: |
           for script in infra/ec2/*.sh; do bash -n "$script"; done
           shellcheck infra/ec2/*.sh
-      - name: Build frontend image
-        uses: docker/build-push-action@v6
+          bash infra/ec2/test-release-images.sh
+
+  compose-smoke:
+    needs: changes
+    if: needs.changes.outputs.smoke == 'true' && needs.changes.outputs.release == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Build smoke images in parallel
+        uses: docker/bake-action@v6
         with:
-          context: frontend
-          build-contexts: deployment=infra/ec2
-          tags: talentpulse-frontend:ci
+          source: .
+          files: infra/ec2/docker-bake.hcl
           load: true
-          cache-from: type=gha,scope=ec2-frontend
-          cache-to: type=gha,scope=ec2-frontend,mode=max
-      - name: Build backend image
-        uses: docker/build-push-action@v6
-        with:
-          context: backend
-          file: backend/Dockerfile.demo
-          tags: talentpulse-backend:ci
-          load: true
-          cache-from: type=gha,scope=ec2-backend
-          cache-to: type=gha,scope=ec2-backend,mode=max
-      - name: Build AI image
-        uses: docker/build-push-action@v6
-        with:
-          context: ai-service
-          tags: talentpulse-ai:ci
-          load: true
-          cache-from: type=gha,scope=ec2-ai
-          cache-to: type=gha,scope=ec2-ai,mode=max
       - name: Check clean-host startup and same-origin routes
         run: bash infra/ec2/smoke.sh
 
   deploy:
     name: Publish and roll out to EC2
-    if: github.ref == 'refs/heads/deploy' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    needs: [web-and-api, ai, compose-smoke]
+    if: needs.changes.outputs.release == 'true'
+    needs: [changes, web-and-api, ai, deployment-scripts]
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 85
     environment: demo
     concurrency:
       group: talentpulse-demo-ec2
@@ -139,45 +185,52 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v3
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           aws-region: ${{ env.AWS_REGION }}
           role-to-assume: ${{ vars.DEMO_DEPLOY_ROLE_ARN }}
       - uses: aws-actions/amazon-ecr-login@v2
         id: ecr
-      - name: Build and publish frontend, backend and AI
+      - name: Find images missing from ECR
+        id: images
         env:
           REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
-          bash -euo pipefail <<'BASH'
-          for repository in "$FRONTEND_REPOSITORY" "$BACKEND_REPOSITORY" "$AI_REPOSITORY"; do
-            [[ "$repository" =~ ^[a-z0-9][a-z0-9._/-]*$ ]]
-          done
           [[ "$INSTANCE_ID" =~ ^i-([0-9a-f]{8}|[0-9a-f]{17})$ ]]
           [[ "$EXPECTED_ACCOUNT" =~ ^[0-9]{12}$ ]]
           test "$(aws sts get-caller-identity --query Account --output text)" = "$EXPECTED_ACCOUNT"
           test "$(aws ssm describe-instance-information --filters "Key=InstanceIds,Values=$INSTANCE_ID" --query 'InstanceInformationList[0].PingStatus' --output text)" = Online
-          tag="$GITHUB_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          docker buildx build --platform linux/amd64 --provenance=false --push \
-            -t "$REGISTRY/$FRONTEND_REPOSITORY:$tag" --build-context deployment=infra/ec2 frontend
-          docker buildx build --platform linux/amd64 --provenance=false --push \
-            -t "$REGISTRY/$BACKEND_REPOSITORY:$tag" -f backend/Dockerfile.demo backend
-          docker buildx build --platform linux/amd64 --provenance=false --push \
-            -t "$REGISTRY/$AI_REPOSITORY:$tag" ai-service
-          for service in FRONTEND BACKEND AI; do
-            repo_var="${service}_REPOSITORY"
-            repo="${!repo_var}"
-            digest=$(aws ecr describe-images --repository-name "$repo" --image-ids imageTag="$tag" --query 'imageDetails[0].imageDigest' --output text)
-            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-            aws ecr wait image-scan-complete --repository-name "$repo" --image-id imageDigest="$digest"
-            aws ecr describe-image-scan-findings --repository-name "$repo" --image-id imageDigest="$digest" \
-              --query 'imageScanFindings.findingSeverityCounts' --output json \
-              | python3 -c 'import json,sys; s=sys.stdin.read().strip(); c=json.loads(s) if s and s != "None" else {}; high=c.get("HIGH",0); medium=c.get("MEDIUM",0); critical=c.get("CRITICAL",0); print(f"::warning::ECR findings for {sys.argv[1]}: {critical} critical, {high} high, {medium} medium"); sys.exit(critical > 0)' "$repo"
-            printf '%s_IMAGE=%s/%s@%s\n' "$service" "$REGISTRY" "$repo" "$digest" >> "$GITHUB_ENV"
-          done
-          BASH
+          bash infra/ec2/release-images.sh plan
+      - uses: docker/setup-buildx-action@v3
+        if: steps.images.outputs.targets != ''
+      - name: Build and publish missing images in parallel
+        if: steps.images.outputs.targets != ''
+        uses: docker/bake-action@v6
+        with:
+          source: .
+          files: infra/ec2/docker-bake.hcl
+          targets: ${{ steps.images.outputs.targets }}
+          push: true
+          provenance: false
+      - name: Resolve and scan release digests
+        run: bash infra/ec2/release-images.sh scan
+      - name: Smoke test the exact release images
+        run: bash infra/ec2/smoke.sh
+      - name: Refresh AWS credentials before SSM rollout
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          role-to-assume: ${{ vars.DEMO_DEPLOY_ROLE_ARN }}
       - name: Roll out immutable release using SSM
         env:
+          GH_TOKEN: ${{ github.token }}
           RUN_SEED: ${{ format('{0}', inputs.run_seed) == 'false' && 'false' || 'true' }}
-        run: bash infra/ec2/send-rollout.sh
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/deploy" --jq .object.sha)
+            if [[ "$latest" != "$GITHUB_SHA" ]]; then
+              printf 'Skipping SSM rollout for superseded commit %s.\n' "$GITHUB_SHA"
+              exit 0
+            fi
+          fi
+          bash infra/ec2/send-rollout.sh

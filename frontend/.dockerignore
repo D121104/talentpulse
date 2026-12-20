@@ -1,6 +1,9 @@
 node_modules
 dist
+coverage
+tests
+graphify-out
 .env*
 .git
-*.pem
-*.key
+**/*.pem
+**/*.key

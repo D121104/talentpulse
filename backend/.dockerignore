@@ -6,10 +6,15 @@ lambda-deploy.zip
 .env
 .env.*
 coverage
+.git
+graphify-out
+**/*.pem
+**/*.key
 *.log*
 Dockerfile*
 .dockerignore
 test
+tests
 environment
 scripts
 DEPLOYMENT.md

@@ -1,26 +1,31 @@
-FROM python:3.12.8-slim-bookworm AS runtime
+# syntax=docker/dockerfile:1
+FROM python:3.12.8-slim-bookworm AS base
+
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM base AS dependencies
+ENV UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
+WORKDIR /app
+
+RUN --mount=type=cache,target=/root/.cache/pip \
+    pip install --disable-pip-version-check uv==0.12.6
+COPY pyproject.toml uv.lock ./
+RUN --mount=type=cache,target=/root/.cache/uv \
+    uv sync --locked --no-dev \
+    && uv pip install --python /app/.venv/bin/python uvicorn==0.35.0
+
+FROM base AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    UV_COMPILE_BYTECODE=1 \
-    UV_LINK_MODE=copy \
     PATH=/app/.venv/bin:$PATH
 
 WORKDIR /app
 
-RUN apt-get update \
-    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
-    && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir --disable-pip-version-check uv==0.12.6 \
-    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin app \
-    && chown -R app:app /app
-
-COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev \
-    && uv pip install --python /app/.venv/bin/python --no-cache uvicorn==0.35.0
-
-COPY src ./src
-RUN chown -R app:app /app
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin app \
+    && chown app:app /app
 
 RUN printf '%s\n' \
     '#!/bin/sh' \
@@ -31,6 +36,9 @@ RUN printf '%s\n' \
     'set +a' \
     'exec "$@"' > /usr/local/bin/talentpulse-env-loader \
     && chmod 0555 /usr/local/bin/talentpulse-env-loader
+
+COPY --from=dependencies --chown=app:app /app/.venv ./.venv
+COPY --chown=app:app src ./src
 
 USER app
 

@@ -10,7 +10,9 @@ mkdir "$release"
 cp "$src"/{compose.yml,deploy.sh} "$release/"
 
 bash "$src/setup-runtime.sh" "$RUNTIME_DIR" smoke
-printf '%s\n' FRONTEND_IMAGE=talentpulse-frontend:ci BACKEND_IMAGE=talentpulse-backend:ci AI_SERVICE_IMAGE=talentpulse-ai:ci > "$release/images.env"
+printf 'FRONTEND_IMAGE=%s\nBACKEND_IMAGE=%s\nAI_SERVICE_IMAGE=%s\n' \
+  "${FRONTEND_IMAGE:-talentpulse-frontend:ci}" "${BACKEND_IMAGE:-talentpulse-backend:ci}" \
+  "${AI_IMAGE:-talentpulse-ai:ci}" > "$release/images.env"
 compose() {
   docker compose --env-file "$RUNTIME_DIR/site.env" --env-file "$release/images.env" -f "$release/compose.yml" "$@"
 }
