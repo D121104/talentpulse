@@ -1,4 +1,7 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { UpdateOnlineCVDto } from '../../src/online-cvs/dto/update-online-cv.dto';
 import {
   ACTIVE_CV_TEMPLATE_IDS,
   getActiveCvTemplates,
@@ -185,5 +188,33 @@ describe('OnlineCVsService premium enforcement', () => {
         freeUser,
       ),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('accepts certificate issuer/credentialUrl and award issuer/description in UpdateOnlineCVDto', async () => {
+    const dto = plainToInstance(UpdateOnlineCVDto, {
+      expectedContentVersion: 1,
+      certificates: [
+        {
+          name: 'AWS Certified Solutions Architect',
+          issuer: 'Amazon Web Services',
+          date: '2024',
+          credentialUrl: 'https://aws.amazon.com/verify/123',
+        },
+      ],
+      awards: [
+        {
+          name: 'Top Performer',
+          issuer: 'Company',
+          date: '2024',
+          description: 'Annual excellence award',
+        },
+      ],
+    });
+
+    const errors = await validate(dto, {
+      whitelist: true,
+      forbidNonWhitelisted: true,
+    });
+    expect(errors).toEqual([]);
   });
 });

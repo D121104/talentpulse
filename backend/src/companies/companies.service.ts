@@ -36,6 +36,7 @@ import { JobIndexingService } from 'src/job-indexing/job-indexing.service';
 import { ElasticsearchService } from 'src/elasticsearch/elasticsearch.service';
 import { JobSyncPayload } from 'src/elasticsearch/job-sync.processor';
 import { CVProcessingService } from 'src/ai-matching/cv-processing.service';
+import { ModerationService } from 'src/moderation/moderation.service';
 
 import { User, PremiumPlan } from 'src/users/entities/user.entity';
 
@@ -74,6 +75,9 @@ export class CompaniesService {
 
     @Optional()
     private readonly cvProcessingService?: CVProcessingService,
+
+    @Optional()
+    private readonly moderationService?: ModerationService,
   ) {}
 
   // Create a new company (Admin only), invalidate Redis cache
@@ -173,9 +177,16 @@ export class CompaniesService {
       }, {} as Record<string, number>);
     }
 
+    const trustMap = this.moderationService
+      ? await this.moderationService.getCompanyTrustMap(companyIds)
+      : {};
+
     const companiesWithJobCount = companies.map((c) => ({
       ...c,
       jobCount: jobCountMap[c._id] || 0,
+      avgRating: trustMap[c._id]?.avgRating ?? 0,
+      totalVotes: trustMap[c._id]?.totalVotes ?? 0,
+      lowRatingCount: trustMap[c._id]?.lowRatingCount ?? 0,
     }));
 
     const totalPage = Math.ceil(totalRecord / limit);
@@ -762,7 +773,7 @@ export class CompaniesService {
     if (!company) throw new NotFoundException('Company not found');
 
     if (company.createdBy?._id?.toString() !== approver._id.toString()) {
-      throw new BadRequestException(
+      throw new ForbiddenException(
         'Chỉ HR Trưởng (người tạo công ty) mới có quyền duyệt yêu cầu tham gia',
       );
     }
@@ -807,7 +818,7 @@ export class CompaniesService {
     if (!company) throw new NotFoundException('Company not found');
 
     if (company.createdBy?._id?.toString() !== approver._id.toString()) {
-      throw new BadRequestException(
+      throw new ForbiddenException(
         'Chỉ HR Trưởng (người tạo công ty) mới có quyền từ chối yêu cầu tham gia',
       );
     }
@@ -846,11 +857,24 @@ export class CompaniesService {
   }
 
   // Get pending HR requests for a company
-  async getPendingHrs(companyId: string) {
+  async getPendingHrs(companyId: string, user?: IUser) {
     const company = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
     if (!company) throw new NotFoundException('Company not found');
+
+    if (user && user.role !== Role.ADMIN) {
+      const isCreator =
+        company.createdBy?._id?.toString() === user._id?.toString();
+      if (!isCreator) {
+        const userInDb = await this.usersService.findOneByEmail(user.email);
+        if (userInDb?.company?._id?.toString() !== companyId) {
+          throw new ForbiddenException(
+            'Bạn không có quyền xem danh sách HR chờ duyệt của công ty khác',
+          );
+        }
+      }
+    }
 
     return company.pendingHrs || [];
   }

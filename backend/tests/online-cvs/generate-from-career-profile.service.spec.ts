@@ -318,4 +318,19 @@ describe('OnlineCVsService.generateFromCareerProfile', () => {
       fixture.currentCv().generationSnapshot.pendingDraft.draft.target_job_id,
     ).toBe(job._id);
   });
+
+  it('rejects non-premium candidate with ForbiddenException before checking career profile existence', async () => {
+    const fixture = createService();
+    (fixture.service as any).usersService.isCandidatePremium.mockReturnValue(
+      false,
+    );
+    fixture.careerProfileService.requireMine.mockRejectedValue(
+      new Error('Should not check profile before premium check'),
+    );
+
+    await expect(
+      fixture.service.generateFromCareerProfile({}, user),
+    ).rejects.toThrow(ForbiddenException);
+    expect(fixture.careerProfileService.requireMine).not.toHaveBeenCalled();
+  });
 });

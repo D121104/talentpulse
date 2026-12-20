@@ -9,21 +9,50 @@ import {
   UseGuards,
   Query,
   CacheTTL,
+  Optional,
+  Req,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { ConfigService } from '@nestjs/config';
 import { CompaniesService } from './companies.service';
 import { CreateCompanyDto } from './dto/create-company.dto';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { IUser } from 'src/users/users.interface';
-import { User, Roles, Role } from 'src/decorator/customize';
+import { User, Roles, Role, ResponseMessage } from 'src/decorator/customize';
 import { FollowCompanyDto } from './dto/follow-company.dto';
 import { ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from 'src/guards/roles.guard';
+import { ModerationService } from 'src/moderation/moderation.service';
+import { SubmitCompanyRatingDto } from 'src/moderation/dto/moderation.dto';
+import { requiredSecret } from 'src/auth/required-secret';
 
 @Controller('companies')
 @ApiTags('Companies Controller')
 export class CompaniesController {
-  constructor(private readonly companiesService: CompaniesService) {}
+  constructor(
+    private readonly companiesService: CompaniesService,
+    @Optional() private readonly moderationService?: ModerationService,
+    @Optional() private readonly jwtService?: JwtService,
+    @Optional() private readonly configService?: ConfigService,
+  ) {}
+
+  private extractOptionalUser(req: any): IUser | undefined {
+    if (req?.user) return req.user;
+    const authHeader = req?.headers?.authorization;
+    if (typeof authHeader !== 'string' || !this.jwtService || !this.configService) {
+      return undefined;
+    }
+    const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+    if (!match) return undefined;
+    try {
+      return this.jwtService.verify<IUser>(match[1], {
+        secret: requiredSecret(this.configService, 'JWT_SECRET'),
+      });
+    } catch {
+      return undefined;
+    }
+  }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.HR)
@@ -50,6 +79,24 @@ export class CompaniesController {
     return this.companiesService.getTopHiringCompanies(
       limit ? parseInt(limit, 10) : 10,
     );
+  }
+
+  @Get(':id/trust-rating')
+  @ResponseMessage('Lấy đánh giá độ tin cậy doanh nghiệp thành công')
+  getTrustRating(@Param('id') id: string, @Req() req: any) {
+    const user = this.extractOptionalUser(req);
+    return this.moderationService?.getCompanyTrustRating(id, user?._id);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/trust-rating')
+  @ResponseMessage('Đã ghi nhận đánh giá độ tin cậy doanh nghiệp')
+  submitTrustRating(
+    @Param('id') id: string,
+    @Body() dto: SubmitCompanyRatingDto,
+    @User() user: IUser,
+  ) {
+    return this.moderationService?.submitCompanyTrustRating(id, dto, user);
   }
 
   @Get(':id')
@@ -159,8 +206,8 @@ export class CompaniesController {
   @Get(':id/pending-hrs')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.HR, Role.ADMIN)
-  getPendingHrs(@Param('id') id: string) {
-    return this.companiesService.getPendingHrs(id);
+  getPendingHrs(@Param('id') id: string, @User() user: IUser) {
+    return this.companiesService.getPendingHrs(id, user);
   }
 
   @Get(':id/is-creator')

@@ -84,7 +84,7 @@ test("mixed provenance retains unique review actions without exposing diagnostic
   });
 });
 
-test("UI locale controls banner, modal and status independently of CV content locale", () => {
+test("UI locale controls banner and status independently of CV content locale, and AI creation entrypoint is removed from editor", () => {
   assert.match(source, /useTranslation\(\)/);
   assert.match(source, /i18n\.resolvedLanguage \|\| i18n\.language/);
   assert.match(
@@ -92,9 +92,9 @@ test("UI locale controls banner, modal and status independently of CV content lo
     /normalizeCvGenerationWarnings\(\s*generationWarnings,\s*generationStatus,\s*uiLocale/,
   );
   assert.doesNotMatch(banner, /cvLanguage|cvLocale/);
-  const modal = source.slice(source.indexOf("{showAiModal && ("));
-  assert.match(modal, /uiVi \? "Tạo CV bằng AI" : "Create a CV with AI"/);
-  assert.doesNotMatch(modal, /cvLanguage|cvLocale/);
+  assert.doesNotMatch(source, /showAiModal/);
+  assert.doesNotMatch(source, /Tool 5: AI CV generation/);
+  assert.doesNotMatch(source, /Tạo CV bằng AI/);
   assert.match(source, /locale=\{cvLocale\}/);
   assert.match(source, /const localeLabels = CV_TEMPLATE_LABELS\[cvLocale\]/);
   // Errors are retained as codes, so an existing failure re-translates on a UI locale switch.

@@ -113,16 +113,18 @@ export class SubscribersService {
       .trim()
       .toLowerCase();
 
-    // Find existing by userId OR by email
+    // Find existing by userId OR by email (including soft-deleted rows because email is unique in PostgreSQL)
     let existingSubscription = await this.subscriberRepo.findOne({
-      where: { userId: user._id, isDeleted: false },
+      where: { userId: user._id },
       relations: ['skills'],
+      withDeleted: true,
     });
 
     if (!existingSubscription && targetEmail) {
       existingSubscription = await this.subscriberRepo.findOne({
-        where: { email: targetEmail, isDeleted: false },
+        where: { email: targetEmail },
         relations: ['skills'],
+        withDeleted: true,
       });
       if (
         existingSubscription &&
@@ -136,6 +138,14 @@ export class SubscribersService {
     }
 
     if (existingSubscription) {
+      if (existingSubscription.isDeleted || existingSubscription.deletedAt) {
+        existingSubscription.isDeleted = false;
+        existingSubscription.deletedAt = null as any;
+        existingSubscription.deletedBy = null as any;
+        if (createSubscriberDto.isActive === undefined) {
+          existingSubscription.isActive = true;
+        }
+      }
       existingSubscription.userId = user._id;
       existingSubscription.skills = skillEntities;
       existingSubscription.email = targetEmail;
@@ -176,11 +186,17 @@ export class SubscribersService {
     }
 
     const isExist = await this.subscriberRepo.findOne({
-      where: { email: createSubscriberDto.email },
+      where: { email: createSubscriberDto.email.trim().toLowerCase() },
       relations: ['skills'],
+      withDeleted: true,
     });
 
     if (isExist) {
+      if (isExist.isDeleted || isExist.deletedAt) {
+        isExist.isDeleted = false;
+        isExist.deletedAt = null as any;
+        isExist.deletedBy = null as any;
+      }
       isExist.skills = skillEntities;
       await this.subscriberRepo.save(isExist);
       return 'Skills updated successfully';
@@ -310,9 +326,32 @@ export class SubscribersService {
   async toggleMyActive(user: IUser) {
     let sub = await this.getSubscriberByUserId(user._id, user.email);
     if (!sub) {
+      const normalizedEmail = user.email.trim().toLowerCase();
+      sub = await this.subscriberRepo.findOne({
+        where: [{ userId: user._id }, { email: normalizedEmail }],
+        relations: ['skills'],
+        withDeleted: true,
+      });
+      if (sub) {
+        if (sub.userId && sub.userId !== user._id) {
+          throw new ForbiddenException(
+            'Email này đã được đăng ký bởi tài khoản khác',
+          );
+        }
+        sub.userId = user._id;
+        sub.isDeleted = false;
+        sub.deletedAt = null as any;
+        sub.deletedBy = null as any;
+        sub.isActive = true;
+        sub.updatedBy = {
+          _id: user._id,
+          email: user.email,
+        };
+        return await this.subscriberRepo.save(sub);
+      }
       sub = this.subscriberRepo.create({
         userId: user._id,
-        email: user.email.trim().toLowerCase(),
+        email: normalizedEmail,
         skills: [],
         isActive: true,
         createdBy: {

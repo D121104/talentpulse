@@ -28,13 +28,18 @@ import {
   Facebook,
   Linkedin,
   Send,
+  Star,
+  MessageSquare,
 } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
 import CompanyMap from '../../components/companies/CompanyMap';
 import {
   CompanyDetail,
+  CompanyTrustRatingSummary,
   getCompanyDetailApi,
+  getCompanyTrustRatingApi,
+  submitCompanyTrustRatingApi,
   followCompanyApi,
   unfollowCompanyApi,
   getCompanyJobsApi,
@@ -74,6 +79,9 @@ export default function CompanyDetailPage() {
 
   // Rating feedback state
   const [selectedRating, setSelectedRating] = useState<number | null>(null);
+  const [ratingComment, setRatingComment] = useState('');
+  const [trustSummary, setTrustSummary] = useState<CompanyTrustRatingSummary | null>(null);
+  const [submittingRating, setSubmittingRating] = useState(false);
   const [hasRated, setHasRated] = useState(false);
 
   // Follow state
@@ -167,11 +175,50 @@ export default function CompanyDetailPage() {
     }
   }, [accessToken]);
 
+  const fetchTrustRating = useCallback(async () => {
+    if (!id) return;
+    try {
+      const data = await getCompanyTrustRatingApi(id, accessToken || undefined);
+      setTrustSummary(data);
+      if (data.myRating) {
+        setSelectedRating(data.myRating.rating);
+        setRatingComment(data.myRating.comment || '');
+        setHasRated(true);
+      }
+    } catch {
+      // Optional trust summary fails quietly
+    }
+  }, [id, accessToken]);
+
+  const handleSubmitTrustRating = async () => {
+    if (!id || !selectedRating) return;
+    if (!accessToken) {
+      info('Vui lòng đăng nhập', 'Bạn cần đăng nhập để gửi đánh giá độ tin cậy của công ty.');
+      return;
+    }
+    try {
+      setSubmittingRating(true);
+      const updated = await submitCompanyTrustRatingApi(
+        id,
+        { rating: selectedRating, comment: ratingComment.trim() || undefined },
+        accessToken,
+      );
+      setTrustSummary(updated);
+      setHasRated(true);
+      success('Đã lưu đánh giá', 'Cảm ơn bạn đã góp phần đánh giá độ tin cậy công ty.');
+    } catch (err: any) {
+      error('Không thể gửi đánh giá', err?.message || 'Vui lòng thử lại sau.');
+    } finally {
+      setSubmittingRating(false);
+    }
+  };
+
   // Initial load
   useEffect(() => {
     void fetchCompanyDetails();
     void fetchCompanyJobs(1);
-  }, [fetchCompanyDetails, fetchCompanyJobs]);
+    void fetchTrustRating();
+  }, [fetchCompanyDetails, fetchCompanyJobs, fetchTrustRating]);
 
   // Handle Follow / Unfollow Toggle
   const handleToggleFollow = async () => {
@@ -582,12 +629,21 @@ export default function CompanyDetailPage() {
                 </div>
 
                 {/* 2. Box Khảo sát Độ tin cậy & Rõ ràng (Rating Feedback) */}
-                <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-sm">
-                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                    Bạn thấy độ tin cậy & rõ ràng của thông tin công ty này thế nào?
-                  </h3>
+                <div className="rounded-3xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 sm:p-7 shadow-sm space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                      Bạn thấy độ tin cậy & rõ ràng của thông tin công ty này thế nào?
+                    </h3>
+                    {trustSummary && trustSummary.totalVotes > 0 && (
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 px-3 py-1 text-xs font-bold text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800/60">
+                        <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                        <span>{trustSummary.avgRating.toFixed(1)}/5</span>
+                        <span className="text-slate-400 font-normal">({trustSummary.totalVotes} lượt)</span>
+                      </div>
+                    )}
+                  </div>
 
-                  <div className="mt-4 grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                     {RATING_OPTIONS.map((item) => {
                       const isSelected = selectedRating === item.id;
                       return (
@@ -596,13 +652,8 @@ export default function CompanyDetailPage() {
                           type="button"
                           onClick={() => {
                             setSelectedRating(item.id);
-                            setHasRated(true);
-                            success(
-                              'Cảm ơn bạn!',
-                              'Ý kiến đánh giá độ tin cậy của bạn đã được ghi nhận.',
-                            );
                           }}
-                          className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-between min-h-[96px] cursor-pointer ${
+                          className={`p-3 rounded-2xl border text-center transition-all flex flex-col items-center justify-between min-h-[96px] cursor-pointer active:scale-95 ${
                             isSelected
                               ? 'border-primary bg-primary/10 text-primary shadow-sm ring-2 ring-primary/20'
                               : 'border-slate-200/80 dark:border-slate-800 hover:border-primary/50 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-600 dark:text-slate-300'
@@ -617,10 +668,65 @@ export default function CompanyDetailPage() {
                     })}
                   </div>
 
+                  {selectedRating && (
+                    <div className="space-y-2.5 pt-1">
+                      <textarea
+                        rows={2}
+                        maxLength={500}
+                        value={ratingComment}
+                        onChange={(e) => setRatingComment(e.target.value)}
+                        placeholder="Nhận xét thêm về mức độ minh bạch, quy trình tuyển dụng (tùy chọn)..."
+                        className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3.5 py-2 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-primary focus:ring-2 focus:ring-primary/15"
+                      />
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-[11px] text-slate-400">
+                          Mỗi tài khoản lưu 1 đánh giá và có thể cập nhật lại.
+                        </span>
+                        <button
+                          type="button"
+                          disabled={submittingRating}
+                          onClick={handleSubmitTrustRating}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white hover:bg-primary-dark disabled:opacity-60 cursor-pointer active:scale-95 transition"
+                        >
+                          {submittingRating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          <span>{hasRated ? 'Cập nhật đánh giá' : 'Gửi đánh giá'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {hasRated && (
-                    <div className="mt-3.5 flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60 animate-fade-in">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2.5 rounded-xl border border-emerald-200/60 dark:border-emerald-800/60 animate-fade-in">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
-                      <span>Cảm ơn đóng góp của bạn để xây dựng cộng đồng tuyển dụng minh bạch!</span>
+                      <span>Đánh giá của bạn đã được lưu vào hệ thống.</span>
+                    </div>
+                  )}
+
+                  {trustSummary && trustSummary.recentFeedbacks.length > 0 && (
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                      <p className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                        <MessageSquare className="h-3.5 w-3.5 text-primary" />
+                        <span>Nhận xét gần đây ({trustSummary.recentFeedbacks.length})</span>
+                      </p>
+                      <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                        {trustSummary.recentFeedbacks.map((fb) => (
+                          <div
+                            key={`${fb.userId}-${fb.updatedAt}`}
+                            className="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3 text-xs border border-slate-100 dark:border-slate-800"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-slate-800 dark:text-slate-200">{fb.userName}</span>
+                              <span className="inline-flex items-center gap-1 font-bold text-amber-600 dark:text-amber-400">
+                                <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
+                                {fb.rating}/5
+                              </span>
+                            </div>
+                            {fb.comment && (
+                              <p className="mt-1 text-slate-600 dark:text-slate-300 leading-relaxed">{fb.comment}</p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

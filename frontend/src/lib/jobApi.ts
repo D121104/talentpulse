@@ -627,3 +627,67 @@ export async function searchJobsByLocationApi(
   });
 }
 
+export interface CompanyTrustFeedbackPublic {
+  userId: string;
+  userName: string;
+  rating: number;
+  comment?: string;
+  updatedAt: string;
+}
+
+export interface CompanyTrustRatingSummary {
+  companyId: string;
+  companyName: string;
+  avgRating: number;
+  totalVotes: number;
+  lowRatingCount: number;
+  breakdown: Record<'1' | '2' | '3' | '4' | '5', number>;
+  myRating: {
+    rating: number;
+    comment: string;
+    updatedAt: string;
+  } | null;
+  recentFeedbacks: CompanyTrustFeedbackPublic[];
+}
+
+export async function getCompanyTrustRatingApi(
+  companyId: string,
+  accessToken?: string,
+): Promise<CompanyTrustRatingSummary> {
+  return apiRequest<CompanyTrustRatingSummary>(`/companies/${companyId}/trust-rating`, {
+    accessToken: accessToken || undefined,
+  });
+}
+
+export async function submitCompanyTrustRatingApi(
+  companyId: string,
+  payload: { rating: number; comment?: string },
+  accessToken: string,
+): Promise<CompanyTrustRatingSummary> {
+  return apiRequest<CompanyTrustRatingSummary>(`/companies/${companyId}/trust-rating`, {
+    method: 'POST',
+    body: payload,
+    accessToken,
+  });
+}
+
+export type JobReportReasonType =
+  | 'SCAM_FEE'
+  | 'FAKE_COMPANY'
+  | 'WRONG_SALARY_OR_DESC'
+  | 'OFF_PLATFORM_SOLICITATION'
+  | 'INAPPROPRIATE_CONTENT'
+  | 'OTHER';
+
+export async function reportJobApi(
+  jobId: string,
+  payload: { reason: JobReportReasonType; note?: string },
+  accessToken: string,
+): Promise<{ jobId: string; reportCount: number; message: string }> {
+  return apiRequest(`/jobs/${jobId}/report`, {
+    method: 'POST',
+    body: payload,
+    accessToken,
+  });
+}
+

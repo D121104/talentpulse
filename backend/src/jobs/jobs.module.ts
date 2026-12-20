@@ -19,6 +19,7 @@ import { ActiveJobsModule } from 'src/active-jobs/active-jobs.module';
 import { JobIndexingModule } from 'src/job-indexing/job-indexing.module';
 import { ElasticsearchModule } from 'src/elasticsearch/elasticsearch.module';
 import { JwtModule } from '@nestjs/jwt';
+import { ModerationModule } from 'src/moderation/moderation.module';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { JwtModule } from '@nestjs/jwt';
     AIMatchingModule,
     ActiveJobsModule,
     JobIndexingModule,
+    ModerationModule,
     forwardRef(() => UsersModule),
     JwtModule.register({}),
   ],

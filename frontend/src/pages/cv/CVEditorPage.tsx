@@ -12,7 +12,6 @@ import {
   Save,
   Type,
   LayoutGrid,
-  Sparkles,
   Layers,
   ZoomIn,
   ZoomOut,
@@ -125,16 +124,6 @@ const localizedReviewPath = (path: string, uiVi: boolean) => {
     .filter(Boolean)
     .map((part) => labels[part]?.[uiVi ? 0 : 1] || part)
     .join(" / ");
-};
-
-const createIdempotencyKey = (): string => {
-  if (
-    typeof crypto !== "undefined" &&
-    typeof crypto.randomUUID === "function"
-  ) {
-    return crypto.randomUUID();
-  }
-  return `cv-generation-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 };
 
 const localizedGenerationStatus = (
@@ -623,7 +612,7 @@ export default function CVEditorPage() {
 
   // UI States
   const [activeSidebarTool, setActiveSidebarTool] = useState<
-    "design" | "sections" | "templates" | "language" | "ai" | "library" | null
+    "design" | "sections" | "templates" | "language" | "library" | null
   >("design");
   const [isSaving, setIsSaving] = useState(false);
   const [isAutoSaving, setIsAutoSaving] = useState(false);
@@ -648,18 +637,11 @@ export default function CVEditorPage() {
   const [hasPendingGeneration, setHasPendingGeneration] = useState(false);
   const [isDiscardingDraft, setIsDiscardingDraft] = useState(false);
   const [showGenerationWarnings, setShowGenerationWarnings] = useState(false);
-  const [generationErrorStatus, setGenerationError] = useState<
-    CVGenerationJobStatus | "NAME_REQUIRED" | null
-  >(null);
-  const generationError =
-    generationErrorStatus === "NAME_REQUIRED"
-      ? uiVi
-        ? "Hãy nhập họ tên trước khi tạo CV bằng AI."
-        : "Enter a full name before creating an AI CV."
-      : generationErrorStatus
-        ? localizedGenerationStatus(generationErrorStatus, uiLocale)
-        : null;
-  const [generationJobId, setGenerationJobId] = useState("");
+  const [generationErrorStatus, setGenerationError] =
+    useState<CVGenerationJobStatus | null>(null);
+  const generationError = generationErrorStatus
+    ? localizedGenerationStatus(generationErrorStatus, uiLocale)
+    : null;
   const [generationJobStatus, setGenerationJobStatus] = useState<
     CVGenerationJobStatus | "IDLE"
   >(searchParams.get("generation") ? "QUEUED" : "IDLE");
@@ -672,7 +654,6 @@ export default function CVEditorPage() {
   const pollingInFlightRef = useRef(false);
   const generationAbortRef = useRef<AbortController | null>(null);
   const [zoomScale, setZoomScale] = useState<number>(0.9);
-  const [showAiModal, setShowAiModal] = useState(false);
   const [existingCvs, setExistingCvs] = useState<OnlineCV[]>([]);
   const [pageCount, setPageCount] = useState<number>(1);
   const cvPaperRef = useRef<HTMLDivElement>(null);
@@ -1866,80 +1847,6 @@ export default function CVEditorPage() {
     void persistCv(true);
   };
 
-  const handleGenerateWithAi = async (regenerationTarget?: {
-    reviewOperationId: string;
-    expectedDraftHash: string;
-    targetPath: string;
-  }) => {
-    if (!isUserPremium) {
-      toast.info(
-        "Tính năng Candidate Premium",
-        "Tạo CV bằng AI chỉ dành cho tài khoản Candidate Premium. Vui lòng nâng cấp để sử dụng.",
-      );
-      setShowAiModal(false);
-      navigate("/premium");
-      return;
-    }
-    if (hasPendingGeneration && !regenerationTarget) return;
-    setGenerationError(null);
-    setGenerationWarnings([]);
-    setGenerationStatus("GENERATING");
-    setGenerationJobStatus("QUEUED");
-
-    try {
-      if (isDirty && !regenerationTarget) {
-        const savedId = await persistCv(false, generationMode);
-        if (!generationRequestContextIsCurrent()) return;
-        if (!savedId) throw new Error("cv_save_failed");
-      }
-      const cvId =
-        editorCvId ||
-        (!isNew ? id : null) ||
-        (await persistCv(false, "MANUAL"));
-      if (!generationRequestContextIsCurrent()) return;
-      if (!cvId) {
-        setGenerationStatus("FAILED");
-        setGenerationJobStatus("FAILED");
-        setGenerationError("NAME_REQUIRED");
-        return;
-      }
-
-      const response = await onlineCvApi.createGenerationJob(
-        cvId,
-        {
-          ...(generationJobId.trim() ? { jobId: generationJobId.trim() } : {}),
-          expectedContentVersion: contentVersionRef.current,
-          ...(regenerationTarget
-            ? { regenerationTarget: regenerationTarget }
-            : {}),
-        },
-        createIdempotencyKey(),
-        accessToken,
-      );
-      if (!generationRequestContextIsCurrent()) return;
-      if (!response.operationId || !response.onlineCvId) {
-        throw new Error("invalid_generation_response");
-      }
-      setEditorCvId(response.onlineCvId);
-      setShowAiModal(false);
-      persistGenerationQuery(response.onlineCvId, response.operationId);
-      startGenerationPolling(
-        response.onlineCvId,
-        response.operationId,
-        response.pollAfterSeconds,
-      );
-    } catch (error) {
-      if (!generationRequestContextIsCurrent()) return;
-      if (error instanceof ApiError && error.status === 403) {
-        toast.info("Tính năng Candidate Premium", error.message);
-        setShowAiModal(false);
-      }
-      setGenerationStatus("FAILED");
-      setGenerationJobStatus("FAILED");
-      setGenerationError("FAILED");
-    }
-  };
-
   // Back button handler returning to previous page
   const handleBack = () => {
     if (
@@ -2146,41 +2053,7 @@ export default function CVEditorPage() {
               <span className="mt-0.5 scale-90">Ngôn ngữ</span>
             </button>
 
-            {/* Tool 5: AI CV generation */}
-            <button
-              type="button"
-              onClick={() => {
-                if (!isUserPremium) {
-                  toast.info(
-                    "Tính năng Candidate Premium",
-                    "Tạo CV bằng AI chỉ dành cho tài khoản Candidate Premium. Vui lòng nâng cấp để sử dụng.",
-                  );
-                  navigate("/premium");
-                  return;
-                }
-                setShowAiModal(true);
-              }}
-              className="flex h-11 w-11 flex-col items-center justify-center rounded-xl text-[10px] font-bold text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-all cursor-pointer relative"
-              title={
-                uiVi
-                  ? isUserPremium
-                    ? "Tạo CV bằng AI"
-                    : "Tạo CV bằng AI (Premium)"
-                  : isUserPremium
-                    ? "Create a CV with AI"
-                    : "Create a CV with AI (Premium)"
-              }
-            >
-              <Sparkles className="h-4.5 w-4.5 text-amber-500" />
-              <span className="mt-0.5 scale-90 text-amber-600 dark:text-amber-400">
-                AI
-              </span>
-              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[9px] text-white font-bold">
-                <Crown className="h-2.5 w-2.5" />
-              </span>
-            </button>
-
-            {/* Tool 6: Library */}
+            {/* Tool 5: Library */}
             <button
               type="button"
               onClick={() =>
@@ -2962,126 +2835,6 @@ export default function CVEditorPage() {
           </div>
         </div>
       </div>
-
-      {/* AI CV generation modal */}
-      <AnimatePresence>
-        {showAiModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => !generationIsActive && setShowAiModal(false)}
-              className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
-            />
-
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 15 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 15 }}
-              className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
-            >
-              <button
-                type="button"
-                onClick={() => setShowAiModal(false)}
-                aria-label={uiVi ? "Đóng" : "Close"}
-                className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-white shadow-lg shadow-amber-500/30">
-                <Sparkles className="h-8 w-8" />
-              </div>
-
-              <div className="mt-4 text-center">
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-3 py-0.5 text-xs font-bold text-amber-600 dark:text-amber-400">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {uiVi ? "Bản nháp có thể chỉnh sửa" : "Editable draft"}
-                </span>
-
-                <h3 className="mt-2 text-lg font-black text-slate-900 dark:text-white">
-                  {uiVi ? "Tạo CV bằng AI" : "Create a CV with AI"}
-                </h3>
-
-                <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-                  {uiVi
-                    ? "AI sẽ dùng dữ liệu CV hiện tại để tạo một bản nháp có cấu trúc. Bạn có thể rà soát và chỉnh sửa trực tiếp trong trình biên tập."
-                    : "AI will use your current CV data to create a structured draft. You can review and edit it in the editor."}
-                </p>
-
-                <div className="mt-5 text-left">
-                  <label
-                    className="text-xs font-bold text-slate-700 dark:text-slate-300"
-                    htmlFor="cv-generation-job-id"
-                  >
-                    {uiVi ? "Mã công việc mục tiêu" : "Target job ID"}{" "}
-                    <span className="font-normal text-slate-400">
-                      {uiVi ? "(không bắt buộc)" : "(optional)"}
-                    </span>
-                  </label>
-                  <input
-                    id="cv-generation-job-id"
-                    type="text"
-                    value={generationJobId}
-                    onChange={(event) => setGenerationJobId(event.target.value)}
-                    placeholder={
-                      uiVi
-                        ? "Dán job ID nếu muốn tối ưu theo một vị trí cụ thể"
-                        : "Paste a job ID to tailor the draft to a role"
-                    }
-                    disabled={generationIsActive}
-                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs text-slate-800 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  />
-                </div>
-
-                {generationError && (
-                  <div className="mt-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-left text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{generationError}</span>
-                  </div>
-                )}
-
-                <div className="mt-6 flex items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={generationIsActive}
-                    onClick={() => setShowAiModal(false)}
-                    className="flex-1 h-11 rounded-xl bg-slate-100 font-bold text-xs text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 cursor-pointer disabled:opacity-50"
-                  >
-                    {uiVi ? "Đóng" : "Close"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      !isUserPremium ||
-                      generationIsActive ||
-                      isSaving ||
-                      isAutoSaving
-                    }
-                    onClick={() => void handleGenerateWithAi()}
-                    className="flex-1 h-11 flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 font-bold text-xs text-white shadow-lg shadow-amber-500/25 hover:from-amber-600 hover:to-amber-700 transition cursor-pointer disabled:opacity-60"
-                  >
-                    {generationIsActive ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        <span>
-                          {uiVi ? "Đang tạo bản nháp..." : "Creating draft..."}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="h-4 w-4" />
-                        <span>{uiVi ? "Tạo bản nháp" : "Create draft"}</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

@@ -43,6 +43,7 @@ import { UsersTab } from './pages/admin/tabs/UsersTab';
 import { CompaniesTab } from './pages/admin/tabs/CompaniesTab';
 import { JobsTab } from './pages/admin/tabs/JobsTab';
 import { SkillsTab } from './pages/admin/tabs/SkillsTab';
+import { ModerationTab } from './pages/admin/tabs/ModerationTab';
 import { ScrollToTop } from './components/common/ScrollToTop';
 import AssistantHost from './components/assistant/AssistantHost';
 import InterviewRoomPage from './pages/interview/InterviewRoomPage';
@@ -130,6 +131,7 @@ function App() {
                       <Route path="companies" element={<CompaniesTab />} />
                       <Route path="jobs" element={<JobsTab />} />
                       <Route path="skills" element={<SkillsTab />} />
+                      <Route path="moderation" element={<ModerationTab />} />
                     </Route>
                   </Route>
                   <Route path="*" element={<Navigate to="/" replace />} />

@@ -12,6 +12,7 @@ import {
   Building2,
   RefreshCw,
   X,
+  ShieldAlert,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../../auth/AuthContext';
@@ -60,6 +61,8 @@ export const JobsTab: React.FC<JobsTabProps> = ({
     initialLoading !== undefined ? initialLoading : !initialJobs,
   );
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [confirmToggleJob, setConfirmToggleJob] = useState<AdminJobItem | null>(null);
+  const [toggleReason, setToggleReason] = useState('');
 
   useEffect(() => {
     setPage(1);
@@ -104,14 +107,14 @@ export const JobsTab: React.FC<JobsTabProps> = ({
     fetchJobs();
   }, [initialJobs, fetchJobs]);
 
-  const handleToggleActive = async (id: string) => {
+  const handleToggleActive = async (id: string, reason?: string) => {
     if (externalToggle) {
       await externalToggle(id);
       return;
     }
     if (!accessToken) return;
     try {
-      await adminApi.toggleJobActive(accessToken, id);
+      await adminApi.toggleJobActive(accessToken, id, reason);
       success('Đã thay đổi trạng thái hiển thị của việc làm');
       fetchJobs();
     } catch (err: any) {
@@ -327,9 +330,17 @@ export const JobsTab: React.FC<JobsTabProps> = ({
                         <p className="font-bold text-slate-900 dark:text-white truncate">
                           {getJobTitle(job)}
                         </p>
-                        <p className="text-[11px] text-slate-400 capitalize">
-                          {job.level || 'Chuyên viên'} &bull; {job.experience || '1-3 năm'}
-                        </p>
+                        <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <p className="text-[11px] text-slate-400 capitalize">
+                            {job.level || 'Chuyên viên'} &bull; {job.experience || '1-3 năm'}
+                          </p>
+                          {(job.reportCount ?? 0) > 0 && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 text-[10px] font-black text-rose-700 dark:text-rose-300">
+                              <ShieldAlert className="h-3 w-3" />
+                              {job.reportCount} báo cáo
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </td>
 
@@ -406,7 +417,13 @@ export const JobsTab: React.FC<JobsTabProps> = ({
 
                       <button
                         type="button"
-                        onClick={() => handleToggleActive(job._id)}
+                        onClick={() => {
+                          if (job.isActive) {
+                            setConfirmToggleJob(job);
+                          } else {
+                            void handleToggleActive(job._id);
+                          }
+                        }}
                         className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer ${
                           job.isActive
                             ? 'bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400'
@@ -441,6 +458,72 @@ export const JobsTab: React.FC<JobsTabProps> = ({
           />
         )}
       </div>
+
+      {/* Confirm Hide Job Modal with Reason */}
+      {confirmToggleJob && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-black text-rose-600 flex items-center gap-2">
+                <ShieldAlert className="h-4 w-4" />
+                <span>Ẩn tin tuyển dụng</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmToggleJob(null);
+                  setToggleReason('');
+                }}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-3 text-xs">
+              <p className="text-slate-600 dark:text-slate-300">
+                Tin: <strong className="text-slate-900 dark:text-white">{getJobTitle(confirmToggleJob)}</strong>
+              </p>
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-700 dark:text-slate-200 block">
+                  Lý do ẩn tin (gửi thông báo cho HR, tùy chọn)
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={toggleReason}
+                  onChange={(e) => setToggleReason(e.target.value)}
+                  placeholder="Ví dụ: Phát hiện yêu cầu đóng phí trước khi nhận việc..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+            <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmToggleJob(null);
+                  setToggleReason('');
+                }}
+                className="rounded-xl px-4 py-2 font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetId = confirmToggleJob._id;
+                  await handleToggleActive(targetId, toggleReason);
+                  setConfirmToggleJob(null);
+                  setToggleReason('');
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white hover:bg-rose-700 cursor-pointer"
+              >
+                Xác nhận ẩn tin
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -95,6 +95,11 @@ export class UsersController {
   ) {
     // Admin có thể update bất kỳ user nào
     // User thường chỉ có thể update chính mình
+    if (user.role !== Role.ADMIN && id !== user._id) {
+      throw new ForbiddenException(
+        'Bạn không có quyền cập nhật thông tin tài khoản khác',
+      );
+    }
     const targetId = user.role === Role.ADMIN ? id : user._id;
     return this.usersService.update(targetId, updateUserDto, user);
   }

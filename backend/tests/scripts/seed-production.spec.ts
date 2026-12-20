@@ -142,11 +142,11 @@ function createInMemoryManager() {
 }
 
 describe('seed-production dataset & idempotency', () => {
-  it('defines 20 unique companies, 60 unique jobs across all companies, and all user tiers', () => {
-    expect(SEED_COMPANIES).toHaveLength(20);
-    expect(new Set(SEED_COMPANIES.map((c) => c._id)).size).toBe(20);
-    expect(new Set(SEED_COMPANIES.map((c) => c.name)).size).toBe(20);
-    expect(new Set(SEED_COMPANIES.map((c) => c.taxCode)).size).toBe(20);
+  it('defines 30 unique companies, 90 unique jobs across all companies and industries, and all user tiers', () => {
+    expect(SEED_COMPANIES).toHaveLength(30);
+    expect(new Set(SEED_COMPANIES.map((c) => c._id)).size).toBe(30);
+    expect(new Set(SEED_COMPANIES.map((c) => c.name)).size).toBe(30);
+    expect(new Set(SEED_COMPANIES.map((c) => c.taxCode)).size).toBe(30);
 
     for (const company of SEED_COMPANIES) {
       expect(company.description.split('\n\n').length).toBeGreaterThanOrEqual(2);
@@ -154,22 +154,37 @@ describe('seed-production dataset & idempotency', () => {
       expect(typeof company.lon).toBe('number');
     }
 
-    expect(SEED_JOBS).toHaveLength(60);
-    expect(new Set(SEED_JOBS.map((j) => j._id)).size).toBe(60);
+    expect(SEED_JOBS).toHaveLength(90);
+    expect(new Set(SEED_JOBS.map((j) => j._id)).size).toBe(90);
 
     for (const company of SEED_COMPANIES) {
       const count = SEED_JOBS.filter((j) => j.companyId === company._id).length;
       expect(count).toBeGreaterThanOrEqual(1);
     }
 
+    const allCategories = new Set(SEED_JOBS.flatMap((j) => j.categories));
+    for (const expectedCategory of [
+      'Bảo hiểm',
+      'Tài chính & Kế toán',
+      'Ngân hàng',
+      'An toàn & Bảo hộ lao động',
+      'Sản xuất & Công nghiệp',
+      'Nhân sự & Hành chính',
+      'Kỹ thuật & Xây dựng',
+      'Kinh doanh & Bán hàng',
+      'Marketing & Truyền thông',
+    ]) {
+      expect(allCategories.has(expectedCategory)).toBe(true);
+    }
+
     expect(SEED_PACKAGES).toHaveLength(7);
     expect(SEED_USERS.filter((u) => u.role === Role.ADMIN)).toHaveLength(1);
     expect(
       SEED_USERS.filter((u) => u.role === Role.HR && u.isPremium),
-    ).toHaveLength(10);
+    ).toHaveLength(15);
     expect(
       SEED_USERS.filter((u) => u.role === Role.HR && !u.isPremium),
-    ).toHaveLength(10);
+    ).toHaveLength(15);
     expect(
       SEED_USERS.filter((u) => u.role === Role.USER && u.isPremium),
     ).toHaveLength(3);
@@ -207,6 +222,35 @@ describe('seed-production dataset & idempotency', () => {
     ]) {
       expect(text).toContain(section);
     }
+
+    const nonItJob = SEED_JOBS.find(
+      (j) => j._id === '30000000-0000-4000-8000-210000000001',
+    )!;
+    const nonItCompany = SEED_COMPANIES.find(
+      (c) => c._id === nonItJob.companyId,
+    )!;
+    const nonItText = formatSeedJobDescription(
+      nonItJob,
+      nonItCompany,
+      '20/06/2027',
+    );
+    expect(nonItText).toContain(nonItJob.summaryPoints[0]);
+    expect(nonItText).toContain('Bảo hiểm phi nhân thọ');
+    expect(nonItText).not.toContain('Java/Spring Boot');
+
+    const safetyJob = SEED_JOBS.find((j) =>
+      j.categories.includes('An toàn & Bảo hộ lao động'),
+    )!;
+    const safetyCompany = SEED_COMPANIES.find(
+      (c) => c._id === safetyJob.companyId,
+    )!;
+    const safetyText = formatSeedJobDescription(
+      safetyJob,
+      safetyCompany,
+      '20/06/2027',
+    );
+    expect(safetyText).toContain(safetyJob.summaryPoints[0]);
+    expect(safetyText).not.toContain('Java/Spring Boot');
   });
 
   it('seeds all tables once and is strictly idempotent on repeat runs without overwriting edits', async () => {
@@ -221,11 +265,11 @@ describe('seed-production dataset & idempotency', () => {
     });
 
     expect(first.packagesCreated).toBe(7);
-    expect(first.companiesCreated).toBe(20);
-    expect(first.usersCreated).toBe(27);
-    expect(first.jobsCreated).toBe(60);
+    expect(first.companiesCreated).toBe(30);
+    expect(first.usersCreated).toBe(37);
+    expect(first.jobsCreated).toBe(90);
     expect(first.onlineCvsCreated).toBe(4);
-    expect(first.outboxQueued).toBe(60);
+    expect(first.outboxQueued).toBe(90);
 
     const admin = stores.get(User)![0];
     admin.password = 'custom-existing-hash';
@@ -242,11 +286,11 @@ describe('seed-production dataset & idempotency', () => {
     expect(second.packagesCreated).toBe(0);
     expect(second.packagesReused).toBe(7);
     expect(second.companiesCreated).toBe(0);
-    expect(second.companiesReused).toBe(20);
+    expect(second.companiesReused).toBe(30);
     expect(second.usersCreated).toBe(0);
-    expect(second.usersReused).toBe(27);
+    expect(second.usersReused).toBe(37);
     expect(second.jobsCreated).toBe(0);
-    expect(second.jobsReused).toBe(60);
+    expect(second.jobsReused).toBe(90);
     expect(second.onlineCvsCreated).toBe(0);
     expect(second.onlineCvsReused).toBe(4);
     expect(second.outboxQueued).toBe(0);
@@ -341,11 +385,11 @@ describe('seed-production dataset & idempotency', () => {
     expect(summary.packagesReused).toBe(1);
     expect(summary.packagesCreated).toBe(6);
     expect(summary.companiesReused).toBe(2);
-    expect(summary.companiesCreated).toBe(18);
+    expect(summary.companiesCreated).toBe(28);
     expect(summary.usersReused).toBe(2);
-    expect(summary.usersCreated).toBe(25);
+    expect(summary.usersCreated).toBe(35);
     expect(summary.jobsReused).toBe(1);
-    expect(summary.jobsCreated).toBe(59);
+    expect(summary.jobsCreated).toBe(89);
 
     // HR Viettel account should link to the reused prod package and reused prod company
     const hrViettel = stores

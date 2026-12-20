@@ -10,6 +10,7 @@ import {
   Query,
   Req,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { JobsService } from './jobs.service';
 import { CreateJobDto } from './dto/create-job.dto';
@@ -22,6 +23,8 @@ import { RolesGuard } from 'src/guards/roles.guard';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { requiredSecret } from 'src/auth/required-secret';
+import { ModerationService } from 'src/moderation/moderation.service';
+import { ReportJobDto } from 'src/moderation/dto/moderation.dto';
 
 @Controller('jobs')
 @ApiTags('Jobs Controller')
@@ -30,6 +33,7 @@ export class JobsController {
     private readonly jobsService: JobsService,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    @Optional() private readonly moderationService?: ModerationService,
   ) {}
 
   private extractOptionalUser(req: any): IUser | undefined {
@@ -230,6 +234,17 @@ export class JobsController {
   @ResponseMessage('Mở khóa xem số lượng người ứng tuyển')
   unlockApplicantCount(@Param('id') id: string, @User() user: IUser) {
     return this.jobsService.unlockApplicantCount(id, user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post(':id/report')
+  @ResponseMessage('Báo cáo tin tuyển dụng thành công')
+  reportJob(
+    @Param('id') id: string,
+    @Body() dto: ReportJobDto,
+    @User() user: IUser,
+  ) {
+    return this.moderationService?.reportJob(id, dto, user);
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)

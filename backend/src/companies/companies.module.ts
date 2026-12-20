@@ -14,6 +14,8 @@ import { ActiveJobsModule } from 'src/active-jobs/active-jobs.module';
 import { JobIndexingModule } from 'src/job-indexing/job-indexing.module';
 import { ElasticsearchModule } from 'src/elasticsearch/elasticsearch.module';
 import { AIMatchingModule } from 'src/ai-matching/ai-matching.module';
+import { ModerationModule } from 'src/moderation/moderation.module';
+import { JwtModule } from '@nestjs/jwt';
 
 @Module({
   imports: [
@@ -26,6 +28,8 @@ import { AIMatchingModule } from 'src/ai-matching/ai-matching.module';
     JobIndexingModule,
     ElasticsearchModule,
     AIMatchingModule,
+    ModerationModule,
+    JwtModule.register({}),
   ],
   controllers: [CompaniesController],
   providers: [CompaniesService],

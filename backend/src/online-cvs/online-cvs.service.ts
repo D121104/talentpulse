@@ -653,15 +653,6 @@ export class OnlineCVsService {
     if (user.role !== Role.USER) {
       throw new ForbiddenException('Chỉ ứng viên mới được tạo CV bằng AI');
     }
-    const profile = await this.careerProfileService.requireMine(user);
-    if (
-      dto.expectedProfileVersion !== undefined &&
-      dto.expectedProfileVersion !== profile.contentVersion
-    ) {
-      throw new ConflictException(
-        'Hồ sơ nghề nghiệp đã được thay đổi; vui lòng tải lại trước khi tạo CV',
-      );
-    }
     const userInDb = await this.userRepo.findOne({
       where: { _id: user._id, isDeleted: false },
     });
@@ -671,6 +662,15 @@ export class OnlineCVsService {
     if (!this.usersService.isCandidatePremium(userInDb)) {
       throw new ForbiddenException(
         'Tính năng tạo CV bằng AI chỉ dành riêng cho tài khoản Candidate Premium. Vui lòng nâng cấp gói Premium để sử dụng.',
+      );
+    }
+    const profile = await this.careerProfileService.requireMine(user);
+    if (
+      dto.expectedProfileVersion !== undefined &&
+      dto.expectedProfileVersion !== profile.contentVersion
+    ) {
+      throw new ConflictException(
+        'Hồ sơ nghề nghiệp đã được thay đổi; vui lòng tải lại trước khi tạo CV',
       );
     }
     const templateType = dto.templateType || getDefaultFreeCvTemplate().id;

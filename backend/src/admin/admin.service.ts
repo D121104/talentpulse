@@ -13,6 +13,8 @@ import { RedisService } from '../redis/redis.service';
 import { ElasticsearchService } from '../elasticsearch/elasticsearch.service';
 import { JobSyncPayload } from '../elasticsearch/job-sync.processor';
 import { JobIndexingService } from '../job-indexing/job-indexing.service';
+import { ModerationService } from '../moderation/moderation.service';
+import { IUser } from '../users/users.interface';
 
 @Injectable()
 export class AdminService {
@@ -35,6 +37,8 @@ export class AdminService {
     @Optional()
     @InjectQueue('job-sync-es')
     private readonly jobSyncQueue?: Queue<JobSyncPayload>,
+    @Optional()
+    private readonly moderationService?: ModerationService,
   ) {}
 
   /**
@@ -180,6 +184,9 @@ export class AdminService {
 
     qb.orderBy('job.createdAt', 'DESC');
     const [result, total] = await qb.skip(skip).take(pageSize).getManyAndCount();
+    const riskMap = this.moderationService
+      ? await this.moderationService.getJobRiskMap(result.map((j) => j._id))
+      : {};
 
     return {
       meta: {
@@ -188,7 +195,11 @@ export class AdminService {
         pages: Math.max(1, Math.ceil(total / pageSize)),
         total,
       },
-      result,
+      result: result.map((job) => ({
+        ...job,
+        scamRiskScore: riskMap[job._id]?.scamRiskScore ?? 0,
+        reportCount: riskMap[job._id]?.reportCount ?? 0,
+      })),
     };
   }
 
@@ -219,10 +230,19 @@ export class AdminService {
   /**
    * Bật / Tắt trạng thái hiển thị của Job (Kiểm duyệt tin tuyển dụng)
    */
-  async toggleJobActive(id: string) {
+  async toggleJobActive(id: string, reason?: string, admin?: IUser) {
     const job = await this.jobRepo.findOne({ where: { _id: id } });
     if (!job) {
       throw new NotFoundException('Không tìm thấy tin tuyển dụng');
+    }
+    if (this.moderationService) {
+      return this.moderationService.setJobActiveState(
+        id,
+        !job.isActive,
+        reason,
+        admin,
+        job.isActive ? 'HIDE_JOB' : 'SHOW_JOB',
+      );
     }
     job.isActive = !job.isActive;
     const savedJob = await this.jobRepo.save(job);
@@ -234,10 +254,19 @@ export class AdminService {
   /**
    * Bật / Tắt trạng thái hoạt động của Công ty (Kiểm duyệt doanh nghiệp)
    */
-  async toggleCompanyActive(id: string) {
+  async toggleCompanyActive(id: string, reason?: string, admin?: IUser) {
     const company = await this.companyRepo.findOne({ where: { _id: id } });
     if (!company) {
       throw new NotFoundException('Không tìm thấy doanh nghiệp');
+    }
+    if (this.moderationService) {
+      return this.moderationService.setCompanyActiveState(
+        id,
+        !company.isActive,
+        reason,
+        admin,
+        company.isActive ? 'LOCK_COMPANY' : 'UNLOCK_COMPANY',
+      );
     }
     company.isActive = !company.isActive;
     // Triggers JobIndexingSubscriber.afterUpdate once for all jobs of this company.

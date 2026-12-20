@@ -261,6 +261,57 @@ describe('Security & Authorization Regression Matrix', () => {
     ).resolves.toMatchObject({ _id: candidateFreeA._id });
   });
 
+  it('PATCH /users/:id blocks non-admin users updating another user ID', async () => {
+    const usersService = {
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    } as any;
+    const ctrl = new UsersController(usersService);
+
+    expect(() =>
+      ctrl.update(candidateFreeA._id, { name: 'Hacked' } as any, candidateFreeB),
+    ).toThrow(ForbiddenException);
+    expect(usersService.update).not.toHaveBeenCalled();
+
+    await ctrl.update(
+      candidateFreeA._id,
+      { name: 'Self' } as any,
+      candidateFreeA,
+    );
+    expect(usersService.update).toHaveBeenCalledWith(
+      candidateFreeA._id,
+      { name: 'Self' },
+      candidateFreeA,
+    );
+  });
+
+  it('CompaniesService pending-hrs, approveHrRequest, and rejectHrRequest block cross-company HRs', async () => {
+    const companyRepo = {
+      findOne: jest.fn().mockResolvedValue({
+        _id: 'company-1',
+        createdBy: { _id: 'lead-1' },
+        pendingHrs: [{ userId: 'pending-1', name: 'Pending HR' }],
+      }),
+      update: jest.fn(),
+    };
+    const svc = Object.assign(Object.create(CompaniesService.prototype), {
+      companyRepo,
+      usersService: {
+        findOneByEmail: jest.fn().mockResolvedValue(hrOtherCompany),
+      },
+    }) as CompaniesService;
+
+    await expect(
+      svc.getPendingHrs('company-1', hrOtherCompany),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      svc.approveHrRequest('company-1', 'pending-1', hrOtherCompany),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      svc.rejectHrRequest('company-1', 'pending-1', hrOtherCompany),
+    ).rejects.toThrow(ForbiddenException);
+    expect(companyRepo.update).not.toHaveBeenCalled();
+  });
+
   it('POST /otps returns generic message for unknown emails to prevent enumeration', async () => {
     const svc = Object.assign(Object.create(OtpsService.prototype), {
       userService: { findUserByUsername: jest.fn().mockResolvedValue(null) },

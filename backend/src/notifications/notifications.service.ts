@@ -81,20 +81,19 @@ export class NotificationsService {
   async findByUser(userId: string, page: number, limit: number) {
     const skip = (page - 1) * limit;
 
-    const [notifications, total] = await this.notificationRepo.findAndCount({
-      where: { userId, isDeleted: false },
-      order: { createdAt: 'DESC' },
-      skip,
-      take: limit,
-    });
+    const [notifications, total] = await this.notificationRepo
+      .createQueryBuilder('notification')
+      .where('notification.userId = :userId', { userId })
+      .andWhere('notification.isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere(
+        "(notification.data IS NULL OR COALESCE(notification.data->>'isInternalRecord', 'false') != 'true')",
+      )
+      .orderBy('notification.createdAt', 'DESC')
+      .skip(skip)
+      .take(limit)
+      .getManyAndCount();
 
-    const unreadCount = await this.notificationRepo.count({
-      where: {
-        userId,
-        isRead: false,
-        isDeleted: false,
-      },
-    });
+    const unreadCount = await this.getUnreadCount(userId);
 
     return {
       result: notifications,
@@ -121,10 +120,17 @@ export class NotificationsService {
 
   // Mark all user's notifications as read
   async markAllAsRead(user: IUser) {
-    return await this.notificationRepo.update(
-      { userId: user._id, isRead: false },
-      { isRead: true, readAt: new Date() },
-    );
+    return await this.notificationRepo
+      .createQueryBuilder()
+      .update(Notification)
+      .set({ isRead: true, readAt: new Date() })
+      .where('userId = :userId', { userId: user._id })
+      .andWhere('isRead = :isRead', { isRead: false })
+      .andWhere('isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere(
+        "(data IS NULL OR COALESCE(data->>'isInternalRecord', 'false') != 'true')",
+      )
+      .execute();
   }
 
   // Soft delete a notification
@@ -141,12 +147,14 @@ export class NotificationsService {
 
   // Count unread notifications for a user
   async getUnreadCount(userId: string) {
-    return await this.notificationRepo.count({
-      where: {
-        userId,
-        isRead: false,
-        isDeleted: false,
-      },
-    });
+    return await this.notificationRepo
+      .createQueryBuilder('notification')
+      .where('notification.userId = :userId', { userId })
+      .andWhere('notification.isRead = :isRead', { isRead: false })
+      .andWhere('notification.isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere(
+        "(notification.data IS NULL OR COALESCE(notification.data->>'isInternalRecord', 'false') != 'true')",
+      )
+      .getCount();
   }
 }

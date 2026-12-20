@@ -24,6 +24,8 @@ import {
   Crown,
   FileText,
   Calculator,
+  Flag,
+  X,
 } from 'lucide-react';
 import Header from '../../components/layout/Header';
 import Footer from '../../components/layout/Footer';
@@ -45,6 +47,8 @@ import {
   formatLocation,
   formatDaysRemaining,
   getCompanyInitial,
+  reportJobApi,
+  type JobReportReasonType,
 } from '../../lib/jobApi';
 import { applicationsApi } from '../../lib/applicationsApi';
 
@@ -83,6 +87,12 @@ export default function JobDetailPage() {
   const [applicantStatus, setApplicantStatus] = useState<JobApplicantCountStatus | null>(null);
   const [isApplicantModalOpen, setIsApplicantModalOpen] = useState(false);
   const [unlockingApplicantCount, setUnlockingApplicantCount] = useState(false);
+
+  // Report Job Modal
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [reportReason, setReportReason] = useState<JobReportReasonType>('SCAM_FEE');
+  const [reportNote, setReportNote] = useState('');
+  const [submittingReport, setSubmittingReport] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -964,10 +974,17 @@ export default function JobDetailPage() {
 
                 <button
                   type="button"
-                  onClick={() => info('Cảm ơn bạn đã gửi phản hồi. Ban Quản trị sẽ kiểm tra tin tuyển dụng này.')}
-                  className="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  onClick={() => {
+                    if (!accessToken) {
+                      info('Vui lòng đăng nhập', 'Bạn cần đăng nhập để gửi báo cáo tin tuyển dụng.');
+                      return;
+                    }
+                    setIsReportModalOpen(true);
+                  }}
+                  className="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer inline-flex items-center justify-center gap-2 active:scale-95"
                 >
-                  Báo cáo tin tuyển dụng
+                  <Flag className="w-3.5 h-3.5 text-rose-500" />
+                  <span>Báo cáo tin tuyển dụng</span>
                 </button>
 
                 <p className="text-[11px] text-slate-400 italic">
@@ -1063,6 +1080,102 @@ export default function JobDetailPage() {
         onConfirmUnlock={handleConfirmUnlockApplicantCount}
         loading={unlockingApplicantCount}
       />
+
+      {/* REPORT JOB MODAL */}
+      {isReportModalOpen && job && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 p-6 shadow-2xl border border-slate-200 dark:border-slate-800">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <Flag className="w-4 h-4 text-rose-500" />
+                <span>Báo cáo tin tuyển dụng</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsReportModalOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs">
+              <p className="text-slate-600 dark:text-slate-300">
+                Tin đang báo cáo: <strong className="text-slate-900 dark:text-white">{job.name}</strong>
+              </p>
+
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-700 dark:text-slate-200 block">
+                  Lý do báo cáo
+                </label>
+                <select
+                  value={reportReason}
+                  onChange={(e) => setReportReason(e.target.value as JobReportReasonType)}
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-primary"
+                >
+                  <option value="SCAM_FEE">Yêu cầu đóng phí, đặt cọc hoặc chuyển khoản</option>
+                  <option value="FAKE_COMPANY">Mạo danh doanh nghiệp hoặc sai thông tin</option>
+                  <option value="WRONG_SALARY_OR_DESC">Lương hoặc mô tả không đúng thực tế</option>
+                  <option value="OFF_PLATFORM_SOLICITATION">Dẫn dụ giao dịch Telegram/Zalo ngoài hệ thống</option>
+                  <option value="INAPPROPRIATE_CONTENT">Nội dung phản cảm hoặc vi phạm pháp luật</option>
+                  <option value="OTHER">Lý do khác</option>
+                </select>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-700 dark:text-slate-200 block">
+                  Mô tả chi tiết (tùy chọn)
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={600}
+                  value={reportNote}
+                  onChange={(e) => setReportNote(e.target.value)}
+                  placeholder="Cung cấp thêm thông tin để Ban Quản trị kiểm tra..."
+                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 outline-none focus:border-primary"
+                />
+              </div>
+            </div>
+
+            <div className="mt-5 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                disabled={submittingReport}
+                onClick={() => setIsReportModalOpen(false)}
+                className="rounded-xl px-4 py-2 font-bold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={submittingReport}
+                onClick={async () => {
+                  if (!id || !accessToken) return;
+                  try {
+                    setSubmittingReport(true);
+                    const res = await reportJobApi(
+                      id,
+                      { reason: reportReason, note: reportNote.trim() || undefined },
+                      accessToken,
+                    );
+                    setIsReportModalOpen(false);
+                    setReportNote('');
+                    success('Đã gửi báo cáo', res.message || 'Ban Quản trị đã tiếp nhận báo cáo.');
+                  } catch (err: any) {
+                    error('Không thể gửi báo cáo', err?.message || 'Vui lòng thử lại sau.');
+                  } finally {
+                    setSubmittingReport(false);
+                  }
+                }}
+                className="rounded-xl bg-rose-600 px-4 py-2 font-bold text-white hover:bg-rose-700 disabled:opacity-50 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {submittingReport && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Gửi báo cáo</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Footer />
     </div>

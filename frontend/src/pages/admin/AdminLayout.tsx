@@ -1,5 +1,5 @@
-import React, { Component, useState } from 'react';
-import { NavLink, Outlet, useLocation, Link } from 'react-router-dom';
+import React, { Component, useEffect, useState } from 'react';
+import { NavLink, Outlet, useLocation, Link, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Crown,
@@ -9,6 +9,9 @@ import {
   Building2,
   Briefcase,
   Tag,
+  ShieldAlert,
+  Bell,
+  CheckCheck,
   LogOut,
   Moon,
   Sun,
@@ -18,6 +21,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../auth/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useNotification } from '../../context/NotificationContext';
+import { adminApi } from '../../lib/adminApi';
 
 export interface AdminNavItem {
   to: string;
@@ -79,6 +84,12 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
     icon: Tag,
     desc: 'Chuẩn hóa danh mục kỹ năng hệ thống',
   },
+  {
+    to: '/admin/moderation',
+    label: 'Kiểm duyệt & Cảnh báo',
+    icon: ShieldAlert,
+    desc: 'Quản lý báo cáo tin tuyển dụng và đánh giá độ tin cậy doanh nghiệp',
+  },
 ];
 
 class AdminTabErrorBoundary extends Component<
@@ -122,10 +133,22 @@ class AdminTabErrorBoundary extends Component<
 }
 
 export const AdminLayout: React.FC = () => {
-  const { user, logout } = useAuth();
+  const { user, accessToken, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotification();
   const location = useLocation();
+  const navigate = useNavigate();
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isNotifOpen, setIsNotifOpen] = useState(false);
+  const [pendingModerationCount, setPendingModerationCount] = useState(0);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    adminApi
+      .getModerationSummary(accessToken)
+      .then((res) => setPendingModerationCount(res?.pendingTotal || 0))
+      .catch(() => {});
+  }, [accessToken, location.pathname, unreadCount]);
 
   // Determine current active navigation metadata based on path
   const currentNav =
@@ -189,7 +212,15 @@ export const AdminLayout: React.FC = () => {
                         <Icon className={`h-4.5 w-4.5 ${isActive ? 'text-white' : 'text-slate-400'}`} />
                         <span>{item.label}</span>
                       </div>
-                      {item.badge && (
+                      {item.to === '/admin/moderation' && pendingModerationCount > 0 ? (
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-black ${
+                            isActive ? 'bg-white text-rose-600' : 'bg-rose-500 text-white'
+                          }`}
+                        >
+                          {pendingModerationCount}
+                        </span>
+                      ) : item.badge ? (
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] ${
                             isActive ? 'bg-white text-indigo-700 font-bold' : item.badgeColor || 'bg-slate-200'
@@ -197,7 +228,7 @@ export const AdminLayout: React.FC = () => {
                         >
                           {item.badge}
                         </span>
-                      )}
+                      ) : null}
                     </>
                   )}
                 </NavLink>
@@ -277,6 +308,82 @@ export const AdminLayout: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Admin Alert Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setIsNotifOpen((prev) => !prev)}
+                aria-label="Cảnh báo kiểm duyệt"
+                className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 dark:border-slate-800 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer transition"
+              >
+                <Bell className="h-4.5 w-4.5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black text-white">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {isNotifOpen && (
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl z-50 overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-xs font-black text-slate-900 dark:text-white">
+                      Cảnh báo hệ thống ({unreadCount} chưa đọc)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void markAllAsRead()}
+                      className="inline-flex items-center gap-1 text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      <CheckCheck className="h-3.5 w-3.5" />
+                      <span>Đọc tất cả</span>
+                    </button>
+                  </div>
+                  <div className="max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                    {notifications.length === 0 ? (
+                      <p className="py-8 text-center text-xs text-slate-400">
+                        Chưa có cảnh báo mới
+                      </p>
+                    ) : (
+                      notifications.slice(0, 8).map((n) => (
+                        <button
+                          key={n._id}
+                          type="button"
+                          onClick={async () => {
+                            if (!n.isRead) await markAsRead(n._id);
+                            setIsNotifOpen(false);
+                            navigate(n.data?.route || '/admin/moderation');
+                          }}
+                          className={`w-full text-left px-4 py-3 text-xs hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer ${
+                            n.isRead ? 'opacity-70' : 'bg-indigo-50/40 dark:bg-indigo-950/20'
+                          }`}
+                        >
+                          <p className="font-bold text-slate-900 dark:text-white line-clamp-1">
+                            {n.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">
+                            {n.content}
+                          </p>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  <div className="border-t border-slate-100 dark:border-slate-800 px-4 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsNotifOpen(false);
+                        navigate('/admin/moderation');
+                      }}
+                      className="text-xs font-bold text-primary hover:underline cursor-pointer"
+                    >
+                      Mở Trung tâm Kiểm duyệt
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             {/* Admin Avatar Indicator */}
             <div className="flex items-center gap-2.5 pl-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-tr from-violet-600 to-indigo-600 text-white font-black text-xs shadow-xs">

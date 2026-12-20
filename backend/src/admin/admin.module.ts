@@ -11,6 +11,7 @@ import { PaymentsModule } from '../payments/payments.module';
 import { RedisModule } from '../redis/redis.module';
 import { ElasticsearchModule } from '../elasticsearch/elasticsearch.module';
 import { JobIndexingModule } from '../job-indexing/job-indexing.module';
+import { ModerationModule } from '../moderation/moderation.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { JobIndexingModule } from '../job-indexing/job-indexing.module';
     RedisModule,
     ElasticsearchModule,
     JobIndexingModule,
+    ModerationModule,
   ],
   controllers: [AdminController],
   providers: [AdminService],

@@ -715,4 +715,49 @@ describe('advanced candidate search', () => {
     );
     expect(resOnline.candidate.phone).toBe('Chưa cập nhật');
   });
+
+  it('normalizes NaN pagination inputs in getMyUnlocks and getCandidateEmployerViews', async () => {
+    const findAndCount = jest.fn().mockResolvedValue([[], 0]);
+    const service = Object.assign(
+      Object.create(CandidateAccessService.prototype),
+      {
+        candidateAccessRepo: {
+          findAndCount,
+          count: jest.fn().mockResolvedValue(0),
+        },
+        onlineCVRepo: { count: jest.fn().mockResolvedValue(0) },
+        userCVRepo: { count: jest.fn().mockResolvedValue(0) },
+      },
+    );
+
+    const unlocks = await service.getMyUnlocks(
+      { _id: 'hr-1' } as never,
+      Number.NaN,
+      Number.NaN,
+    );
+    expect(findAndCount).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 0, take: 20 }),
+    );
+    expect(unlocks.meta).toEqual({
+      current: 1,
+      pageSize: 20,
+      pages: 0,
+      total: 0,
+    });
+
+    const views = await service.getCandidateEmployerViews(
+      { _id: 'cand-1' } as never,
+      Number.NaN,
+      Number.NaN,
+    );
+    expect(findAndCount).toHaveBeenLastCalledWith(
+      expect.objectContaining({ skip: 0, take: 20 }),
+    );
+    expect(views.meta).toEqual({
+      current: 1,
+      pageSize: 20,
+      pages: 0,
+      total: 0,
+    });
+  });
 });

@@ -1720,14 +1720,16 @@ export class CandidateAccessService {
    * 4. Get HR Unlocked Candidates History
    */
   async getMyUnlocks(hrUser: IUser, current = 1, pageSize = 20) {
-    const skip = (current - 1) * pageSize;
+    const page = Math.max(1, Number(current) || 1);
+    const limit = Math.max(1, Math.min(100, Number(pageSize) || 20));
+    const skip = (page - 1) * limit;
 
     const [accesses, total] = await this.candidateAccessRepo.findAndCount({
       where: { hrUserId: hrUser._id },
       relations: ['candidateUser'],
       order: { accessedAt: 'DESC' },
       skip,
-      take: pageSize,
+      take: limit,
     });
 
     const enrichedResults = await Promise.all(
@@ -1788,9 +1790,9 @@ export class CandidateAccessService {
 
     return {
       meta: {
-        current,
-        pageSize,
-        pages: Math.ceil(total / pageSize),
+        current: page,
+        pageSize: limit,
+        pages: Math.ceil(total / limit),
         total,
       },
       result: enrichedResults,
@@ -1805,7 +1807,9 @@ export class CandidateAccessService {
     current = 1,
     pageSize = 20,
   ) {
-    const skip = (current - 1) * pageSize;
+    const page = Math.max(1, Number(current) || 1);
+    const limit = Math.max(1, Math.min(100, Number(pageSize) || 20));
+    const skip = (page - 1) * limit;
     const now = new Date();
     const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -1815,7 +1819,7 @@ export class CandidateAccessService {
       relations: ['hrUser'],
       order: { accessedAt: 'DESC' },
       skip,
-      take: pageSize,
+      take: limit,
     });
 
     const viewsThisWeek = await this.candidateAccessRepo.count({
@@ -1936,9 +1940,9 @@ export class CandidateAccessService {
         searchableCvCount,
       },
       meta: {
-        current,
-        pageSize,
-        pages: Math.ceil(total / pageSize),
+        current: page,
+        pageSize: limit,
+        pages: Math.ceil(total / limit),
         total,
       },
       result: enrichedViews,

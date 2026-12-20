@@ -124,7 +124,17 @@ export class CertificateEntryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  issuer?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
   date?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  credentialUrl?: string;
 }
 
 export class AwardEntryDto {
@@ -136,7 +146,17 @@ export class AwardEntryDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  issuer?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
   date?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  description?: string;
 }
 
 export class ProjectEntryDto {

@@ -231,7 +231,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
                 navigate('/messages');
               }
             }
-          : undefined;
+          : notif.data?.route
+            ? () => navigate(notif.data.route)
+            : undefined;
 
         info(
           notif.title,

@@ -150,6 +150,9 @@ export interface AdminCompanyItem {
   website?: string | null;
   isActive: boolean;
   jobCount?: number;
+  avgRating?: number;
+  totalVotes?: number;
+  lowRatingCount?: number;
   createdAt?: string;
 }
 
@@ -168,6 +171,94 @@ export interface AdminJobItem {
   experience?: string;
   isHot?: boolean;
   isActive: boolean;
+  scamRiskScore?: number;
+  reportCount?: number;
+  createdAt: string;
+}
+
+export type ModerationAlertKind =
+  | 'JOB_SCAM_REPORT'
+  | 'LOW_COMPANY_RATING';
+
+export type ModerationSeverity = 'MEDIUM' | 'HIGH' | 'CRITICAL';
+export type ModerationResolutionStatus = 'PENDING' | 'ACTION_TAKEN' | 'DISMISSED';
+export type ModerationResolveAction =
+  | 'LOCK_COMPANY'
+  | 'UNLOCK_COMPANY'
+  | 'HIDE_JOB'
+  | 'SHOW_JOB'
+  | 'LOCK_USER'
+  | 'WARN_USER'
+  | 'DISMISS';
+
+export interface AdminModerationAlert {
+  _id: string;
+  targetType: string;
+  targetId: string;
+  alertKind: ModerationAlertKind;
+  severity: ModerationSeverity;
+  riskScore: number;
+  targetName: string;
+  secondaryLabel?: string;
+  ownerUserId?: string;
+  ownerEmail?: string;
+  companyId?: string;
+  companyName?: string;
+  reasons: string[];
+  evidenceSnippets: string[];
+  resolutionStatus: ModerationResolutionStatus;
+  resolvedBy?: { _id: string; email: string; name?: string };
+  resolvedAt?: string;
+  actionTaken?: ModerationResolveAction;
+  actionNote?: string;
+  triggerCount: number;
+  lastTriggeredAt: string;
+  createdAt: string;
+}
+
+export interface AdminModerationSummary {
+  pendingTotal: number;
+  criticalPendingCount: number;
+  resolvedTotal: number;
+  pendingByKind: Record<ModerationAlertKind, number>;
+}
+
+export interface AdminCompanyFeedbackDetail {
+  company: {
+    _id: string;
+    name: string;
+    isActive: boolean;
+    logo?: string | null;
+  };
+  summary: {
+    avgRating: number;
+    totalVotes: number;
+    lowRatingCount: number;
+    breakdown: Record<'1' | '2' | '3' | '4' | '5', number>;
+  };
+  feedbacks: Array<{
+    userId: string;
+    userName: string;
+    userEmail?: string;
+    rating: number;
+    comment?: string;
+    hidden: boolean;
+    createdAt: string;
+    updatedAt: string;
+  }>;
+}
+
+export interface AdminAuditLogItem {
+  _id: string;
+  actorId: string;
+  actorEmail: string;
+  actorName?: string;
+  action: string;
+  targetType: string;
+  targetId: string;
+  targetName: string;
+  reason: string;
+  alertId?: string;
   createdAt: string;
 }
 
@@ -387,9 +478,10 @@ export const adminApi = {
     return normalizePaginated<AdminCompanyItem>(res, params.current, params.pageSize);
   },
 
-  toggleCompanyActive: (accessToken: string, companyId: string) => {
+  toggleCompanyActive: (accessToken: string, companyId: string, reason?: string) => {
     return apiRequest<any>(`/admin/companies/${companyId}/toggle-active`, {
       method: 'PATCH',
+      ...(reason?.trim() ? { body: { reason: reason.trim() } } : {}),
       accessToken,
     });
   },
@@ -418,11 +510,89 @@ export const adminApi = {
     return normalizePaginated<AdminJobItem>(res, params.current, params.pageSize);
   },
 
-  toggleJobActive: (accessToken: string, jobId: string) => {
+  toggleJobActive: (accessToken: string, jobId: string, reason?: string) => {
     return apiRequest<any>(`/admin/jobs/${jobId}/toggle-active`, {
+      method: 'PATCH',
+      ...(reason?.trim() ? { body: { reason: reason.trim() } } : {}),
+      accessToken,
+    });
+  },
+
+  // 6b. Moderation Alerts, Company Trust Feedbacks & Audit Logs
+  getModerationSummary: (accessToken: string) => {
+    return apiRequest<AdminModerationSummary>('/admin/moderation/summary', {
+      accessToken,
+    });
+  },
+
+  getModerationAlerts: async (
+    accessToken: string,
+    params: {
+      current?: number;
+      pageSize?: number;
+      alertKind?: string;
+      severity?: string;
+      resolutionStatus?: string;
+      search?: string;
+    } = {},
+  ): Promise<AdminPaginatedResponse<AdminModerationAlert>> => {
+    const qs = new URLSearchParams();
+    if (params.current) qs.append('current', String(params.current));
+    if (params.pageSize) qs.append('pageSize', String(params.pageSize));
+    if (params.alertKind) qs.append('alertKind', params.alertKind);
+    if (params.severity) qs.append('severity', params.severity);
+    if (params.resolutionStatus) qs.append('resolutionStatus', params.resolutionStatus);
+    if (params.search) qs.append('search', params.search);
+
+    const res = await apiRequest<any>(`/admin/moderation/alerts?${qs.toString()}`, {
+      accessToken,
+    });
+    return normalizePaginated<AdminModerationAlert>(res, params.current, params.pageSize);
+  },
+
+  resolveModerationAlert: (
+    accessToken: string,
+    alertId: string,
+    payload: { action: ModerationResolveAction; note: string },
+  ) => {
+    return apiRequest<AdminModerationAlert>(`/admin/moderation/alerts/${alertId}/resolve`, {
+      method: 'POST',
+      body: payload,
+      accessToken,
+    });
+  },
+
+  getCompanyFeedbacks: (accessToken: string, companyId: string) => {
+    return apiRequest<AdminCompanyFeedbackDetail>(`/admin/companies/${companyId}/feedbacks`, {
+      accessToken,
+    });
+  },
+
+  toggleHideCompanyFeedback: (
+    accessToken: string,
+    companyId: string,
+    userId: string,
+  ) => {
+    return apiRequest<any>(`/admin/companies/${companyId}/feedbacks/${userId}/toggle-hide`, {
       method: 'PATCH',
       accessToken,
     });
+  },
+
+  getAuditLogs: async (
+    accessToken: string,
+    params: { current?: number; pageSize?: number; action?: string; targetType?: string } = {},
+  ): Promise<AdminPaginatedResponse<AdminAuditLogItem>> => {
+    const qs = new URLSearchParams();
+    if (params.current) qs.append('current', String(params.current));
+    if (params.pageSize) qs.append('pageSize', String(params.pageSize));
+    if (params.action) qs.append('action', params.action);
+    if (params.targetType) qs.append('targetType', params.targetType);
+
+    const res = await apiRequest<any>(`/admin/audit-logs?${qs.toString()}`, {
+      accessToken,
+    });
+    return normalizePaginated<AdminAuditLogItem>(res, params.current, params.pageSize);
   },
 
   // 7. Skills Management
