@@ -51,7 +51,7 @@ case "${1:-}" in
       aws ecr wait image-scan-complete --repository-name "$repo" --image-id "imageDigest=$digest"
       aws ecr describe-image-scan-findings --repository-name "$repo" --image-id "imageDigest=$digest" \
         --query 'imageScanFindings.findingSeverityCounts' --output json |
-        python3 -c 'import json,sys; counts=json.load(sys.stdin) or {}; critical=counts.get("CRITICAL",0); high=counts.get("HIGH",0); medium=counts.get("MEDIUM",0); print(f"::warning::ECR findings for {sys.argv[1]}: {critical} critical, {high} high, {medium} medium"); sys.exit(critical > 0)' "$repo"
+        python3 -c 'import json,sys; raw=sys.stdin.read().strip(); counts=(json.loads(raw) if raw else {}) or {}; critical=counts.get("CRITICAL",0); high=counts.get("HIGH",0); medium=counts.get("MEDIUM",0); print(f"::warning::ECR findings for {sys.argv[1]}: {critical} critical, {high} high, {medium} medium"); sys.exit(critical > 0)' "$repo"
       printf '%s_IMAGE=%s@%s\n' "$service" "${ref%:*}" "$digest" >> "$GITHUB_ENV"
     done
     ;;

@@ -24,7 +24,11 @@ aws() {
       printf '%s\n' "$DIGEST"
       ;;
     *image-scan-complete*) return 0 ;;
-    *describe-image-scan-findings*) printf '{"CRITICAL":%s}\n' "${CRITICAL:-0}" ;;
+    *describe-image-scan-findings*)
+      if [[ ${EMPTY_FINDINGS:-false} != true ]]; then
+        printf '{"CRITICAL":%s}\n' "${CRITICAL:-0}"
+      fi
+      ;;
     *) return 1 ;;
   esac
 }
@@ -43,7 +47,7 @@ if MISSING='' FAIL_LOOKUP=true bash infra/ec2/release-images.sh plan; then
 fi
 
 : > "$GITHUB_ENV"
-MISSING='' bash infra/ec2/release-images.sh scan
+MISSING='' EMPTY_FINDINGS=true bash infra/ec2/release-images.sh scan
 grep -Fxq "FRONTEND_IMAGE=$REGISTRY/frontend@$DIGEST" "$GITHUB_ENV"
 grep -Fxq "BACKEND_IMAGE=$REGISTRY/backend@$DIGEST" "$GITHUB_ENV"
 grep -Fxq "AI_IMAGE=$REGISTRY/ai@$DIGEST" "$GITHUB_ENV"
