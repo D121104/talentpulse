@@ -17,9 +17,11 @@ from talentpulse_ai.modules.rag_chatbot.agent import CareerChatAgent
 from talentpulse_ai.modules.rag_chatbot.generation.generator import GenerationService
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     AgentAnswer,
+    CanonicalJobContext,
     ExplicitFilters,
     IdentityFields,
     RagGenerateRequest,
+    RetrievalEvidence,
     ServicePolicy,
     StructuredFilterState,
 )
@@ -86,6 +88,45 @@ def test_agent_response_shape_reports_schema_keys_without_values() -> None:
     assert PRIVATE not in shape
     assert "private_note" not in shape
     assert "private_claim" not in shape
+
+
+def test_job_search_agent_keeps_eight_cited_jobs_within_claim_budget() -> None:
+    jobs = [
+        CanonicalJobContext(
+            job_id=uuid4(),
+            title=f"Backend role {rank}",
+            company_name="Example Company",
+            location="Hanoi",
+            skills=[f"Skill {index}" for index in range(8)],
+        )
+        for rank in range(1, 9)
+    ]
+    evidence = [
+        RetrievalEvidence(job_id=job.job_id, rank=rank, score=0.9, citation_key=f"job-{rank}")
+        for rank, job in enumerate(jobs, start=1)
+    ]
+    request = make_request().model_copy(
+        update={
+            "intent": "JOB_SEARCH",
+            "canonical_active_job_context": jobs,
+            "retrieval_evidence": evidence,
+        }
+    )
+    output = {
+        "answer_blocks": [{"kind": "INFERENCE", "text": ", ".join(job.title for job in jobs)}],
+    }
+
+    response = GenerationService.finalize_agent_output(request, output)
+
+    assert response.source == "llm"
+    assert response.referenced_job_ids == [job.job_id for job in jobs]
+    assert response.citation_keys == [item.citation_key for item in evidence]
+    assert len(response.claims) == 50
+    for item in evidence:
+        claims = [claim for claim in response.claims if claim.subject_id == item.job_id]
+        assert 6 <= len(claims) <= 7
+        assert {"JOB_TITLE", "COMPANY_NAME", "LOCATION"} <= {claim.type for claim in claims}
+        assert all(claim.citation_keys == [item.citation_key] for claim in claims)
 
 
 def test_final_output_and_repair_validation_log_safe_field_paths(caplog) -> None:

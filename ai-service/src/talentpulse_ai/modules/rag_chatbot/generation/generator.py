@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+from itertools import islice, zip_longest
 from time import monotonic
 from typing import Final, Literal, cast
 from uuid import UUID
@@ -68,6 +69,7 @@ from talentpulse_ai.modules.rag_chatbot.generation.prompt_builder import (
     render_generation_prompt as render_generation_prompt,
 )
 from talentpulse_ai.modules.rag_chatbot.schemas import (
+    MAX_GENERATION_CLAIMS,
     AgentAnswer,
     AgentCvAnswer,
     AnswerBlock,
@@ -308,13 +310,20 @@ class GenerationService:
             next(key for key, job_id in citation_jobs.items() if job_id == job.job_id)
             for job in mentioned_jobs
         ]
+        claims_by_job = [
+            GenerationService._canonical_job_claims(job, citation)
+            for job, citation in zip(mentioned_jobs, citations, strict=True)
+        ]
+        claims = [claim for job_claims in claims_by_job for claim in job_claims]
+        if request.intent == "JOB_SEARCH" and len(claims) > MAX_GENERATION_CLAIMS:
+            # Give each cited job a share before adding more facts for any one job.
+            interleaved = (
+                claim for row in zip_longest(*claims_by_job) for claim in row if claim is not None
+            )
+            claims = list(islice(interleaved, MAX_GENERATION_CLAIMS))
         candidate = ProviderGeneration(
             answer_blocks=answer.answer_blocks,
-            claims=[
-                claim
-                for job, citation in zip(mentioned_jobs, citations, strict=True)
-                for claim in GenerationService._canonical_job_claims(job, citation)
-            ],
+            claims=claims,
             citation_keys=citations,
             referenced_job_ids=[job.job_id for job in mentioned_jobs],
         )

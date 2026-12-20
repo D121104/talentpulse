@@ -331,9 +331,12 @@ class TypedClaim(StrictModel):
     )
 
 
+MAX_GENERATION_CLAIMS = 50
+
+
 class ProviderGeneration(StrictModel):
     answer_blocks: list[AnswerBlock] = Field(max_length=20)
-    claims: list[TypedClaim] = Field(max_length=50)
+    claims: list[TypedClaim] = Field(max_length=MAX_GENERATION_CLAIMS)
     citation_keys: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
         default_factory=list, max_length=50
     )
@@ -363,7 +366,7 @@ class RagGenerateResponse(StrictModel):
     client_message_id: UuidValue
     answer_status: Literal["COMPLETE", "DEGRADED", "NO_EVIDENCE"]
     answer_blocks: list[AnswerBlock] = Field(max_length=20)
-    claims: list[TypedClaim] = Field(max_length=50)
+    claims: list[TypedClaim] = Field(max_length=MAX_GENERATION_CLAIMS)
     citation_keys: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(max_length=50)
     referenced_job_ids: list[UuidValue] = Field(max_length=20)
     filters: StructuredFilterState
