@@ -414,6 +414,18 @@ def test_bedrock_cohere_embed_v4_passes_dimensions_and_right_truncation() -> Non
     }
 
 
+def test_bedrock_cohere_embed_v4_parses_embeddings_by_type_response() -> None:
+    class Client:
+        def invoke_model(self, **kwargs: object) -> object:
+            del kwargs
+            response = {"embeddings": {"float": [[0.1, 0.2]]}}
+            return {"body": BytesIO(json.dumps(response).encode())}
+
+    adapter = CohereEmbeddingAdapter(Client(), "global.cohere.embed-v4:0", dimensions=2)
+
+    assert adapter.embed_query("candidate query") == [0.1, 0.2]
+
+
 def test_qdrant_adapter_search_filters_to_configured_index_version() -> None:
     current_job_id = uuid4()
     demo_job_id = uuid4()

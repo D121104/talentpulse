@@ -116,7 +116,9 @@ class CohereEmbeddingAdapter:
             response = _response_body(raw_response) if bedrock_hosted else raw_response
             raw: object = getattr(response, "embeddings", response)
             if isinstance(raw, Mapping):
-                raw = raw.get("float", raw.get("embeddings"))
+                raw = raw.get("embeddings", raw)
+                if isinstance(raw, Mapping):
+                    raw = raw.get("float", raw)
             if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)) or not raw:
                 raise ValueError("embedding response is not a vector list")
             first = raw[0]
