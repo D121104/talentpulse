@@ -35,7 +35,7 @@ class JobSearchGroundingReview(StrictModel):
 
 class JobSearchExplanation(StrictModel):
     answer_blocks: Annotated[list[AnswerBlock], Field(min_length=1, max_length=8)]
-    selected_job_ids: Annotated[list[UuidValue], Field(max_length=8)]
+    selected_job_ids: Annotated[list[UuidValue], Field(max_length=3)]
 
 
 _QA_TEMPLATE: Final = (
@@ -81,9 +81,10 @@ _JOB_SEARCH_INSTRUCTIONS: Final = (
 )
 _JOB_SEARCH_SELECTION_INSTRUCTIONS: Final = (
     "Application-controlled output contract: return ONLY answer_blocks and selected_job_ids. "
-    "selected_job_ids is a bounded selection of exact job_id values from the supplied jobs. "
-    "Select only jobs actually discussed, not all context jobs. Never return claims, citation_keys "
-    "or referenced_job_ids; the application attaches those from canonical evidence. "
+    "selected_job_ids is a selection of at most three exact job_id values from the supplied jobs. "
+    "Select up to three most relevant jobs actually discussed, not all context jobs. "
+    "Never return claims, citation_keys or referenced_job_ids; the application attaches those "
+    "from canonical evidence. "
     "When refusing, return only REFUSAL blocks and selected_job_ids=[]."
 )
 

@@ -1841,7 +1841,9 @@ def test_search_selection_keeps_factual_gate_and_allows_qualified_inference(text
     assert provider.selection_schema["properties"]["selected_job_ids"]["items"]["enum"] == [
         str(item["job_id"])
     ]
+    assert provider.selection_schema["properties"]["selected_job_ids"]["maxItems"] == 3
     assert "No description or requirements are supplied" in provider.prompts[0]
+    assert "up to three most relevant jobs" in provider.prompts[0]
     assert "Salary has NO period" in provider.prompts[0]
     assert "search preference, NOT a CV" in provider.prompts[0]
     assert "Allow tentative recommendations" in provider.review_prompts[0]
@@ -1849,6 +1851,50 @@ def test_search_selection_keeps_factual_gate_and_allows_qualified_inference(text
     if not supported:
         assert "Remove unsupported salary" in provider.prompts[1]
         assert text not in "\n".join(block.text for block in result.answer_blocks)
+
+
+def test_search_selection_caps_canonical_claims_for_many_retrieved_jobs():
+    jobs = [
+        {
+            **job(),
+            "title": f"Spring Boot Backend {index}",
+            "level": "Senior",
+            "salary": {"amount": 45000, "currency": "VND"},
+            "skills": [f"skill-{skill}" for skill in range(8)],
+            "start_date": "2026-01-01T00:00:00Z",
+            "end_date": "2026-12-31T00:00:00Z",
+        }
+        for index in range(8)
+    ]
+    request = generate_request(
+        jobs=jobs,
+        evidence=[
+            {
+                "job_id": item["job_id"],
+                "rank": index + 1,
+                "score": 0.9 - index / 100,
+                "citation_key": f"job-{index + 1}",
+            }
+            for index, item in enumerate(jobs)
+        ],
+    )
+    selected_ids = [str(item["job_id"]) for item in jobs[:3]]
+    provider = SelectionProvider(
+        [
+            {
+                "answer_blocks": [{"kind": "INFERENCE", "text": "Here are three matching roles."}],
+                "selected_job_ids": selected_ids,
+            }
+        ],
+        grounding={"all_assertions_supported": True},
+    )
+
+    result = GenerationService(provider).generate(request)
+
+    assert result.source == "llm"
+    assert result.referenced_job_ids == [item["job_id"] for item in jobs[:3]]
+    assert len(result.claims) == 42
+    assert provider.selection_schema["properties"]["selected_job_ids"]["maxItems"] == 3
 
 
 @pytest.mark.parametrize("selection", ["invented", "duplicate", "empty", "forged_citation"])
