@@ -4,6 +4,7 @@ import {
   SEED_JOBS,
   SEED_ONLINE_CVS,
   SEED_PACKAGES,
+  SEED_SKILLS,
   SEED_USERS,
   formatSeedJobDescription,
 } from '../../src/scripts/seed-production.data';
@@ -14,6 +15,7 @@ import {
 import { PaymentBillingCycle } from '../../src/payments/entities/payment-order.entity';
 import { Company } from '../../src/companies/entities/company.entity';
 import { User, PremiumPlan } from '../../src/users/entities/user.entity';
+import { Skill } from '../../src/skills/entities/skill.entity';
 import { Job } from '../../src/jobs/entities/job.entity';
 import { OnlineCV } from '../../src/online-cvs/entities/online-cv.entity';
 import { JobIndexOutbox } from '../../src/job-indexing/entities/job-index-outbox.entity';
@@ -28,6 +30,7 @@ function createInMemoryManager() {
     [PremiumPackage, []],
     [Company, []],
     [User, []],
+    [Skill, []],
     [Job, []],
     [OnlineCV, []],
     [JobIndexOutbox, []],
@@ -46,6 +49,9 @@ function createInMemoryManager() {
     }
     if (clause === 'LOWER(TRIM(u.email)) = :email') {
       return norm(row.email) === norm(params.email);
+    }
+    if (clause === 'LOWER(TRIM(s.name)) = :name') {
+      return norm(row.name) === norm(params.name);
     }
     if (clause === "j.company->>'_id' = :companyId") {
       return row.company?._id === params.companyId;
@@ -162,6 +168,19 @@ describe('seed-production dataset & idempotency', () => {
       expect(count).toBeGreaterThanOrEqual(1);
     }
 
+    // Master Skills dictionary consistency: unique uppercase names covering every job skill & valid job levels
+    expect(SEED_SKILLS.length).toBeGreaterThanOrEqual(250);
+    expect(new Set(SEED_SKILLS.map((s) => s.trim().toUpperCase())).size).toBe(
+      SEED_SKILLS.length,
+    );
+    const skillSet = new Set(SEED_SKILLS);
+    for (const job of SEED_JOBS) {
+      expect(job.level).not.toBe('MID');
+      for (const s of job.skills) {
+        expect(skillSet.has(s.trim().toUpperCase())).toBe(true);
+      }
+    }
+
     const allCategories = new Set(SEED_JOBS.flatMap((j) => j.categories));
     for (const expectedCategory of [
       'Bảo hiểm',
@@ -267,6 +286,7 @@ describe('seed-production dataset & idempotency', () => {
     expect(first.packagesCreated).toBe(7);
     expect(first.companiesCreated).toBe(30);
     expect(first.usersCreated).toBe(37);
+    expect(first.skillsCreated).toBe(SEED_SKILLS.length);
     expect(first.jobsCreated).toBe(90);
     expect(first.onlineCvsCreated).toBe(4);
     expect(first.outboxQueued).toBe(90);
@@ -289,6 +309,8 @@ describe('seed-production dataset & idempotency', () => {
     expect(second.companiesReused).toBe(30);
     expect(second.usersCreated).toBe(0);
     expect(second.usersReused).toBe(37);
+    expect(second.skillsCreated).toBe(0);
+    expect(second.skillsReused).toBe(SEED_SKILLS.length);
     expect(second.jobsCreated).toBe(0);
     expect(second.jobsReused).toBe(90);
     expect(second.onlineCvsCreated).toBe(0);
@@ -375,6 +397,12 @@ describe('seed-production dataset & idempotency', () => {
       isDeleted: false,
     });
 
+    // Existing skills in prod (e.g. JAVA, PYTHON) must be reused case-insensitively
+    stores.get(Skill)!.push(
+      { _id: 'prod-skill-java', name: 'java', isDeleted: false },
+      { _id: 'prod-skill-python', name: 'PYTHON', isDeleted: false },
+    );
+
     const summary = await seedProductionDatabase(manager, {
       adminPassword: 'AdminStrongPassword!1',
       demoPassword: 'DemoStrongPassword!1',
@@ -388,6 +416,8 @@ describe('seed-production dataset & idempotency', () => {
     expect(summary.companiesCreated).toBe(28);
     expect(summary.usersReused).toBe(2);
     expect(summary.usersCreated).toBe(35);
+    expect(summary.skillsReused).toBe(2);
+    expect(summary.skillsCreated).toBe(SEED_SKILLS.length - 2);
     expect(summary.jobsReused).toBe(1);
     expect(summary.jobsCreated).toBe(89);
 

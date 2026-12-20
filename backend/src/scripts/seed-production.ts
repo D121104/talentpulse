@@ -9,6 +9,7 @@ import { createDataSourceOptions } from '../database/data-source-options';
 import { configurePostgresUtcParsers } from '../database/pg-type-parsers';
 import { Company } from '../companies/entities/company.entity';
 import { Job } from '../jobs/entities/job.entity';
+import { Skill } from '../skills/entities/skill.entity';
 import { User } from '../users/entities/user.entity';
 import { PremiumPackage } from '../payments/entities/premium-package.entity';
 import {
@@ -27,6 +28,7 @@ import {
   SEED_JOBS,
   SEED_ONLINE_CVS,
   SEED_PACKAGES,
+  SEED_SKILLS,
   SEED_USERS,
   formatSeedJobDescription,
 } from './seed-production.data';
@@ -45,6 +47,8 @@ export interface SeedExecutionSummary {
   companiesReused: number;
   usersCreated: number;
   usersReused: number;
+  skillsCreated: number;
+  skillsReused: number;
   jobsCreated: number;
   jobsReused: number;
   onlineCvsCreated: number;
@@ -91,6 +95,7 @@ export async function seedProductionDatabase(
   const packageRepo = manager.getRepository(PremiumPackage);
   const companyRepo = manager.getRepository(Company);
   const userRepo = manager.getRepository(User);
+  const skillRepo = manager.getRepository(Skill);
   const jobRepo = manager.getRepository(Job);
   const onlineCvRepo = manager.getRepository(OnlineCV);
   const outboxRepo = manager.getRepository(JobIndexOutbox);
@@ -102,6 +107,8 @@ export async function seedProductionDatabase(
     companiesReused: 0,
     usersCreated: 0,
     usersReused: 0,
+    skillsCreated: 0,
+    skillsReused: 0,
     jobsCreated: 0,
     jobsReused: 0,
     onlineCvsCreated: 0,
@@ -264,6 +271,33 @@ export async function seedProductionDatabase(
     usersById.set(userSpec._id, user);
     if (userSpec.companyId && !hrByCompanySeedId.has(userSpec.companyId)) {
       hrByCompanySeedId.set(userSpec.companyId, user);
+    }
+  }
+
+  // 3b. Master Skills dictionary: match case-insensitively (incl. soft-deleted) to stay consistent with all job skills.
+  for (const rawSkill of SEED_SKILLS) {
+    const normalizedName = rawSkill.trim().toUpperCase();
+    if (!normalizedName) continue;
+
+    let skill = await skillRepo
+      .createQueryBuilder('s')
+      .withDeleted()
+      .where('LOWER(TRIM(s.name)) = :name', {
+        name: normalizeText(normalizedName),
+      })
+      .getOne();
+
+    if (!skill) {
+      skill = await skillRepo.save(
+        skillRepo.create({
+          name: normalizedName,
+          isDeleted: false,
+          createdBy: { _id: 'system', email: 'system@talentpulse.vn' },
+        }),
+      );
+      summary.skillsCreated += 1;
+    } else {
+      summary.skillsReused += 1;
     }
   }
 
@@ -481,7 +515,7 @@ async function main(): Promise<void> {
       seedProductionDatabase(manager, { adminPassword, demoPassword }),
     );
     process.stdout.write(
-      `Seed complete: packages+${summary.packagesCreated}(reused ${summary.packagesReused}), companies+${summary.companiesCreated}(reused ${summary.companiesReused}), users+${summary.usersCreated}(reused ${summary.usersReused}), jobs+${summary.jobsCreated}(reused ${summary.jobsReused}), onlineCvs+${summary.onlineCvsCreated}(reused ${summary.onlineCvsReused}), outbox+${summary.outboxQueued}.\n`,
+      `Seed complete: packages+${summary.packagesCreated}(reused ${summary.packagesReused}), companies+${summary.companiesCreated}(reused ${summary.companiesReused}), users+${summary.usersCreated}(reused ${summary.usersReused}), skills+${summary.skillsCreated}(reused ${summary.skillsReused}), jobs+${summary.jobsCreated}(reused ${summary.jobsReused}), onlineCvs+${summary.onlineCvsCreated}(reused ${summary.onlineCvsReused}), outbox+${summary.outboxQueued}.\n`,
     );
 
     try {

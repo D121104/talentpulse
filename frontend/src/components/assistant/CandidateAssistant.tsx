@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -284,6 +284,21 @@ export default function CandidateAssistant() {
     setQuota(null);
   }, [authIdentity]);
 
+  const refreshQuota = useCallback(
+    (token: string, expectedIdentity: string) => {
+      return assistantApi
+        .quota(token)
+        .then((currentQuota) => {
+          if (identityRef.current === expectedIdentity) {
+            setQuota(currentQuota);
+          }
+          return currentQuota;
+        })
+        .catch(() => undefined);
+    },
+    [],
+  );
+
   useEffect(() => {
     if (!isOpen || !accessToken || !isCandidate) return;
     let active = true;
@@ -390,6 +405,7 @@ export default function CandidateAssistant() {
           },
         ].slice(-MAX_HISTORY),
       );
+      void refreshQuota(accessToken, requestIdentity);
     } catch (requestError) {
       if (identityRef.current !== requestIdentity) return;
       const errorCode = getAssistantErrorCode(requestError);
@@ -402,14 +418,19 @@ export default function CandidateAssistant() {
           if (identityRef.current === requestIdentity) setCvOptions([]);
         });
       }
+      if (errorCode !== "AI_CONSENT_REQUIRED" && !isAssistantUnavailable(requestError)) {
+        void refreshQuota(accessToken, requestIdentity);
+      }
       setError(
         errorCode === "AI_CONSENT_REQUIRED"
           ? "Đồng ý trợ lý AI không còn hiệu lực. Hãy kiểm tra lại phần quản lý CV."
-          : errorCode === "CV_NOT_READY"
-            ? "CV chưa có nội dung đọc được để phân tích. Với CV online, hãy bổ sung nội dung; với tệp tải lên, hãy kiểm tra trạng thái xử lý tại Quản lý CV."
-            : isAssistantUnavailable(requestError)
-              ? "Trợ lý AI chưa được bật ở môi trường này."
-              : "Không thể kết nối trợ lý AI. Bạn có thể thử lại.",
+          : errorCode === "AI_DAILY_QUOTA_EXCEEDED"
+            ? "Bạn đã dùng hết hạn mức trợ lý AI hôm nay. Hãy quay lại vào ngày mai hoặc nâng cấp gói."
+            : errorCode === "CV_NOT_READY"
+              ? "CV chưa có nội dung đọc được để phân tích. Với CV online, hãy bổ sung nội dung; với tệp tải lên, hãy kiểm tra trạng thái xử lý tại Quản lý CV."
+              : isAssistantUnavailable(requestError)
+                ? "Trợ lý AI chưa được bật ở môi trường này."
+                : "Không thể kết nối trợ lý AI. Bạn có thể thử lại.",
       );
     } finally {
       if (identityRef.current === requestIdentity) setIsLoading(false);

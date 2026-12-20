@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /**
- * Comprehensive Core-Modules E2E API Suite (>=90% endpoint coverage)
+ * Comprehensive Core + Admin/Moderation E2E API Suite (>=95% endpoint coverage)
  * Scope: Auth, Users, Skills, Companies, Jobs & Search/Map, SavedJobs, OnlineCVs,
  *        CandidateCareerProfile, UserCVs, Files, Applications, Interviews,
- *        CandidateAccess/Views, Chat, Notifications, Subscribers, AI Consent/Assistant gating.
- * Excludes: Payments, Admin-only management, Email/OTP/Google OAuth flows, real LLM calls, /metrics.
+ *        CandidateAccess/Views, Chat, Notifications, Subscribers, AI Consent/Assistant gating,
+ *        plus Admin Dashboard/Management & Company/Job Moderation workflows.
+ * Excludes: PayOS checkout/webhook mutations, Email/OTP/Google OAuth flows, real LLM calls, /metrics.
  *
  * Usage:
  *   node tests/e2e/core-modules-e2e.mjs
@@ -13,9 +14,10 @@
 
 const BASE_URL = (process.env.BASE_URL || 'https://talentpulse.dynamis-t100.io.vn/api/v1').replace(/\/$/, '');
 const PASSWORD = process.env.TEST_PASSWORD || 'test123456';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || PASSWORD;
 const RUN_TAG = `E2E_${Date.now().toString(36)}`;
 
-// Exact manifest of in-scope core endpoints (155 endpoints)
+// Exact manifest of in-scope endpoints (185 endpoints)
 const IN_SCOPE_ENDPOINTS = [
   // App & Health (3)
   'GET /',
@@ -28,30 +30,43 @@ const IN_SCOPE_ENDPOINTS = [
   'GET /auth/account',
   'POST /auth/refresh',
   'POST /auth/logout',
-  // Users non-admin (12)
+  // Users (19)
+  'POST /users',
   'GET /users',
   'GET /users/:id',
   'PATCH /users/me/profile',
   'PATCH /users/:id',
+  'DELETE /users/:id',
   'POST /users/change-password',
   'GET /users/record/count',
   'POST /users/hrs/remove-from-company',
   'POST /users/leave-company',
+  'POST /users/:id/lock',
+  'POST /users/:id/unlock',
+  'GET /users/admin/candidates',
+  'POST /users/:id/approve-hr',
+  'GET /users/admin/pending-hrs',
   'POST /users/candidate/boost-profile',
   'GET /users/candidate/boost-status',
   'GET /users/candidate/settings',
   'PATCH /users/candidate/settings',
   'GET /users/me/entitlements',
-  // Skills read (2)
+  // Skills (5)
+  'POST /skills',
   'GET /skills',
   'GET /skills/:id',
-  // Companies non-admin (15)
+  'PATCH /skills/:id',
+  'DELETE /skills/:id',
+  // Companies + Trust Rating (19)
   'POST /companies',
   'GET /companies',
   'GET /companies/hr/dashboard-stats',
   'GET /companies/top-hiring',
+  'GET /companies/:id/trust-rating',
+  'POST /companies/:id/trust-rating',
   'GET /companies/:id',
   'PATCH /companies/:id',
+  'DELETE /companies/:id',
   'POST /companies/follow',
   'POST /companies/unfollow',
   'GET /companies/record/count',
@@ -62,7 +77,7 @@ const IN_SCOPE_ENDPOINTS = [
   'POST /companies/:id/reject-hr/:userId',
   'GET /companies/:id/pending-hrs',
   'GET /companies/:id/is-creator',
-  // Jobs (18)
+  // Jobs + Report (19)
   'POST /jobs',
   'GET /jobs/landing-popular',
   'GET /jobs/recommended',
@@ -74,6 +89,7 @@ const IN_SCOPE_ENDPOINTS = [
   'GET /jobs/:id',
   'GET /jobs/:id/applicant-count-status',
   'POST /jobs/:id/unlock-applicant-count',
+  'POST /jobs/:id/report',
   'PATCH /jobs/:id',
   'PATCH /jobs/:id/boost',
   'PATCH /jobs/:id/unboost',
@@ -107,7 +123,7 @@ const IN_SCOPE_ENDPOINTS = [
   'PATCH /online-cvs/:id',
   'POST /online-cvs/:id/export',
   'DELETE /online-cvs/:id',
-  // User CVs non-admin (8)
+  // User CVs (9)
   'POST /user-cvs',
   'GET /user-cvs',
   'GET /user-cvs/for-application',
@@ -116,6 +132,7 @@ const IN_SCOPE_ENDPOINTS = [
   'PATCH /user-cvs/:id/set-primary',
   'PATCH /user-cvs/:id/searchable',
   'DELETE /user-cvs/:id',
+  'GET /user-cvs/admin/user/:userId',
   // Files (2)
   'POST /files/upload',
   'POST /files/upload-image',
@@ -191,6 +208,22 @@ const IN_SCOPE_ENDPOINTS = [
   'PATCH /ai/candidate-assistant/sessions/:id/archive',
   'GET /ai/candidate-assistant/sessions/:id/messages',
   'POST /ai/candidate-assistant/sessions/:id/messages',
+  // Admin & Moderation (10)
+  'GET /admin/dashboard/stats',
+  'GET /admin/jobs',
+  'PATCH /admin/jobs/:id/toggle-active',
+  'PATCH /admin/companies/:id/toggle-active',
+  'GET /admin/moderation/summary',
+  'GET /admin/moderation/alerts',
+  'POST /admin/moderation/alerts/:alertId/resolve',
+  'GET /admin/companies/:id/feedbacks',
+  'PATCH /admin/companies/:id/feedbacks/:userId/toggle-hide',
+  'GET /admin/audit-logs',
+  // Admin Payments Read-Only (4)
+  'GET /payments/admin/packages',
+  'GET /payments/admin/transactions',
+  'GET /payments/admin/subscriptions',
+  'GET /payments/admin/stats',
 ];
 
 const coveredEndpoints = new Set();
@@ -328,7 +361,7 @@ async function main() {
   // ---------------------------------------------------------------------------
   // 2. AUTH & RBAC LOGIN MATRIX
   // ---------------------------------------------------------------------------
-  let candFree, candFree2, candPro1, candPro2, hrFree, hrViettel, hrFpt;
+  let candFree, candFree2, candPro1, candPro2, hrFree, hrViettel, hrFpt, adminUser;
 
   await runCase('Auth', 'Invalid password returns 401', async () => {
     const r = await req('POST', '/auth/login', {
@@ -366,7 +399,8 @@ async function main() {
   hrFree = await login('hr.zalopay@talentpulse.vn');
   hrViettel = await login('hr.viettel@talentpulse.vn');
   hrFpt = await login('hr.fpt@talentpulse.vn');
-  record('Auth', 'All 7 test accounts logged in (Cand Free/Pro, HR Free/Pro)', true);
+  adminUser = await login('admin@talentpulse.vn', ADMIN_PASSWORD);
+  record('Auth', 'All 8 test accounts logged in (Cand Free/Pro, HR Free/Pro, Admin)', true);
 
   await runCase('Auth', 'Authenticated GET /auth/account returns user profile', async () => {
     const r = await req('GET', '/auth/account', { token: candPro1.token, endpointPattern: 'GET /auth/account' });
@@ -2000,6 +2034,397 @@ async function main() {
       endpointPattern: 'POST /ai/candidate-assistant/sessions/:id/messages',
     });
     if (![400, 403, 404].includes(rPostMsgBad.status)) return `Bad assistant message expected 400/403/404, got ${rPostMsgBad.status}`;
+
+    return true;
+  });
+
+  // ---------------------------------------------------------------------------
+  // 12. ADMIN GOVERNANCE & MODERATION SUITE
+  // ---------------------------------------------------------------------------
+  await runCase('Admin/RBAC', 'Candidate & HR blocked from Admin dashboard, moderation, user lock & payment admin APIs (403)', async () => {
+    const adminGets = [
+      ['/admin/dashboard/stats', 'GET /admin/dashboard/stats'],
+      ['/admin/jobs', 'GET /admin/jobs'],
+      ['/admin/moderation/summary', 'GET /admin/moderation/summary'],
+      ['/admin/moderation/alerts', 'GET /admin/moderation/alerts'],
+      ['/admin/audit-logs', 'GET /admin/audit-logs'],
+      ['/users/admin/candidates', 'GET /users/admin/candidates'],
+      ['/users/admin/pending-hrs', 'GET /users/admin/pending-hrs'],
+      [`/user-cvs/admin/user/${candFree.user._id}`, 'GET /user-cvs/admin/user/:userId'],
+      ['/payments/admin/packages', 'GET /payments/admin/packages'],
+      ['/payments/admin/transactions', 'GET /payments/admin/transactions'],
+      ['/payments/admin/subscriptions', 'GET /payments/admin/subscriptions'],
+      ['/payments/admin/stats', 'GET /payments/admin/stats'],
+    ];
+
+    for (const [path, ep] of adminGets) {
+      const rCand = await req('GET', path, { token: candFree.token, endpointPattern: ep });
+      if (rCand.status !== 403) return `Candidate ${path} expected 403, got ${rCand.status}`;
+      const rHr = await req('GET', path, { token: hrFree.token });
+      if (rHr.status !== 403) return `HR ${path} expected 403, got ${rHr.status}`;
+      const rAdmin = await req('GET', path, { token: adminUser.token, endpointPattern: ep });
+      const chk = assertStatus(rAdmin, 200, `Admin ${path}`);
+      if (chk !== true) return chk;
+    }
+
+    const rCandDeleteCo = await req('DELETE', '/companies/00000000-0000-4000-8000-000000000001', {
+      token: candFree.token,
+      endpointPattern: 'DELETE /companies/:id',
+    });
+    if (rCandDeleteCo.status !== 403) return `Candidate DELETE /companies/:id expected 403, got ${rCandDeleteCo.status}`;
+
+    return true;
+  });
+
+  await runCase('Admin/Users+Skills', 'Admin temp user CRUD + lock/unlock/approve-hr guard + temp skill CRUD', async () => {
+    const tempEmail = `e2e.admin.${RUN_TAG.toLowerCase()}@talentpulse.vn`;
+    const rCreateUser = await req('POST', '/users', {
+      token: adminUser.token,
+      body: {
+        email: tempEmail,
+        password: PASSWORD,
+        name: `E2E Temp User ${RUN_TAG}`,
+        role: 'USER',
+      },
+      endpointPattern: 'POST /users',
+    });
+    let chk = assertStatus(rCreateUser, [200, 201], 'Admin create user');
+    if (chk !== true) return chk;
+    const tempUserId = extractData(rCreateUser)?._id;
+    if (!tempUserId) return 'Missing _id from POST /users';
+    addCleanup(`Delete temp Admin user ${tempUserId}`, async () => {
+      await req('DELETE', `/users/${tempUserId}`, {
+        token: adminUser.token,
+        endpointPattern: 'DELETE /users/:id',
+      });
+    });
+
+    // Temp user can login before lock
+    const rLoginOk = await req('POST', '/auth/login', {
+      body: { email: tempEmail, password: PASSWORD },
+      endpointPattern: 'POST /auth/login',
+    });
+    chk = assertStatus(rLoginOk, [200, 201], 'Temp user login before lock');
+    if (chk !== true) return chk;
+
+    // Candidate cannot lock user
+    const rCandLock = await req('POST', `/users/${tempUserId}/lock`, {
+      token: candFree.token,
+      body: { reason: 'Unauthorized' },
+      endpointPattern: 'POST /users/:id/lock',
+    });
+    if (rCandLock.status !== 403) return `Candidate lock user expected 403, got ${rCandLock.status}`;
+
+    // Admin locks user -> login rejected (403) -> Admin unlocks -> login works again
+    const rLock = await req('POST', `/users/${tempUserId}/lock`, {
+      token: adminUser.token,
+      body: { reason: 'E2E lock verification' },
+      endpointPattern: 'POST /users/:id/lock',
+    });
+    chk = assertStatus(rLock, [200, 201], 'Admin lock user');
+    if (chk !== true) return chk;
+
+    const rLoginLocked = await req('POST', '/auth/login', {
+      body: { email: tempEmail, password: PASSWORD },
+    });
+    if (![401, 403].includes(rLoginLocked.status)) {
+      return `Locked user login expected 401/403, got ${rLoginLocked.status}`;
+    }
+
+    const rUnlock = await req('POST', `/users/${tempUserId}/unlock`, {
+      token: adminUser.token,
+      endpointPattern: 'POST /users/:id/unlock',
+    });
+    chk = assertStatus(rUnlock, [200, 201], 'Admin unlock user');
+    if (chk !== true) return chk;
+
+    const rApproveNonHr = await req('POST', `/users/${tempUserId}/approve-hr`, {
+      token: adminUser.token,
+      endpointPattern: 'POST /users/:id/approve-hr',
+    });
+    if (rApproveNonHr.status !== 400) {
+      return `approve-hr on USER expected 400, got ${rApproveNonHr.status}`;
+    }
+
+    // Admin Skills CRUD
+    const rCreateSkill = await req('POST', '/skills', {
+      token: adminUser.token,
+      body: { name: `E2E_Skill_${RUN_TAG}` },
+      endpointPattern: 'POST /skills',
+    });
+    chk = assertStatus(rCreateSkill, [200, 201], 'Admin create skill');
+    if (chk !== true) return chk;
+    const tempSkillId = extractData(rCreateSkill)?._id;
+    if (!tempSkillId) return 'Missing _id from POST /skills';
+    addCleanup(`Delete temp skill ${tempSkillId}`, async () => {
+      await req('DELETE', `/skills/${tempSkillId}`, {
+        token: adminUser.token,
+        endpointPattern: 'DELETE /skills/:id',
+      });
+    });
+
+    const rPatchSkill = await req('PATCH', `/skills/${tempSkillId}`, {
+      token: adminUser.token,
+      body: { name: `E2E_Skill_Updated_${RUN_TAG}` },
+      endpointPattern: 'PATCH /skills/:id',
+    });
+    chk = assertStatus(rPatchSkill, 200, 'Admin update skill');
+    if (chk !== true) return chk;
+
+    return true;
+  });
+
+  await runCase('Moderation/Company', '5 low trust ratings escalate CRITICAL alert WITHOUT auto-lock, feedback toggle-hide & Admin manual lock/unlock', async () => {
+    const compName = `E2E Moderation Co ${RUN_TAG}`;
+    const rCo = await req('POST', '/companies', {
+      token: adminUser.token,
+      body: {
+        name: compName,
+        description: `Temporary moderation test company ${RUN_TAG}`,
+        address: 'Hà Nội',
+        isActive: true,
+      },
+      endpointPattern: 'POST /companies',
+    });
+    let chk = assertStatus(rCo, [200, 201], 'Admin create temp company');
+    if (chk !== true) return chk;
+    const tempCompanyId = extractData(rCo)?._id;
+    if (!tempCompanyId) return 'Missing _id from POST /companies';
+
+    addCleanup(`Delete temp company ${tempCompanyId}`, async () => {
+      await req('DELETE', `/companies/${tempCompanyId}`, {
+        token: adminUser.token,
+        endpointPattern: 'DELETE /companies/:id',
+      });
+    });
+
+    // HR rating own company blocked (403)
+    const ownCoId = hrViettel.user?.company?._id;
+    if (ownCoId) {
+      const rSelfRate = await req('POST', `/companies/${ownCoId}/trust-rating`, {
+        token: hrViettel.token,
+        body: { rating: 5, comment: 'Self rate test' },
+        endpointPattern: 'POST /companies/:id/trust-rating',
+      });
+      if (rSelfRate.status !== 403) return `HR self-rate own company expected 403, got ${rSelfRate.status}`;
+    }
+
+    // 5 users submit 1-star ratings on tempCompanyId
+    const voters = [candFree, candFree2, candPro1, candPro2, hrFpt];
+    let lastTrustRes;
+    for (let i = 0; i < voters.length; i++) {
+      lastTrustRes = await req('POST', `/companies/${tempCompanyId}/trust-rating`, {
+        token: voters[i].token,
+        body: { rating: 1, comment: `E2E low trust ${RUN_TAG} #${i + 1}` },
+        endpointPattern: 'POST /companies/:id/trust-rating',
+      });
+      chk = assertStatus(lastTrustRes, [200, 201], `Trust rating #${i + 1}`);
+      if (chk !== true) return chk;
+    }
+
+    const rTrustGet = await req('GET', `/companies/${tempCompanyId}/trust-rating`, {
+      token: candFree.token,
+      endpointPattern: 'GET /companies/:id/trust-rating',
+    });
+    chk = assertStatus(rTrustGet, 200, 'GET trust-rating');
+    if (chk !== true) return chk;
+    const trustData = extractData(rTrustGet);
+    if (trustData?.totalVotes !== 5 || trustData?.lowRatingCount !== 5 || trustData?.avgRating !== 1) {
+      return `Unexpected trust summary: ${JSON.stringify(trustData)}`;
+    }
+
+    // Crucial: Company MUST still be active (no auto-lock)
+    const rCoCheck1 = await req('GET', `/companies/${tempCompanyId}`, { token: adminUser.token });
+    if (extractData(rCoCheck1)?.isActive !== true) {
+      return 'Company should NOT auto-lock after 5 low ratings';
+    }
+
+    // Admin inspects alerts & feedbacks
+    const rAlerts = await req('GET', `/admin/moderation/alerts?alertKind=LOW_COMPANY_RATING&resolutionStatus=PENDING&search=${encodeURIComponent(compName)}`, {
+      token: adminUser.token,
+      endpointPattern: 'GET /admin/moderation/alerts',
+    });
+    chk = assertStatus(rAlerts, 200, 'Admin list LOW_COMPANY_RATING alerts');
+    if (chk !== true) return chk;
+    const compAlert = (extractData(rAlerts)?.result || []).find((a) => a.targetId === tempCompanyId);
+    if (!compAlert) return `Expected PENDING LOW_COMPANY_RATING alert for ${tempCompanyId}`;
+    if (compAlert.severity !== 'CRITICAL') {
+      return `Expected CRITICAL severity on 5/5 low ratings, got ${compAlert.severity}`;
+    }
+
+    const rFeedbacks = await req('GET', `/admin/companies/${tempCompanyId}/feedbacks`, {
+      token: adminUser.token,
+      endpointPattern: 'GET /admin/companies/:id/feedbacks',
+    });
+    chk = assertStatus(rFeedbacks, 200, 'Admin get company feedbacks');
+    if (chk !== true) return chk;
+
+    const rToggleHide = await req('PATCH', `/admin/companies/${tempCompanyId}/feedbacks/${candFree.user._id}/toggle-hide`, {
+      token: adminUser.token,
+      endpointPattern: 'PATCH /admin/companies/:id/feedbacks/:userId/toggle-hide',
+    });
+    chk = assertStatus(rToggleHide, 200, 'Admin hide feedback');
+    if (chk !== true) return chk;
+    if (extractData(rToggleHide)?.hidden !== true) return 'Expected hidden=true after toggle-hide';
+
+    await req('PATCH', `/admin/companies/${tempCompanyId}/feedbacks/${candFree.user._id}/toggle-hide`, {
+      token: adminUser.token,
+      endpointPattern: 'PATCH /admin/companies/:id/feedbacks/:userId/toggle-hide',
+    });
+
+    // Admin manually locks via resolveAlert, then unlocks via toggle-active
+    const rResolveLock = await req('POST', `/admin/moderation/alerts/${compAlert._id}/resolve`, {
+      token: adminUser.token,
+      body: { action: 'LOCK_COMPANY', note: `E2E Admin lock ${RUN_TAG}` },
+      endpointPattern: 'POST /admin/moderation/alerts/:alertId/resolve',
+    });
+    chk = assertStatus(rResolveLock, [200, 201], 'Admin resolve LOCK_COMPANY');
+    if (chk !== true) return chk;
+
+    const rCoLocked = await req('GET', `/companies/${tempCompanyId}`, { token: adminUser.token });
+    if (extractData(rCoLocked)?.isActive !== false) {
+      return 'Expected company isActive=false after Admin LOCK_COMPANY';
+    }
+
+    const rCoUnlock = await req('PATCH', `/admin/companies/${tempCompanyId}/toggle-active`, {
+      token: adminUser.token,
+      body: { reason: `E2E Admin unlock ${RUN_TAG}` },
+      endpointPattern: 'PATCH /admin/companies/:id/toggle-active',
+    });
+    chk = assertStatus(rCoUnlock, 200, 'Admin toggle-active unlock company');
+    if (chk !== true) return chk;
+
+    const rCoUnlocked = await req('GET', `/companies/${tempCompanyId}`, { token: adminUser.token });
+    if (extractData(rCoUnlocked)?.isActive !== true) {
+      return 'Expected company isActive=true after toggle-active unlock';
+    }
+
+    return true;
+  });
+
+  await runCase('Moderation/Job', '3 job reports escalate CRITICAL alert WITHOUT auto-hide, Admin manually hides & restores job + audit log', async () => {
+    const modJobName = `E2E_ModJob_${RUN_TAG}`;
+    const rJobCreate = await req('POST', '/jobs', {
+      token: hrViettel.token,
+      body: {
+        name: modJobName,
+        skills: ['Java'],
+        company: {
+          _id: viettelCompanyId,
+          name: hrViettel.user.company?.name || 'Viettel Solutions',
+        },
+        location: 'Hà Nội',
+        salary: 20000000,
+        quantity: 1,
+        level: 'MIDDLE',
+        workingModel: 'HYBRID',
+        description: `<p>Temporary moderation test job ${RUN_TAG}</p>`,
+        startDate: new Date().toISOString(),
+        endDate: new Date(Date.now() + 7 * 86400000).toISOString(),
+        isActive: true,
+      },
+      endpointPattern: 'POST /jobs',
+    });
+    let chk = assertStatus(rJobCreate, [200, 201], 'HR create temp mod job');
+    if (chk !== true) return chk;
+    const tempModJobId = extractData(rJobCreate)?._id;
+    if (!tempModJobId) return 'Missing _id from POST /jobs';
+
+    addCleanup(`Delete temp mod job ${tempModJobId}`, async () => {
+      await req('DELETE', `/jobs/${tempModJobId}`, {
+        token: hrViettel.token,
+        endpointPattern: 'DELETE /jobs/:id',
+      });
+    });
+
+    // HR cannot report own company job
+    const rSelfReport = await req('POST', `/jobs/${tempModJobId}/report`, {
+      token: hrViettel.token,
+      body: { reason: 'SCAM_FEE', note: 'Self report test' },
+      endpointPattern: 'POST /jobs/:id/report',
+    });
+    if (rSelfReport.status !== 403) return `HR report own job expected 403, got ${rSelfReport.status}`;
+
+    // 3 distinct candidates report job
+    const reporters = [candFree, candFree2, candPro1];
+    for (let i = 0; i < reporters.length; i++) {
+      const rRep = await req('POST', `/jobs/${tempModJobId}/report`, {
+        token: reporters[i].token,
+        body: { reason: 'SCAM_FEE', note: `E2E scam report ${RUN_TAG} #${i + 1}` },
+        endpointPattern: 'POST /jobs/:id/report',
+      });
+      chk = assertStatus(rRep, [200, 201], `Job report #${i + 1}`);
+      if (chk !== true) return chk;
+    }
+
+    // Crucial: Job MUST remain active (no auto-hide)
+    const rJobCheck = await req('GET', `/jobs/${tempModJobId}`, { token: hrViettel.token });
+    if (extractData(rJobCheck)?.isActive !== true) {
+      return 'Job should NOT auto-hide after 3 reports';
+    }
+
+    // Admin jobs list reflects reportCount=3 & scamRiskScore=100
+    const rAdminJobs = await req('GET', `/admin/jobs?search=${encodeURIComponent(modJobName)}`, {
+      token: adminUser.token,
+      endpointPattern: 'GET /admin/jobs',
+    });
+    chk = assertStatus(rAdminJobs, 200, 'Admin list jobs');
+    if (chk !== true) return chk;
+    const foundAdminJob = (extractData(rAdminJobs)?.result || []).find((j) => j._id === tempModJobId);
+    if (!foundAdminJob || foundAdminJob.reportCount !== 3 || foundAdminJob.scamRiskScore !== 100) {
+      return `Expected reportCount=3 & scamRiskScore=100 in /admin/jobs, got ${JSON.stringify(foundAdminJob)}`;
+    }
+
+    // Admin fetches alert & resolves HIDE_JOB
+    const rJobAlerts = await req('GET', `/admin/moderation/alerts?alertKind=JOB_SCAM_REPORT&resolutionStatus=PENDING&search=${encodeURIComponent(modJobName)}`, {
+      token: adminUser.token,
+      endpointPattern: 'GET /admin/moderation/alerts',
+    });
+    chk = assertStatus(rJobAlerts, 200, 'Admin list JOB_SCAM_REPORT alerts');
+    if (chk !== true) return chk;
+    const jobAlert = (extractData(rJobAlerts)?.result || []).find((a) => a.targetId === tempModJobId);
+    if (!jobAlert) return `Expected PENDING JOB_SCAM_REPORT alert for ${tempModJobId}`;
+    if (jobAlert.severity !== 'CRITICAL') {
+      return `Expected CRITICAL severity after 3 job reports, got ${jobAlert.severity}`;
+    }
+
+    const rResolveHide = await req('POST', `/admin/moderation/alerts/${jobAlert._id}/resolve`, {
+      token: adminUser.token,
+      body: { action: 'HIDE_JOB', note: `E2E Admin hide job ${RUN_TAG}` },
+      endpointPattern: 'POST /admin/moderation/alerts/:alertId/resolve',
+    });
+    chk = assertStatus(rResolveHide, [200, 201], 'Admin resolve HIDE_JOB');
+    if (chk !== true) return chk;
+
+    const rJobToggleShow = await req('PATCH', `/admin/jobs/${tempModJobId}/toggle-active`, {
+      token: adminUser.token,
+      body: { reason: `E2E Admin show job ${RUN_TAG}` },
+      endpointPattern: 'PATCH /admin/jobs/:id/toggle-active',
+    });
+    chk = assertStatus(rJobToggleShow, 200, 'Admin toggle-active job');
+    if (chk !== true) return chk;
+
+    const rLogs = await req('GET', '/admin/audit-logs?current=1&pageSize=20', {
+      token: adminUser.token,
+      endpointPattern: 'GET /admin/audit-logs',
+    });
+    chk = assertStatus(rLogs, 200, 'Admin audit-logs');
+    if (chk !== true) return chk;
+    const logRows = extractData(rLogs)?.result || [];
+    if (!logRows.some((l) => l.targetId === tempModJobId && l.action === 'HIDE_JOB')) {
+      return 'Missing HIDE_JOB entry in /admin/audit-logs';
+    }
+
+    // Cleanup E2E bell notifications generated for Admin & hrViettel during moderation tests
+    for (const u of [adminUser, hrViettel]) {
+      const rNotifs = await req('GET', '/notifications?current=1&pageSize=25', { token: u.token });
+      const items = extractData(rNotifs)?.result || [];
+      for (const n of items) {
+        if (String(n.title || '').includes(RUN_TAG) || String(n.content || '').includes(RUN_TAG)) {
+          await req('DELETE', `/notifications/${n._id}`, { token: u.token });
+        }
+      }
+    }
 
     return true;
   });
