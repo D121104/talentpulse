@@ -120,6 +120,37 @@ def test_empty_evidence_is_no_evidence_not_provider_success(agent_module, filter
     assert_safe(response, request, empty=True)
 
 
+@pytest.mark.parametrize("with_evidence", [False, True])
+@pytest.mark.parametrize(
+    ("message", "disposition", "kind", "expected_text"),
+    [
+        ("hello", "GREETING", "ADVICE", "Chào bạn!"),
+        ("ma trận là gì", "OUT_OF_SCOPE", "REFUSAL", "ngoài phạm vi"),
+    ],
+)
+def test_job_search_scope_reply_does_not_require_job_evidence(
+    agent_module, grounded, with_evidence, message, disposition, kind, expected_text
+):
+    request = grounded[0] if with_evidence else generate_request()
+    request.normalized_user_message = message
+    request.locale = "vi-VN"
+    model = ScriptedModel(
+        {
+            "disposition": disposition,
+            "answer_blocks": [{"kind": "INFERENCE", "text": "Python Engineer at Acme"}],
+        }
+    )
+
+    response = agent_module.CareerChatAgent(model=model).generate(request)
+
+    assert response.answer_status == "COMPLETE"
+    assert response.degraded is False
+    assert response.claims == response.citation_keys == response.referenced_job_ids == []
+    assert response.answer_blocks[0].kind == kind
+    assert expected_text in response.answer_blocks[0].text
+    assert len(model.prompts) == 1
+
+
 @pytest.mark.parametrize("stage", ["retrieval", "canonical_hydration"])
 def test_context_failure_is_not_reported_as_empty_search(agent_module, monkeypatch, stage):
     # Neither dependency failure may be flattened into a successful empty search.
@@ -180,6 +211,31 @@ class ScriptedStructuredProvider:
     def generate_with_timeout(self, prompt, *, timeout):
         self.unstructured_calls.append(prompt)
         raise AssertionError("structured output must not use bounded plain generation")
+
+
+def test_bedrock_scope_decision_returns_a_normal_reply_without_jobs(agent_module, grounded):
+    request, _ = grounded
+    request.normalized_user_message = "What is a matrix?"
+    provider = ScriptedStructuredProvider(
+        {
+            "kind": "final",
+            "tool_id": None,
+            "output": {
+                "disposition": "OUT_OF_SCOPE",
+                "answer_blocks": [{"kind": "REFUSAL", "text": "Outside the supported topics."}],
+            },
+        }
+    )
+    provider.provider_name = "bedrock"
+    provider.supports_structured_outputs = True
+
+    response = agent_module.CareerChatAgent(model=AgentModelAdapter(provider)).generate(request)
+
+    assert response.answer_status == "COMPLETE"
+    assert "outside TalentPulse's scope" in response.answer_blocks[0].text
+    assert not response.referenced_job_ids
+    assert len(provider.calls) == 1
+    assert '"disposition"' in json.dumps(provider.calls[0][1])
 
 
 def assert_structured_calls(provider, count):

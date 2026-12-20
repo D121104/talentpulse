@@ -351,6 +351,10 @@ class AgentAnswer(BaseModel):
     answer_blocks: list[AnswerBlock] = Field(min_length=1, max_length=20)
 
 
+class JobSearchAgentAnswer(AgentAnswer):
+    disposition: Literal["GREETING", "OUT_OF_SCOPE"] | None = None
+
+
 class AgentCvAnswer(AgentAnswer):
     claims: list[TypedClaim] = Field(default_factory=list, max_length=50)
 

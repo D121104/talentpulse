@@ -85,9 +85,9 @@ def _normalize_unstructured_decision(value: object) -> object:
             normalized["tool_call_id"] = str(uuid4())
         return normalized
 
-    if keys.issubset({"answer_blocks", "claims", "explanation"}) and keys.intersection(
-        {"answer_blocks", "explanation"}
-    ):
+    if keys.issubset(
+        {"answer_blocks", "claims", "explanation", "disposition"}
+    ) and keys.intersection({"answer_blocks", "explanation"}):
         return {"kind": "final", "output": dict(value)}
     return value
 

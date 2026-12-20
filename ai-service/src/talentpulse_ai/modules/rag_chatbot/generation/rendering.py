@@ -9,6 +9,7 @@ from talentpulse_ai.modules.rag_chatbot.schemas import (
     CanonicalJobContext,
     FallbackReason,
     MatchingEvidence,
+    ProviderGeneration,
     RagGenerateRequest,
     RagGenerateResponse,
     TypedClaim,
@@ -16,6 +17,34 @@ from talentpulse_ai.modules.rag_chatbot.schemas import (
 
 _ANSWER_BLOCK_TEXT_MAX_LENGTH: Final = 2_000
 _CV_SKILL_DISPLAY_LIMIT: Final = 100
+
+
+def _job_search_scope_reply(
+    request: RagGenerateRequest, disposition: Literal["GREETING", "OUT_OF_SCOPE"]
+) -> ProviderGeneration:
+    if disposition == "GREETING":
+        block = AnswerBlock(
+            kind="ADVICE",
+            text=(
+                "Chào bạn! Bạn đang tìm vị trí nào? "
+                "Bạn có thể cho mình biết khu vực hoặc kỹ năng muốn dùng."
+                if _effective_locale(request) == "vi"
+                else "Hello! What kind of job are you looking for? "
+                "Share a location or a skill if you like."
+            ),
+        )
+    else:
+        block = AnswerBlock(
+            kind="REFUSAL",
+            text=(
+                "Câu hỏi này nằm ngoài phạm vi hỗ trợ của TalentPulse. "
+                "Bạn có thể hỏi về việc làm, CV hoặc định hướng nghề nghiệp."
+                if _effective_locale(request) == "vi"
+                else "This question is outside TalentPulse's scope. "
+                "You can ask about jobs, CVs, or career guidance."
+            ),
+        )
+    return ProviderGeneration(answer_blocks=[block], claims=[])
 
 
 def _fallback(

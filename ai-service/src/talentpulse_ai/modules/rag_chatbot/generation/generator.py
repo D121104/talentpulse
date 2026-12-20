@@ -75,6 +75,7 @@ from talentpulse_ai.modules.rag_chatbot.schemas import (
     AnswerBlock,
     FallbackReason,
     GenerationProvider,
+    JobSearchAgentAnswer,
     ProviderGeneration,
     RagGenerateRequest,
     RagGenerateResponse,
@@ -290,7 +291,10 @@ class GenerationService:
                 request,
             )
 
-        answer = AgentAnswer.model_validate(value)
+        answer_model = JobSearchAgentAnswer if request.intent == "JOB_SEARCH" else AgentAnswer
+        answer = answer_model.model_validate(value)
+        if isinstance(answer, JobSearchAgentAnswer) and answer.disposition is not None:
+            return rendering._job_search_scope_reply(request, answer.disposition)
         citation_jobs = retrieval_citation_jobs(request)
         mentioned_jobs = [
             job
@@ -331,8 +335,6 @@ class GenerationService:
 
     @staticmethod
     def finalize_agent_output(request: RagGenerateRequest, value: object) -> RagGenerateResponse:
-        if request.intent == "JOB_SEARCH" and not request.retrieval_evidence:
-            return GenerationService._fallback(request, reason="insufficient_evidence")
         try:
             generated = GenerationService.validate_agent_output(request, value)
         except (ValidationError, TypeError, ValueError) as error:
@@ -347,6 +349,11 @@ class GenerationService:
                 ),
             )
             return GenerationService._fallback(request, degraded=True, reason="validation_error")
+        if request.intent == "JOB_SEARCH":
+            if JobSearchAgentAnswer.model_validate(value).disposition is not None:
+                return GenerationService._response(request, generated, degraded=False)
+            if not request.retrieval_evidence:
+                return GenerationService._fallback(request, reason="insufficient_evidence")
         if _contains_technical_metadata(generated):
             log_ai_agent_validation_failure(
                 stage="final_output",

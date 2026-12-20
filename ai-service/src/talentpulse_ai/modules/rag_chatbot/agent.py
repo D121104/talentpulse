@@ -48,6 +48,7 @@ from talentpulse_ai.modules.rag_chatbot.generation.prompt_builder import (
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     AgentAnswer,
     AgentCvAnswer,
+    JobSearchAgentAnswer,
     RagGenerateRequest,
     RagGenerateResponse,
 )
@@ -136,7 +137,9 @@ class _GroundingModel:
                 tool_input_schemas,
                 allow_text_recovery and self._tool_calls > 0,
             )
-        if self._request.intent == "CV_JOB_COMPARISON":
+        if self._request.intent == "CV_JOB_COMPARISON" or (
+            self._request.intent == "JOB_SEARCH" and decision.output.get("disposition") is not None
+        ):
             return decision
         return decision.model_copy(update={"output": normalized.model_dump(mode="json")})
 
@@ -261,7 +264,9 @@ class _GroundingModel:
                 AgentErrorCode.OUTPUT_INVALID,
                 "Model repair output could not be validated.",
             ) from None
-        if self._request.intent == "CV_JOB_COMPARISON":
+        if self._request.intent == "CV_JOB_COMPARISON" or (
+            self._request.intent == "JOB_SEARCH" and repaired.output.get("disposition") is not None
+        ):
             return repaired
         return repaired.model_copy(update={"output": normalized.model_dump(mode="json")})
 
@@ -310,7 +315,7 @@ class CareerChatAgent:
         self._definition = AgentDefinition(
             capability_id=_CAPABILITY_ID,
             model_profile="career-chat",
-            output_model=AgentAnswer,
+            output_model=JobSearchAgentAnswer,
             tool_allowlist=frozenset({"rag.retrieve_context"}),
             execution_policy=_EXECUTION_POLICY,
         )
