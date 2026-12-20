@@ -16,6 +16,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev \
     && uv pip install --python /app/.venv/bin/python uvicorn==0.35.0
 
+FROM base AS occupations
+ADD --checksum=sha256:6883548adf5fde64cf6f801b35d15519c9225f2732c3cab0e281c652d16b23a9 https://www.onetcenter.org/dl_files/database/db_31_0_text.zip /tmp/onet.zip
+COPY src/talentpulse_ai/modules/rag_chatbot/onet_catalog.py /tmp/onet_catalog.py
+RUN python /tmp/onet_catalog.py /tmp/onet.zip /tmp/onet_catalog_v31.sqlite3
+
 FROM base AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -39,6 +44,7 @@ RUN printf '%s\n' \
 
 COPY --from=dependencies --chown=app:app /app/.venv ./.venv
 COPY --chown=app:app src ./src
+COPY --from=occupations --chmod=0444 /tmp/onet_catalog_v31.sqlite3 ./src/talentpulse_ai/modules/rag_chatbot/
 
 USER app
 

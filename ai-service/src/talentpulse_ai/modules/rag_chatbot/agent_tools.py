@@ -14,6 +14,7 @@ from talentpulse_ai.agent_foundation.tools import (
     ToolExecutionContext,
     ToolSideEffect,
 )
+from talentpulse_ai.modules.rag_chatbot import onet_catalog
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     AuthorizedCvSnapshot,
     CanonicalJobContext,
@@ -57,9 +58,9 @@ class SkillFrameworkInput(BaseModel):
             min_length=2,
             max_length=100,
             description=(
-                "A standard occupation title to look up in the bundled O*NET dataset, such as "
-                "Software Developers or Middle Developer. This is a title, not a URL, "
-                "user selector, or search instruction."
+                "A standard occupation title, alternate title, or O*NET-SOC code. Preserve "
+                "a broad title as given rather than guessing an occupation code. No URLs, "
+                "user selectors, or search instructions."
             ),
         ),
     ]
@@ -120,6 +121,11 @@ class SkillFrameworkSnapshot(BaseModel):
     skills: list[SkillFrameworkItem]
 
 
+class SkillFrameworkOption(BaseModel):
+    occupation_code: str
+    occupation_title: str
+
+
 class SkillFrameworkOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -137,10 +143,11 @@ class SkillFrameworkOutput(BaseModel):
     occupation_code: str | None
     occupation_title: str | None
     occupation_description: str | None
-    match_basis: Literal["exact_title", "occupation_code", "project_alias"] | None
+    match_basis: onet_catalog.MatchBasis | None
     seniority_level_supported: bool
     scale_definitions: list[SkillFrameworkScale]
     skills: list[SkillFrameworkItem]
+    occupation_options: list[SkillFrameworkOption] = Field(default_factory=list, max_length=3)
 
 
 def _prepared_context(value: BaseModel, context: ToolExecutionContext) -> RetrievalContextOutput:
@@ -271,9 +278,7 @@ def _skill_framework(value: BaseModel, context: ToolExecutionContext) -> SkillFr
         "nhà phát triển phần mềm cấp cao",
     }
     if query == title:
-        match_basis: Literal["exact_title", "occupation_code", "project_alias"] | None = (
-            "exact_title"
-        )
+        match_basis: onet_catalog.MatchBasis | None = "exact_title"
     elif query == _normalize_occupation_query(occupation.onetsoc_code):
         match_basis = "occupation_code"
     elif query in aliases:
@@ -281,28 +286,67 @@ def _skill_framework(value: BaseModel, context: ToolExecutionContext) -> SkillFr
     else:
         match_basis = None
 
+    metadata = snapshot.metadata
+    skills = snapshot.skills if match_basis else []
+    options: list[SkillFrameworkOption] = []
+    catalog = onet_catalog.CATALOG_PATH
+    if catalog.is_file():
+        catalog_basis, matches, details = onet_catalog.lookup(catalog, value.occupation_query)
+        metadata = metadata.model_copy(
+            update={
+                "retrieved_at": "2026-12-20",
+                "source_url": "https://www.onetcenter.org/db_releases.html",
+                "change_statement": (
+                    "Joined O*NET occupation and title tables with Essential Skills, Transferable "
+                    "Skills and Content Model Reference. Retained rating suppression metadata and "
+                    "added TalentPulse occupation aliases."
+                ),
+            }
+        )
+        if details is not None:
+            code, name = matches[0]
+            occupation = SkillFrameworkOccupation(
+                onetsoc_code=code, title=name, description=details[0]
+            )
+            match_basis = catalog_basis
+            skills = [SkillFrameworkItem.model_validate(item) for item in json.loads(details[1])]
+        elif matches:
+            match_basis, skills = None, []
+            options = [
+                SkillFrameworkOption(occupation_code=code, occupation_title=name)
+                for code, name in matches
+            ]
+
     matched = match_basis is not None
-    skills = snapshot.skills if matched else []
+    ranked_skills = sorted(
+        (skill for skill in skills if skill.importance is not None or skill.level is not None),
+        key=lambda skill: (-(skill.importance or 0), -(skill.level or 0), skill.element_id),
+    )
 
     return SkillFrameworkOutput(
         matched=matched,
-        framework=snapshot.metadata.framework,
-        framework_version=snapshot.metadata.framework_version,
-        retrieved_at=snapshot.metadata.retrieved_at,
-        source_url=snapshot.metadata.source_url,
-        occupation_source_url=snapshot.metadata.occupation_source_url,
-        license=snapshot.metadata.license,
-        license_url=snapshot.metadata.license_url,
-        database_license_url=snapshot.metadata.database_license_url,
-        attribution=snapshot.metadata.attribution,
-        change_statement=snapshot.metadata.change_statement,
+        framework=metadata.framework,
+        framework_version=metadata.framework_version,
+        retrieved_at=metadata.retrieved_at,
+        source_url=metadata.source_url,
+        occupation_source_url=(
+            f"https://www.onetonline.org/link/summary/{occupation.onetsoc_code}"
+            if matched
+            else metadata.source_url
+        ),
+        license=metadata.license,
+        license_url=metadata.license_url,
+        database_license_url=metadata.database_license_url,
+        attribution=metadata.attribution,
+        change_statement=metadata.change_statement,
         occupation_code=occupation.onetsoc_code if matched else None,
         occupation_title=occupation.title if matched else None,
         occupation_description=occupation.description if matched else None,
         match_basis=match_basis,
         seniority_level_supported=False,
         scale_definitions=snapshot.scales,
-        skills=skills,
+        skills=ranked_skills[: onet_catalog.MAX_SKILLS],
+        occupation_options=options,
     )
 
 
@@ -324,10 +368,10 @@ def build_skill_framework_tool() -> ToolDefinition:
         tool_id="career.lookup_skill_framework",
         description=(
             "Look up occupation-wide essential and transferable skill benchmarks in the "
-            "bundled O*NET 31.0 dataset. Use for general career-advice questions about "
-            "Software Developers. Importance uses the 1-5 IM scale and level uses the 0-7 "
-            "LV scale; neither is a percentage or a seniority-level assessment. The bundled "
-            "dataset is read-only and no web search is performed."
+            "bundled O*NET 31.0 catalog by title, alternate title, or occupation code. "
+            "Ambiguous titles return options without ratings. Importance uses the 1-5 IM scale "
+            "and level uses the 0-7 LV scale; neither measures a percentage or seniority. "
+            "The bundled dataset is read-only and no web search is performed."
         ),
         input_model=SkillFrameworkInput,
         output_model=SkillFrameworkOutput,

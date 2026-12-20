@@ -1,6 +1,8 @@
 import socket
+from pathlib import Path
 from unittest.mock import Mock
 from uuid import UUID, uuid4
+from zipfile import ZipFile
 
 import psycopg
 import pytest
@@ -19,7 +21,7 @@ from talentpulse_ai.agent_foundation.tools import (
     ToolSideEffect,
 )
 from talentpulse_ai.modules.cv_analysis.matching import MatchService
-from talentpulse_ai.modules.rag_chatbot import agent_tools
+from talentpulse_ai.modules.rag_chatbot import agent_tools, onet_catalog
 from talentpulse_ai.modules.rag_chatbot.agent import build_agent_request
 from talentpulse_ai.modules.rag_chatbot.agent_tools import (
     build_retrieval_context_tool,
@@ -152,7 +154,10 @@ def test_skill_framework_tool_has_annotated_read_only_contract() -> None:
     assert "URL" in schema["properties"]["occupation_query"]["description"]
 
 
-def test_skill_framework_tool_returns_cited_occupation_skills_only_for_advice() -> None:
+def test_skill_framework_tool_returns_cited_occupation_skills_only_for_advice(
+    monkeypatch, tmp_path: Path
+) -> None:
+    monkeypatch.setattr(onet_catalog, "CATALOG_PATH", tmp_path / "missing.sqlite3")
     request = make_request().model_copy(
         update={"intent": "ADVICE", "normalized_user_message": "Middle Developer skills"}
     )
@@ -164,15 +169,64 @@ def test_skill_framework_tool_returns_cited_occupation_skills_only_for_advice() 
     assert result.output["occupation_title"] == "Software Developers"
     assert result.output["seniority_level_supported"] is False
     assert result.output["match_basis"] == "project_alias"
-    assert len(result.output["skills"]) == 35
-    programming = next(
-        skill for skill in result.output["skills"] if skill["element_name"] == "Programming"
-    )
-    assert programming["importance"] == 4
-    assert programming["level"] is None
-    assert programming["level_suppression"] == "Y"
+    assert len(result.output["skills"]) == 10
     assert {scale["scale_id"] for scale in result.output["scale_definitions"]} == {"IM", "LV"}
     assert "license_url" in result.output
+
+
+def test_catalog_tool_matches_localized_titles_without_guessing(
+    monkeypatch, tmp_path: Path
+) -> None:
+    archive = tmp_path / "onet.zip"
+    occupations = {
+        "29-1141.00": "Registered Nurses",
+        "15-1221.00": "Computer and Information Research Scientists",
+        "15-1252.00": "Software Developers",
+        "15-2051.00": "Data Scientists",
+    }
+    tables = {
+        "Occupation Data": "O*NET-SOC Code\tTitle\tDescription\n"
+        + "".join(f"{code}\t{title}\tSample occupation.\n" for code, title in occupations.items()),
+        "Job Titles": "O*NET-SOC Code\tJob Title\tShort Title\n29-1141.00\tStaff Nurse\tRN\n",
+        "Sample of Reported Titles": "O*NET-SOC Code\tReported Job Title\n",
+        "Content Model Reference": "Element ID\tDescription\n1\tSample skill.\n",
+        "Essential Skills": (
+            "O*NET-SOC Code\tElement ID\tElement Name\tScale ID\t"
+            "Data Value\tRecommend Suppress\tNot Relevant\n"
+            "29-1141.00\t1\tActive Listening\tIM\t4.25\tN\t\n"
+            "29-1141.00\t1\tActive Listening\tLV\t4.00\tY\tN\n"
+        ),
+        "Transferable Skills": "O*NET-SOC Code\tElement ID\tElement Name\tScale ID\n",
+    }
+    with ZipFile(archive, "w") as source:
+        for table, contents in tables.items():
+            source.writestr(f"db_31_0_text/{table}.txt", contents)
+    catalog = tmp_path / "onet.sqlite3"
+    onet_catalog.build_catalog(archive, catalog)
+    monkeypatch.setattr(onet_catalog, "CATALOG_PATH", catalog)
+    request = make_request().model_copy(update={"intent": "ADVICE"})
+
+    for query, basis in (
+        ("Điều dưỡng", "project_alias"),
+        ("RN", "onet_alias"),
+        ("Registered Nurses", "exact_title"),
+        ("29-1141.00", "occupation_code"),
+    ):
+        result = dispatch_skill_framework(request, query).output
+        assert result["occupation_code"] == "29-1141.00"
+        assert result["match_basis"] == basis
+        assert result["skills"][0]["importance"] == 4.25
+        assert result["skills"][0]["level"] is None
+        assert result["skills"][0]["level_suppression"] == "Y"
+
+    ambiguous = dispatch_skill_framework(request, "AI Engineer").output
+    assert not ambiguous["matched"]
+    assert len(ambiguous["occupation_options"]) == 3
+    assert ambiguous["skills"] == []
+
+    unrated = dispatch_skill_framework(request, "Data Scientists").output
+    assert unrated["matched"]
+    assert unrated["skills"] == []
 
 
 def test_skill_framework_does_not_guess_an_unsupported_occupation() -> None:
