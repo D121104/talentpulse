@@ -48,7 +48,18 @@ case "${1:-}" in
       ref=${!tag_var}
       digest=$(image_digest "$repo" "${ref##*:}")
       [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
-      aws ecr wait image-scan-complete --repository-name "$repo" --image-id "imageDigest=$digest"
+      # ECR may not expose the scan record immediately after an image push.
+      for attempt in {1..6}; do
+        if scan_error=$(aws ecr wait image-scan-complete --repository-name "$repo" --image-id "imageDigest=$digest" 2>&1); then
+          break
+        fi
+        if [[ "$scan_error" != *'(ScanNotFoundException)'* || "$attempt" -eq 6 ]]; then
+          printf '%s\n' "$scan_error" >&2
+          exit 1
+        fi
+        printf 'ECR scan not yet visible for %s (%s); retrying in 10 seconds.\n' "$repo" "$digest" >&2
+        sleep 10
+      done
       aws ecr describe-image-scan-findings --repository-name "$repo" --image-id "imageDigest=$digest" \
         --query 'imageScanFindings.findingSeverityCounts' --output json |
         python3 -c 'import json,sys; raw=sys.stdin.read().strip(); counts=(json.loads(raw) if raw else {}) or {}; critical=counts.get("CRITICAL",0); high=counts.get("HIGH",0); medium=counts.get("MEDIUM",0); print(f"::warning::ECR findings for {sys.argv[1]}: {critical} critical, {high} high, {medium} medium"); sys.exit(critical > 0)' "$repo"
