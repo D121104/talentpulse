@@ -425,6 +425,19 @@ describe('AiServiceClient', () => {
       message: 'AI service rejected the request',
     });
   });
+
+  it('gives RAG generation a longer deadline without extending retrieval', async () => {
+    const client = new AiServiceClient(config(auth));
+    const signal = new AbortController().signal;
+    request.mockResolvedValue({ status: 200, data: {} });
+
+    await client.retrieveRag({ query: 'tìm việc làm backend ở Hà Nội' });
+    await client.generateRag({ intent: 'JOB_SEARCH' }, { signal });
+
+    expect(request.mock.calls[0][0].timeout).toBe(10_000);
+    expect(request.mock.calls[1][0].timeout).toBe(30_000);
+    expect(request.mock.calls[1][0].signal).toBe(signal);
+  });
   it('accepts the complete eight-section FastAPI CV draft response', async () => {
     const client = new AiServiceClient(config(auth));
     request.mockResolvedValue({ status: 200, data: cvDraftResponse });
