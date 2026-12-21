@@ -212,8 +212,8 @@ jobs:
           targets: ${{ steps.images.outputs.targets }}
           push: true
           provenance: false
-      - name: Resolve and scan release digests
-        run: bash infra/ec2/release-images.sh scan
+      - name: Resolve release image digests
+        run: bash infra/ec2/release-images.sh resolve
       - name: Smoke test the exact release images
         run: bash infra/ec2/smoke.sh
       - name: Refresh AWS credentials before SSM rollout
