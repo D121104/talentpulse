@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from math import isfinite
 from pathlib import Path
+from time import perf_counter
 from typing import Any, cast
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
@@ -277,6 +278,7 @@ def evaluate_application_journeys(
             continue
         journey = case["journey"]
         cv_metrics: dict[str, object] | None = None
+        started = perf_counter()
         try:
             if provider is None:
                 provider = provider_factory()
@@ -332,6 +334,8 @@ def evaluate_application_journeys(
             )
         except Exception as exc:
             row["outcome"] = _failure_outcome(exc)
+        finally:
+            row["elapsed_ms"] = round((perf_counter() - started) * 1000, 2)
     groups = []
     for journey in selected_journeys:
         rows = [row for row in results if row["journey"] == journey]

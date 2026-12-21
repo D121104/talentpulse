@@ -1,7 +1,7 @@
 version: 1.0.0
 description: >-
-  AI evaluation datasets hold representative, reproducible inputs for measuring
-  retrieval and generated-answer quality separately from unit tests.
+  AI evaluation datasets hold reproducible retrieval cases. The run-ai-eval script combines
+  them with synthetic CV and hosted generation cases and reports results separately.
 components:
   retrieval-evaluation-data:
     description: Dataset fixtures and evaluation cases for AI retrieval behavior.
