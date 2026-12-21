@@ -282,9 +282,11 @@ def test_repair_is_attempted_once_then_fails_closed() -> None:
     ).model_dump(mode="json")
     provider = SequenceProvider(invalid, invalid)
 
-    with pytest.raises(ServiceError):
-        CareerChatAgent(model=provider).generate(request)
+    response = CareerChatAgent(model=provider).generate(request)
 
+    assert response.answer_status == "DEGRADED"
+    assert response.fallbackReason == "validation_error"
+    assert response.claims == response.citation_keys == response.referenced_job_ids == []
     assert len(provider.prompts) == 2
     assert "Return valid structured output only" in provider.prompts[1]
 

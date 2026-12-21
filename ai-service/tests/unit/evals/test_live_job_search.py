@@ -4,7 +4,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from qdrant_client.models import FieldCondition, Filter
 
+from talentpulse_ai.modules.rag_chatbot.retrieval.filters import FILTERABLE_PAYLOAD_SCHEMA
 from talentpulse_ai.scripts.evaluation.job_search_eval import load_dataset
 from talentpulse_ai.scripts.evaluation.live_job_search import (
     CURRENT_INDEX_VERSION,
@@ -197,11 +199,11 @@ def test_cleanup_runs_after_success_and_report_contains_all_pipelines() -> None:
     }
     assert embedding.document_calls == 48
     assert embedding.query_calls == 81  # warmup plus two dense passes over 40 queries
-    assert len(client.indexes) == 13  # every production filterable payload field
+    assert {field for _, field, _ in client.indexes} == set(FILTERABLE_PAYLOAD_SCHEMA)
     assert len(client.query_filters) == 80
     no_business_filter = client.query_filters[0]
-    assert isinstance(no_business_filter, dict)
-    assert {item["key"] for item in no_business_filter["must"]} == {
+    assert isinstance(no_business_filter, Filter)
+    assert {item.key for item in no_business_filter.must if isinstance(item, FieldCondition)} == {
         "is_active",
         "is_deleted",
         "company_is_active",
@@ -209,8 +211,15 @@ def test_cleanup_runs_after_success_and_report_contains_all_pipelines() -> None:
         "index_version",
     }
     hard_filter = client.query_filters[40]
-    assert isinstance(hard_filter, dict)
-    assert any(item["key"] == "location" for item in hard_filter["must"])
+    assert isinstance(hard_filter, Filter)
+    assert any(
+        isinstance(group, Filter)
+        and any(
+            isinstance(item, FieldCondition) and item.key == "location_keys_v1"
+            for item in (group.should or [])
+        )
+        for group in (hard_filter.must or [])
+    )
     assert client.deleted == [collection]
     assert not client.collection_exists(collection)
     assert report["cleanup"] == {

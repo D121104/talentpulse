@@ -5,6 +5,10 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Final
 
+from talentpulse_ai.modules.rag_chatbot.retrieval.locations import (
+    LOCATION_KEYS_FIELD,
+    location_key,
+)
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     ExplicitFilters,
     StructuredFilterState,
@@ -18,6 +22,7 @@ REPRESENTATION_MARKER_VALUE: Final = "talentpulse-demo-representation-v1"
 FILTERABLE_PAYLOAD_SCHEMA: Final[dict[str, str]] = {
     "company_name": "keyword",
     "location": "keyword",
+    LOCATION_KEYS_FIELD: "keyword",
     "level": "keyword",
     "company_id": "uuid",
     "skills": "keyword",
@@ -60,7 +65,18 @@ def _match(key: str, value: object) -> dict[str, object]:
 
 
 def _any(key: str, values: list[object]) -> dict[str, object]:
-    return {"should": [_match(key, value) for value in values], "min_should": 1}
+    return {"should": [_match(key, value) for value in values]}
+
+
+def _location(value: str) -> dict[str, object]:
+    # Legacy points retain safe exact matching until canonical backfill/rebuild.
+    # Do not fall back to substring/text matching when the new payload is absent.
+    return {
+        "should": [
+            _match(LOCATION_KEYS_FIELD, location_key(value)),
+            _match("location", value),
+        ]
+    }
 
 
 def translate_filters(
@@ -80,13 +96,13 @@ def translate_filters(
     if state.company:
         must.append(_match("company_name", state.company))
     if state.location:
-        must.append(_match("location", state.location))
+        must.append(_location(state.location))
     if state.level:
         must.append(_match("level", state.level))
     if explicit.company_ids:
         must.append(_any("company_id", [str(item) for item in explicit.company_ids]))
     if explicit.locations:
-        must.append(_any("location", list(explicit.locations)))
+        must.append({"should": [_location(value) for value in explicit.locations]})
     if explicit.levels:
         must.append(_any("level", list(explicit.levels)))
 

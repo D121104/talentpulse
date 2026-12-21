@@ -22,6 +22,7 @@ from talentpulse_ai.core.logging import (
 )
 from talentpulse_ai.modules.rag_chatbot.generation import rendering
 from talentpulse_ai.modules.rag_chatbot.generation.citations import (
+    MissingJobReferences,
     parse_and_validate,
     retrieval_citation_jobs,
 )
@@ -206,8 +207,6 @@ class GenerationService:
     def generate(self, request: RagGenerateRequest) -> RagGenerateResponse:
         if request.policy.data_scope != "PUBLIC_ACTIVE_JOBS":
             raise ServiceError("invalid_policy", "Only public active jobs are supported.", 422)
-        if scope_reply := self.job_search_scope_reply(request):
-            return scope_reply
         selection_contract = request.intent == "JOB_SEARCH" and callable(
             getattr(self._provider, "generate_structured", None)
         )
@@ -215,6 +214,7 @@ class GenerationService:
         degraded = False
         generated: ProviderGeneration | JobSearchDisposition | None = None
         fallback_reason: FallbackReason = "validation_error"
+        clarify_job_search = False
         initial_started_at = monotonic()
         try:
             generated = self._generate_validated(prompt, request)
@@ -238,6 +238,7 @@ class GenerationService:
                 _generation_event(request, "repair", "accepted")
                 degraded = True
             except ValueError as error:
+                clarify_job_search = isinstance(error, MissingJobReferences)
                 _invalid_output_event(
                     self._provider,
                     request,
@@ -272,7 +273,12 @@ class GenerationService:
             fallback_reason = "provider_error"
 
         if generated is None:
-            return self._fallback(request, degraded=True, reason=fallback_reason)
+            return self._fallback(
+                request,
+                degraded=True,
+                reason=fallback_reason,
+                clarify_job_search=clarify_job_search,
+            )
         if isinstance(generated, str):
             return self._response(
                 request, rendering._job_search_scope_reply(request, generated), degraded=degraded
@@ -418,7 +424,7 @@ class GenerationService:
             if refusal and selection.selected_job_ids:
                 raise ValueError("provider citations and job references are not paired")
             if request.retrieval_evidence and not refusal and not selection.selected_job_ids:
-                raise ValueError("job search answer is missing evidence references")
+                raise MissingJobReferences("job search answer is missing evidence references")
             citation_jobs = retrieval_citation_jobs(request)
             value = ProviderGeneration(
                 answer_blocks=selection.answer_blocks,
@@ -625,18 +631,6 @@ class GenerationService:
                 }
             )
         return generated
-
-    @staticmethod
-    def job_search_scope_reply(request: RagGenerateRequest) -> RagGenerateResponse | None:
-        if request.intent != "JOB_SEARCH" or request.recent_history:
-            return None
-        message = " ".join(request.normalized_user_message.casefold().split())
-        role = r"(?:fe|front[ -]?end)"
-        if not re.fullmatch(rf"(?:{role} (?:là gì|la gi)|what is {role})\s*[?.!]*", message):
-            return None
-        return GenerationService._response(
-            request, rendering._job_search_scope_reply(request, "OUT_OF_SCOPE"), degraded=False
-        )
 
     @staticmethod
     def _response(

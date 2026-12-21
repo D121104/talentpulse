@@ -37,6 +37,7 @@ from talentpulse_ai.modules.rag_chatbot.agent_tools import (
     build_retrieval_context_tool,
     build_skill_framework_tool,
 )
+from talentpulse_ai.modules.rag_chatbot.generation.citations import MissingJobReferences
 from talentpulse_ai.modules.rag_chatbot.generation.generator import (
     GenerationService,
 )
@@ -76,6 +77,7 @@ class _GroundingModel:
         self._model_calls = 0
         self._tool_calls = 0
         self._repair_attempted = False
+        self.missing_job_references = False
 
     @property
     def model_calls(self) -> int:
@@ -125,13 +127,17 @@ class _GroundingModel:
                 validation_errors=(
                     validation_error_summary(error)
                     if isinstance(error, ValidationError)
+                    else "references:missing"
+                    if isinstance(error, MissingJobReferences)
                     else "contract:rejected"
                 ),
                 response_shape=agent_response_shape({"kind": "final", "output": decision.output}),
             )
             return self._repair(
                 prompt,
-                "invalid_output",
+                "missing_job_grounding"
+                if isinstance(error, MissingJobReferences)
+                else "invalid_output",
                 timeout,
                 started_at,
                 final_output_schema,
@@ -220,6 +226,7 @@ class _GroundingModel:
             or remaining is None
             or remaining <= 0
         ):
+            self.missing_job_references = code == "missing_job_grounding"
             raise AgentModelError(
                 AgentErrorCode.OUTPUT_INVALID,
                 "Model output could not be validated within the execution budget.",
@@ -249,6 +256,7 @@ class _GroundingModel:
         try:
             normalized = GenerationService.validate_agent_output(self._request, repaired.output)
         except (TypeError, ValueError) as error:
+            self.missing_job_references = isinstance(error, MissingJobReferences)
             log_ai_agent_validation_failure(
                 stage="repair_output",
                 request_id=self._request.identity.request_id,
@@ -257,6 +265,8 @@ class _GroundingModel:
                 validation_errors=(
                     validation_error_summary(error)
                     if isinstance(error, ValidationError)
+                    else "references:missing"
+                    if isinstance(error, MissingJobReferences)
                     else "contract:rejected"
                 ),
                 response_shape=agent_response_shape({"kind": "final", "output": repaired.output}),
@@ -304,8 +314,9 @@ def build_agent_request(request: RagGenerateRequest) -> AgentRequest:
 
 
 class CareerChatAgent:
-    def __init__(self, model: AgentModelPort) -> None:
+    def __init__(self, model: AgentModelPort, *, allow_extended_timeout: bool = True) -> None:
         self._model = model
+        self._allow_extended_timeout = allow_extended_timeout
         self._tool_dispatcher = ToolDispatcher(
             ToolRegistry(
                 (
@@ -353,12 +364,13 @@ class CareerChatAgent:
         )
 
     def generate(self, request: RagGenerateRequest) -> RagGenerateResponse:
-        if scope_reply := GenerationService.job_search_scope_reply(request):
-            return scope_reply
         agent_request = build_agent_request(request)
         model = _GroundingModel(self._model, request)
         definition = self._definition_for(request)
-        if getattr(self._model, "supports_structured_outputs", False) is True:
+        if (
+            self._allow_extended_timeout
+            and getattr(self._model, "supports_structured_outputs", False) is True
+        ):
             definition = replace(
                 definition,
                 execution_policy=replace(definition.execution_policy, timeout_seconds=125.0),
@@ -386,6 +398,8 @@ class CareerChatAgent:
             if error_code is AgentErrorCode.PROVIDER_ERROR:
                 return GenerationService._fallback(request, degraded=True, reason="provider_error")
             if error_code is AgentErrorCode.OUTPUT_INVALID:
+                if model.missing_job_references:
+                    return GenerationService._fallback(request, clarify_job_search=True)
                 raise ServiceError(
                     "generation_invalid_output",
                     "Career assistant could not produce a valid answer.",

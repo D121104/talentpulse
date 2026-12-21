@@ -20,6 +20,7 @@ from talentpulse_ai.modules.rag_chatbot.retrieval.filters import (
     REPRESENTATION_MARKER_FIELD,
     REPRESENTATION_MARKER_VALUE,
 )
+from talentpulse_ai.modules.rag_chatbot.retrieval.locations import LOCATION_KEYS_FIELD
 
 
 class QdrantAdminClient(Protocol):
@@ -258,7 +259,15 @@ def _representation_marker_payload(
         "embedding_dimensions": dimensions,
         "vector_distance": Distance.COSINE.value,
         "payload_schema": json.dumps(
-            FILTERABLE_PAYLOAD_SCHEMA, sort_keys=True, separators=(",", ":")
+            # Optional location keys can be added to existing collections without changing
+            # the representation contract. Legacy points still support exact location filters.
+            {
+                key: value
+                for key, value in FILTERABLE_PAYLOAD_SCHEMA.items()
+                if key != LOCATION_KEYS_FIELD
+            },
+            sort_keys=True,
+            separators=(",", ":"),
         ),
         "normalization_version": NORMALIZATION_VERSION,
         "is_active": False,

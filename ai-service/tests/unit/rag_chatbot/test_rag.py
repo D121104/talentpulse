@@ -242,7 +242,6 @@ def test_filter_translation_always_applies_lifecycle_and_structured_filters() ->
         "is_deleted",
         "company_is_active",
         "company_is_deleted",
-        "location",
         "salary",
     }
     assert any(item.get("should") for item in must)
@@ -616,7 +615,7 @@ def test_generation_rejects_unknown_citations_and_makes_one_repair_attempt() -> 
         ),
     ],
 )
-def test_vietnamese_job_search_falls_back_to_grounded_retrieved_jobs(
+def test_vietnamese_job_search_does_not_attach_unverified_jobs_to_conversational_prose(
     message: str, provider_block: dict[str, str]
 ) -> None:
     first_job = job()
@@ -636,16 +635,13 @@ def test_vietnamese_job_search_falls_back_to_grounded_retrieved_jobs(
             "citation_key": "job-2",
         },
     ]
-    provider = LegacySearchProvider(
-        [
-            {
-                "answer_blocks": [provider_block],
-                "claims": [],
-                "citation_keys": [],
-                "referenced_job_ids": [],
-            }
-        ]
-    )
+    output = {
+        "answer_blocks": [provider_block],
+        "claims": [],
+        "citation_keys": [],
+        "referenced_job_ids": [],
+    }
+    provider = LegacySearchProvider([output, output])
 
     response = GenerationService(provider).generate(
         generate_request(
@@ -668,21 +664,10 @@ def test_vietnamese_job_search_falls_back_to_grounded_retrieved_jobs(
 
     assert response.answer_status == "DEGRADED"
     assert response.degraded is True
-    assert provider.calls == (2 if provider_block["kind"] == "ADVICE" else 1)
-    assert response.citation_keys == ["job-1", "job-2"]
-    assert response.referenced_job_ids == [first_job["job_id"], second_job["job_id"]]
-    assert str(first_job["job_id"]) not in rendered
-    assert str(second_job["job_id"]) not in rendered
-    assert "Python Engineer" in rendered
-    assert "Data Platform Engineer" in rendered
-    assert "job-1" not in rendered
-    assert "job-2" not in rendered
-    assert [claim.type for claim in response.claims] == ["JOB_TITLE", "JOB_TITLE"]
-    assert [claim.subject_id for claim in response.claims] == [
-        first_job["job_id"],
-        second_job["job_id"],
-    ]
-    assert [claim.citation_keys for claim in response.claims] == [["job-1"], ["job-2"]]
+    assert provider.calls == 2
+    assert response.fallbackReason == "validation_error"
+    assert response.citation_keys == response.referenced_job_ids == response.claims == []
+    assert "Bạn muốn tìm việc" in rendered
 
 
 def test_generation_accepts_only_retrieval_citations() -> None:

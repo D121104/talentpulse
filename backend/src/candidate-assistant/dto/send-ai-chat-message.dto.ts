@@ -1,5 +1,4 @@
 import { Type } from 'class-transformer';
-import { AI_LOCALE_PATTERN } from '../candidate-assistant.types';
 import {
   ArrayMaxSize,
   IsArray,
@@ -7,7 +6,6 @@ import {
   IsObject,
   IsOptional,
   IsString,
-  Matches,
   IsUUID,
   IsIn,
   MaxLength,
@@ -23,12 +21,12 @@ export class SendAiChatMessageDto {
   @IsUUID('4')
   clientMessageId: string;
 
-  /** Optional BCP-47-like locale; legacy clients default to English. */
+  /** Supported locale; omission retains Accept-Language/Vietnamese fallback. */
   @IsOptional()
   @IsString()
   @MinLength(2)
   @MaxLength(16)
-  @Matches(AI_LOCALE_PATTERN)
+  @IsIn(['vi', 'vi-VN', 'en', 'en-US'])
   locale?: string;
 
   @IsOptional()

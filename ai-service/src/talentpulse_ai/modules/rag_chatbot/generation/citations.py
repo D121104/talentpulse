@@ -5,6 +5,10 @@ from uuid import UUID
 from talentpulse_ai.modules.rag_chatbot.schemas import ProviderGeneration, RagGenerateRequest
 
 
+class MissingJobReferences(ValueError):
+    """A job-search answer did not substantiate its content with retrieved jobs."""
+
+
 def retrieval_citation_jobs(request: RagGenerateRequest) -> dict[str, UUID]:
     citation_to_job: dict[str, UUID] = {}
     for evidence in request.retrieval_evidence:
@@ -44,7 +48,7 @@ def parse_and_validate(value: object, request: RagGenerateRequest) -> ProviderGe
             and not cited_job_ids
             and any(block.kind != "REFUSAL" for block in parsed.answer_blocks)
         ):
-            raise ValueError("job search answer is missing evidence references")
+            raise MissingJobReferences("job search answer is missing evidence references")
     else:
         citation_to_job = {}
     if (

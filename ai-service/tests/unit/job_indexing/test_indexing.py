@@ -271,6 +271,7 @@ def test_indexing_upsert_uses_document_embedding_and_allowlisted_payload() -> No
         "title",
         "company_name",
         "location",
+        "location_keys_v1",
         "level",
         "work_mode",
         "employment_type",
@@ -454,7 +455,7 @@ def test_qdrant_adapter_search_filters_to_configured_index_version() -> None:
 
         def query_points(self, **kwargs: object) -> object:
             self.calls.append(kwargs)
-            query_filter = kwargs["query_filter"]
+            query_filter = kwargs["query_filter"].model_dump(exclude_none=True)
             must = query_filter["must"]
             version_filter = next(
                 (item for item in must if item.get("key") == "index_version"), None
@@ -486,13 +487,12 @@ def test_qdrant_adapter_search_filters_to_configured_index_version() -> None:
     results = adapter.search([0.1, 0.2], existing_filter, 3)
 
     assert [chunk.job_id for chunk in results] == [current_job_id]
-    assert client.calls[0]["query_filter"] == {
+    assert client.calls[0]["query_filter"].model_dump(exclude_none=True) == {
         "must": [
             {"key": "is_active", "match": {"value": True}},
             {"key": "index_version", "match": {"value": "local-ollama-qwen3-embedding-4b-2560-v2"}},
         ],
         "must_not": [{"key": "representation_marker", "match": {"value": "marker"}}],
-        "should": [],
     }
 
 

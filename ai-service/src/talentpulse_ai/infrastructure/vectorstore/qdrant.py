@@ -6,9 +6,10 @@ from collections.abc import Mapping, Sequence
 from typing import Protocol, cast
 from uuid import UUID
 
-from qdrant_client.models import PointIdsList, PointStruct
+from qdrant_client.models import Filter, PointIdsList, PointStruct
 
 from talentpulse_ai.core.exceptions import ProviderFailure, provider_failure_details
+from talentpulse_ai.modules.rag_chatbot.retrieval.locations import LOCATION_KEYS_FIELD
 from talentpulse_ai.modules.rag_chatbot.schemas import RetrievedChunk
 
 
@@ -32,6 +33,7 @@ class QdrantVectorRetriever:
             "title",
             "company_name",
             "location",
+            LOCATION_KEYS_FIELD,
             "level",
             "work_mode",
             "employment_type",
@@ -91,11 +93,14 @@ class QdrantVectorRetriever:
         started_at = time.perf_counter()
         try:
             client = cast(_QdrantClient, self._client)
+            sdk_filter = Filter.model_validate(
+                {key: value for key, value in search_filter.items() if value != []}
+            )
             if hasattr(client, "query_points"):
                 response = client.query_points(
                     collection_name=self.collection_alias,
                     query=vector,
-                    query_filter=search_filter,
+                    query_filter=sdk_filter,
                     limit=limit,
                     with_payload=True,
                 )
@@ -103,7 +108,7 @@ class QdrantVectorRetriever:
                 response = client.search(
                     collection_name=self.collection_alias,
                     query_vector=vector,
-                    query_filter=search_filter,
+                    query_filter=sdk_filter,
                     limit=limit,
                     with_payload=True,
                 )

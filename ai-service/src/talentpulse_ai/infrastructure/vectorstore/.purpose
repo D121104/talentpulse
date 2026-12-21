@@ -8,6 +8,6 @@ components:
     paths: [qdrant.py]
     components: ["#provider-bundle-composition", "#qdrant-index-administration", "#job-indexing-service", "#rag-retrieval-service"]
   memory-vector-store:
-    description: In-memory vector retriever supports local/test dependency injection and is rejected as a production provider.
+    description: In-memory ranked-fixture retriever applies deterministic location filters before limiting results and supports indexed-point lifecycle tests; it is rejected as a production provider.
     paths: [memory.py]
     components: ["#ai-service-runtime", "#rag-retrieval-service"]

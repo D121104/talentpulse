@@ -107,7 +107,9 @@ JOB_SEARCH_DISPOSITION_INSTRUCTIONS: Final = (
     "SWITCH_TO_CV_ANALYSIS for feedback on the user's CV itself; "
     "SWITCH_TO_JOB_COMPARISON for assessing their CV against a specific position. "
     "If the goal or referent remains unclear after reading history, use CLARIFY instead "
-    "of guessing a mode (e.g. 'cái này thì sao?' without a referent). If history resolves "
+    "of guessing a mode (e.g. 'cái này thì sao?' or 'FE là gì?' without enough context). "
+    "An abbreviation that might refer to a career is not automatically out of scope. "
+    "If history resolves "
     "a search follow-up such as 'còn ở Đà Nẵng?', continue the search normally. "
     "Use GREETING only for a standalone greeting and OUT_OF_SCOPE only when the question "
     "is clearly unrelated to jobs, CVs or career guidance (e.g. 'ma trận là gì' as maths). "
@@ -217,7 +219,18 @@ def render_repair_prompt(
             "state that eligibility is unknown. Do not merely attach citations to "
             "unsupported prose. Follow the original output contract."
         )
-    if code == "missing_evidence_references" and search_selection_contract:
+    if code in {"missing_evidence_references", "missing_job_grounding"}:
+        repair_instruction += (
+            " Recheck the intent before grounding the answer. If the question belongs to another "
+            "mode or is unclear, use the corresponding disposition without citing jobs."
+        )
+    if code == "missing_job_grounding":
+        repair_instruction += (
+            " For a regular search, discuss only relevant jobs whose exact canonical titles are "
+            "in the supplied evidence; the application attaches references. Do not recommend "
+            "irrelevant jobs to satisfy the evidence requirement."
+        )
+    elif code == "missing_evidence_references" and search_selection_contract:
         repair_instruction += (
             " Select only canonical selected_job_ids for jobs actually discussed; "
             "the application supplies citations. Do not return claims or citation fields."

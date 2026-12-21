@@ -19,6 +19,10 @@ from talentpulse_ai.modules.job_indexing.schemas import (
     IndexJobUpsertRequest,
     JobVectorWriter,
 )
+from talentpulse_ai.modules.rag_chatbot.retrieval.locations import (
+    LOCATION_KEYS_FIELD,
+    location_keys,
+)
 
 NORMALIZATION_VERSION: Final = "job-normalization-v2"
 _TAG_RE = re.compile(r"<[^>]{0,256}>")
@@ -72,6 +76,7 @@ def _safe_payload(
         "title": job.title,
         "company_name": job.company_name,
         "location": job.location,
+        LOCATION_KEYS_FIELD: location_keys(job.location),
         "level": job.level,
         "work_mode": job.work_mode,
         "employment_type": job.employment_type,

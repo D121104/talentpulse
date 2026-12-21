@@ -1,19 +1,20 @@
 import 'reflect-metadata';
+import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { SendAiChatMessageDto } from 'src/candidate-assistant/dto/send-ai-chat-message.dto';
 
-const base = {
-  content: 'find jobs',
-  clientMessageId: '33333333-3333-4333-8333-333333333333',
-};
-
 describe('SendAiChatMessageDto locale', () => {
+  const message = {
+    content: 'Find backend jobs',
+    clientMessageId: '11111111-1111-4111-8111-111111111111',
+  };
+
   it('accepts explicit CV sources and preserves the legacy canonical-ID contract', async () => {
     for (const cvSource of [undefined, 'upload', 'online']) {
       const dto = plainToInstance(SendAiChatMessageDto, {
-        ...base,
-        cvId: base.clientMessageId,
+        ...message,
+        cvId: message.clientMessageId,
         cvSource,
       });
       expect(await validate(dto, { whitelist: true })).toEqual([]);
@@ -22,29 +23,54 @@ describe('SendAiChatMessageDto locale', () => {
 
   it('rejects unknown CV sources', async () => {
     const dto = plainToInstance(SendAiChatMessageDto, {
-      ...base,
+      ...message,
       cvSource: 'external',
     });
     expect(
       (await validate(dto)).some((error) => error.property === 'cvSource'),
     ).toBe(true);
   });
-  it('accepts a locale while keeping it optional for legacy clients', async () => {
-    for (const value of [undefined, 'vi', 'vi-VN', 'en-US']) {
-      const dto = plainToInstance(SendAiChatMessageDto, {
-        ...base,
-        ...(value ? { locale: value } : {}),
-      });
-      await expect(validate(dto, { whitelist: true })).resolves.toEqual([]);
-    }
+
+  it.each(['vi', 'vi-VN', 'en', 'en-US'])(
+    'accepts supported locale %s unchanged',
+    async (locale) => {
+      const dto = plainToInstance(SendAiChatMessageDto, { ...message, locale });
+
+      expect(await validate(dto)).toEqual([]);
+      expect(dto.locale).toBe(locale);
+    },
+  );
+
+  it.each([
+    'fr-FR',
+    'de',
+    'en-GB',
+    'vi-US',
+    'invalid!loc',
+    '',
+    ' en-US ',
+    'en_US',
+    123,
+    ['vi'],
+    {},
+  ])('rejects unsupported or malformed locale %j', async (locale) => {
+    const pipe = new ValidationPipe({ transform: true, whitelist: true });
+
+    await expect(
+      pipe.transform(
+        { ...message, locale },
+        { type: 'body', metatype: SendAiChatMessageDto },
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('rejects malformed locale tags', async () => {
-    const dto = plainToInstance(SendAiChatMessageDto, {
-      ...base,
-      locale: 'vi_VN',
-    });
-    const errors = await validate(dto, { whitelist: true });
-    expect(errors.some((error) => error.property === 'locale')).toBe(true);
-  });
+  it.each([undefined, null])(
+    'preserves optional locale %s for existing service fallback',
+    async (locale) => {
+      const dto = plainToInstance(SendAiChatMessageDto, { ...message, locale });
+
+      expect(await validate(dto)).toEqual([]);
+      expect(dto.locale).toBe(locale);
+    },
+  );
 });

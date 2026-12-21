@@ -242,7 +242,11 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.settings = active_settings
-    agent_generation_service = CareerChatAgent(AgentModelAdapter(generation_service.provider))
+    # The hosted backend waits 30 seconds for RAG generation, including response overhead.
+    agent_generation_service = CareerChatAgent(
+        AgentModelAdapter(generation_service.provider),
+        allow_extended_timeout=_local_environment(active_settings),
+    )
     agent_registered = _provider_has_methods(
         generation_service.provider, "generate_structured"
     ) or _provider_has_methods(generation_service.provider, "generate_with_timeout")

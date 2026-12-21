@@ -4,7 +4,7 @@ description: >-
   authorized job/CV evidence is passed to an agent for grounded structured output.
 components:
   rag-retrieval-service:
-    description: RetrievalService embeds the query, applies structured Qdrant filters, and returns bounded canonical job evidence.
+    description: RetrievalService embeds the query, applies structured Qdrant filters including exact normalized city/address keys, and returns bounded canonical job evidence; legacy locations remain exact-only until canonical reindexing.
     paths: [service.py, retrieval/**]
     components: ["#embedding-provider-adapters", "#qdrant-vector-store", "#rag-chat-endpoints"]
     flows: [$candidate-assistant]

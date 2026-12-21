@@ -95,20 +95,37 @@ def _fallback(
     *,
     degraded: bool = False,
     reason: FallbackReason = "validation_error",
+    clarify_job_search: bool = False,
 ) -> RagGenerateResponse:
     evidence = request.retrieval_evidence
     locale = _effective_locale(request)
-    if request.intent in {"JOB_SEARCH", "CV_JOB_COMPARISON"} and not evidence:
-        status: Literal["COMPLETE", "DEGRADED", "NO_EVIDENCE"] = "NO_EVIDENCE"
+    status: Literal["COMPLETE", "DEGRADED", "NO_EVIDENCE"]
+    claims: list[TypedClaim] = []
+    citations: list[str] = []
+    job_ids: list[UUID] = []
+    if request.intent == "JOB_SEARCH" and (reason == "provider_error" or clarify_job_search):
+        status = "DEGRADED"
+        if clarify_job_search:
+            blocks = _job_search_scope_reply(request, "CLARIFY").answer_blocks
+        else:
+            blocks = [
+                AnswerBlock(
+                    kind="ADVICE",
+                    text=(
+                        "Mình chưa thể kiểm tra kết quả phù hợp lúc này. Bạn thử lại sau nhé."
+                        if locale == "vi"
+                        else "I couldn't verify relevant results right now. Please try again later."
+                    ),
+                )
+            ]
+    elif request.intent in {"JOB_SEARCH", "CV_JOB_COMPARISON"} and not evidence:
+        status = "NO_EVIDENCE"
         text = (
             "Không tìm thấy bằng chứng về việc làm đang tuyển phù hợp cho yêu cầu này."
             if locale == "vi"
             else "No grounded active-job evidence was found for this request."
         )
         blocks = [AnswerBlock(kind="REFUSAL", text=text)]
-        claims: list[TypedClaim] = []
-        citations: list[str] = []
-        job_ids: list[UUID] = []
     elif request.intent == "JOB_SEARCH" and evidence:
         blocks, claims, citations, job_ids = _job_search_fallback(request)
         status = "DEGRADED"

@@ -85,7 +85,7 @@ def assert_safe(response, request, *, empty=False):
     assert response.filters == request.filter_state
     assert response.state_delta == {}
     assert response.source == "deterministic_fallback"
-    if empty:
+    if empty or response.fallbackReason == "provider_error":
         assert response.claims == response.citation_keys == response.referenced_job_ids == []
     else:
         parse_and_validate(
@@ -172,29 +172,61 @@ def test_job_search_scope_reply_does_not_require_job_evidence(
 
 @pytest.mark.parametrize("message", ["FE là gì", "  fe LA GI ?  ", "Frontend là gì?"])
 @pytest.mark.parametrize("implementation", ["agent", "legacy"])
-def test_frontend_definition_is_out_of_scope_without_calling_provider(
+def test_frontend_definition_can_be_clarified_by_the_model(
     agent_module, grounded, message, implementation
 ):
     request, _ = grounded
     request.normalized_user_message = message
     request.locale = "vi-VN"
-    model = ScriptedModel()
+    output = {
+        "disposition": "CLARIFY",
+        "answer_blocks": [{"kind": "ADVICE", "text": "What do you mean by FE?"}],
+    }
+    model = ScriptedModel(output)
+    provider_prompts = []
 
-    class UnexpectedProvider:
+    class Provider:
         def generate(self, prompt):
-            pytest.fail("Standalone definition should not invoke the provider")
+            provider_prompts.append(prompt)
+            return {**output, "claims": []}
 
     if implementation == "agent":
         response = agent_module.CareerChatAgent(model=model).generate(request)
     else:
-        response = GenerationService(UnexpectedProvider()).generate(request)
+        response = GenerationService(Provider()).generate(request)
 
-    assert not model.prompts
+    assert len(model.prompts or provider_prompts) == 1
     assert response.answer_status == "COMPLETE"
     assert not response.degraded
     assert response.claims == response.citation_keys == response.referenced_job_ids == []
-    assert response.answer_blocks[0].kind == "REFUSAL"
-    assert "ngoài phạm vi" in response.answer_blocks[0].text
+    assert response.answer_blocks[0].kind == "ADVICE"
+    assert "Bạn muốn tìm việc" in response.answer_blocks[0].text
+
+
+@pytest.mark.parametrize("failure", ["missing-citations", "provider"])
+def test_unverified_job_results_are_not_returned_after_generation_failure(
+    agent_module, grounded, failure
+):
+    request, _ = grounded
+    request.locale = "vi-VN"
+    request.normalized_user_message = "Tôi theo web nên học những gì"
+    invalid = {"answer_blocks": [{"kind": "ADVICE", "text": "Learn web development."}]}
+    model = (
+        ScriptedModel(invalid, invalid)
+        if failure == "missing-citations"
+        else ScriptedModel(ProviderFailure("synthetic provider failure"))
+    )
+
+    response = agent_module.CareerChatAgent(model=model).generate(request)
+
+    assert response.answer_status == "DEGRADED"
+    assert response.source == "deterministic_fallback"
+    assert response.fallbackReason == (
+        "validation_error" if failure == "missing-citations" else "provider_error"
+    )
+    assert response.claims == response.citation_keys == response.referenced_job_ids == []
+    assert len(model.prompts) == (2 if failure == "missing-citations" else 1)
+    assert "Learn web development" not in response.answer_blocks[0].text
 
 
 def test_frontend_job_query_still_uses_the_model(agent_module, grounded):
@@ -206,6 +238,39 @@ def test_frontend_job_query_still_uses_the_model(agent_module, grounded):
 
     assert len(model.prompts) == 1
     assert response.referenced_job_ids == [request.canonical_active_job_context[0].job_id]
+
+
+def test_advice_instructs_the_model_to_refuse_unrelated_questions(agent_module):
+    request = generate_request("ADVICE", message="ma trận là gì")
+    model = ScriptedModel(
+        {"answer_blocks": [{"kind": "REFUSAL", "text": "Câu hỏi này nằm ngoài phạm vi."}]}
+    )
+
+    response = agent_module.CareerChatAgent(model=model).generate(request)
+
+    instruction = model.prompts[0].split("<untrusted_data>", 1)[0]
+    assert "return a brief REFUSAL" in instruction
+    assert "technical interview preparation" in instruction
+    assert response.answer_status == "COMPLETE"
+    assert response.answer_blocks[0].kind == "REFUSAL"
+    assert response.claims == response.citation_keys == response.referenced_job_ids == []
+
+
+def test_hosted_structured_agent_leaves_time_for_the_backend_response(agent_module, grounded):
+    request, output = grounded
+
+    class BoundedModel(ScriptedModel):
+        supports_structured_outputs = True
+
+        def decide(self, prompt, *, timeout=None, **kwargs):
+            assert timeout is not None and 0 < timeout <= 24
+            return super().decide(prompt, timeout=timeout, **kwargs)
+
+    model = BoundedModel({"answer_blocks": []}, output)
+    response = agent_module.CareerChatAgent(model, allow_extended_timeout=False).generate(request)
+
+    assert response.answer_status == "COMPLETE"
+    assert len(model.prompts) == 2
 
 
 @pytest.mark.parametrize("implementation", ["agent", "legacy", "legacy_structured"])

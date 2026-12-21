@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -134,6 +135,27 @@ def test_missing_collection_is_created_with_indexes_and_alias() -> None:
     assert len(client.created_collections) == 1
     assert {call["field_name"] for call in client.created_indexes} == set(FILTERABLE_PAYLOAD_SCHEMA)
     assert client.aliases == [("jobs_current_demo", "jobs_demo")]
+
+
+def test_location_schema_upgrade_adds_index_without_relabeling_old_collection() -> None:
+    client = FakeAdminClient(aliases=[("jobs_current_demo", "jobs_demo")])
+    adapter = QdrantAdminAdapter(client, _settings())
+    adapter.initialize_and_verify()
+    old_schema = dict(FILTERABLE_PAYLOAD_SCHEMA)
+    old_schema.pop("location_keys_v1")
+    client.marker_payload["payload_schema"] = json.dumps(
+        old_schema, sort_keys=True, separators=(",", ":")
+    )
+    existing = FakeAdminClient(
+        aliases=[("jobs_current_demo", "jobs_demo")],
+        info=_info(schema=old_schema),
+        marker_payload=dict(client.marker_payload),
+    )
+    report = QdrantAdminAdapter(existing, _settings()).initialize_and_verify()
+
+    assert report["created_payload_indexes"] == ["location_keys_v1"]
+    assert report["created_representation_marker"] is False
+    assert existing.marker_upserts == []
 
 
 def test_missing_marker_is_created_with_inactive_payload() -> None:
