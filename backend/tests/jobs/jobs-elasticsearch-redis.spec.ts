@@ -391,6 +391,90 @@ describe('Jobs, Redis, Elasticsearch & SavedJobs Module 2.5.1 fixes', () => {
       expect(queries).toContain('Long Biên');
     });
 
+    it('uses strict cross_fields matching without +50 HOT override for keyword search, and falls back to fuzzy query on zero hits', async () => {
+      const searchMock = jest
+        .fn()
+        .mockResolvedValueOnce({ hits: { total: { value: 0 }, hits: [] } })
+        .mockResolvedValueOnce({
+          hits: {
+            total: { value: 1 },
+            hits: [
+              {
+                _id: 'job-java-1',
+                _score: 18,
+                _source: {
+                  name: 'Senior Backend Developer (Java / Spring Boot)',
+                  isHot: false,
+                },
+              },
+            ],
+          },
+        });
+
+      const esService = new ElasticsearchService({
+        get: jest.fn().mockReturnValue('http://localhost:9200'),
+      } as any);
+      (esService as any).client = { search: searchMock };
+
+      const res = await esService.searchJobs({
+        query: 'Frontend Engineer (React / TypeScript)',
+        sort: 'relevance',
+      });
+
+      expect(searchMock).toHaveBeenCalledTimes(2);
+
+      const strictFnScore = searchMock.mock.calls[0][0].body.query.function_score;
+      expect(strictFnScore.boost_mode).toBe('multiply');
+      expect(strictFnScore.functions[0].weight).toBe(1.2);
+      expect(strictFnScore.query.bool.must[0]).toMatchObject({
+        multi_match: {
+          query: 'Frontend Engineer (React / TypeScript)',
+          type: 'cross_fields',
+          fields: ['name^4', 'skills.text^3', 'categories^2.5', 'company.name^2'],
+          minimum_should_match: '2<75%',
+        },
+      });
+      expect(strictFnScore.query.bool.should).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            match_phrase: expect.objectContaining({
+              name: expect.objectContaining({ query: 'Frontend Engineer (React / TypeScript)' }),
+            }),
+          }),
+        ]),
+      );
+
+      const fallbackBool =
+        searchMock.mock.calls[1][0].body.query.function_score.query.bool;
+      expect(fallbackBool.must[0].bool.should).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            match: expect.objectContaining({
+              name: expect.objectContaining({ fuzziness: 'AUTO' }),
+            }),
+          }),
+        ]),
+      );
+      expect(res.jobs).toHaveLength(1);
+    });
+
+    it('keeps additive HOT boost (+50) when browsing without keyword', async () => {
+      const searchMock = jest.fn().mockResolvedValue({
+        hits: { total: { value: 1 }, hits: [] },
+      });
+      const esService = new ElasticsearchService({
+        get: jest.fn().mockReturnValue('http://localhost:9200'),
+      } as any);
+      (esService as any).client = { search: searchMock };
+
+      await esService.searchJobs({ sort: 'relevance' });
+
+      expect(searchMock).toHaveBeenCalledTimes(1);
+      const browseFnScore = searchMock.mock.calls[0][0].body.query.function_score;
+      expect(browseFnScore.boost_mode).toBe('sum');
+      expect(browseFnScore.functions[0].weight).toBe(50);
+    });
+
     it('syncs job directly to Elasticsearch during JobsService.update', async () => {
       const updatedJob = {
         _id: 'job-sync-1',

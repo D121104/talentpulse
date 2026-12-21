@@ -210,9 +210,11 @@ describe('InterviewRoomPage mandatory mic, dual screen share, audio settings, an
         getSenders: () => senders,
         getTransceivers: () => [],
         addTrack: vi.fn((track: MediaStreamTrack) => {
-          const sender = {
+          const sender: any = {
             track,
-            replaceTrack: vi.fn(async () => {}),
+            replaceTrack: vi.fn(async (nextTrack: MediaStreamTrack | null) => {
+              sender.track = nextTrack;
+            }),
             getParameters: () => ({ encodings: [{}] }),
             setParameters: vi.fn(async () => {}),
           };
@@ -256,11 +258,9 @@ describe('InterviewRoomPage mandatory mic, dual screen share, audio settings, an
     const getUserMedia = vi
       .fn()
       .mockRejectedValueOnce(Object.assign(new Error('Denied'), { name: 'NotAllowedError' }))
-      .mockRejectedValueOnce(Object.assign(new Error('Denied'), { name: 'NotAllowedError' }))
       .mockResolvedValueOnce(
         createMockStream('local-1', [
           createMockTrack('audio', 'a1'),
-          createMockTrack('video', 'v1'),
         ]),
       );
 
@@ -303,8 +303,9 @@ describe('InterviewRoomPage mandatory mic, dual screen share, audio settings, an
 
     const getUserMedia = vi
       .fn()
-      .mockResolvedValueOnce(createMockStream('local-init', [audioTrack1, videoTrack1]))
-      .mockResolvedValueOnce(createMockStream('local-mic-2', [audioTrack2]));
+      .mockResolvedValueOnce(createMockStream('local-init', [audioTrack1]))
+      .mockResolvedValueOnce(createMockStream('local-mic-2', [audioTrack2]))
+      .mockResolvedValueOnce(createMockStream('local-cam-1', [videoTrack1]));
 
     const getDisplayMedia = vi.fn(async () =>
       createMockStream('display-stream', [screenTrack]),
@@ -360,6 +361,15 @@ describe('InterviewRoomPage mandatory mic, dual screen share, audio settings, an
     });
     // Preserved mute state on newly created audio track
     expect(audioTrack2.enabled).toBe(false);
+
+    // Enable camera explicitly before screen sharing
+    fireEvent.click(screen.getByTitle('Bật camera'));
+    await waitFor(() => {
+      expect(mockSocket.emit).toHaveBeenCalledWith(
+        'toggle-media',
+        expect.objectContaining({ isCameraOff: false }),
+      );
+    });
 
     // Start Screen Share -> shared screen becomes hero while camera tile stays rendered
     // First simulate an existing remote peer so renegotiation offer emission is verified too
@@ -512,5 +522,118 @@ describe('InterviewRoomPage mandatory mic, dual screen share, audio settings, an
     expect(mockSocket.emit).toHaveBeenCalledWith('leave-room');
     expect(mockDisconnectSocket).toHaveBeenCalled();
     expect(mockNavigate).toHaveBeenCalledWith('/dashboard?tab=calendar');
+  });
+
+  it('keeps camera hardware off on room entry, stops video track when toggled off, and re-acquires cleanly when turned back on', async () => {
+    const audioTrack = createMockTrack('audio', 'a-cam');
+    const videoTrack1 = createMockTrack('video', 'v-cam-1');
+    const videoTrack2 = createMockTrack('video', 'v-cam-2');
+
+    const getUserMedia = vi
+      .fn()
+      .mockResolvedValueOnce(createMockStream('init-audio-only', [audioTrack]))
+      .mockResolvedValueOnce(createMockStream('cam-on-1', [videoTrack1]))
+      .mockResolvedValueOnce(createMockStream('cam-on-2', [videoTrack2]));
+
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia,
+        enumerateDevices: vi.fn(async () => [
+          { kind: 'audioinput', deviceId: 'mic-1', label: 'Mic 1' },
+          { kind: 'videoinput', deviceId: 'cam-1', label: 'Cam 1' },
+          { kind: 'videoinput', deviceId: 'cam-2', label: 'Cam 2' },
+        ]),
+      },
+    });
+
+    const pcInstances: any[] = [];
+    const basePeerCtor = (globalThis as any).RTCPeerConnection;
+    (globalThis as any).RTCPeerConnection = vi.fn().mockImplementation((...args: any[]) => {
+      const pc = basePeerCtor(...args);
+      pcInstances.push(pc);
+      return pc;
+    });
+
+    render(
+      <MemoryRouter initialEntries={['/interview-room/room-1']}>
+        <Routes>
+          <Route path="/interview-room/:roomId" element={<InterviewRoomPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(mockSocket.emit).toHaveBeenCalledWith(
+        'join-room',
+        expect.objectContaining({
+          roomId: 'room-1',
+          hasVideo: false,
+          isCameraOff: true,
+        }),
+      );
+    });
+
+    // Entering the room must NOT request video at all (LED stays OFF)
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: expect.any(Object),
+      video: false,
+    });
+
+    // Connect a peer while camera is still off
+    const roomUsersCb = socketHandlers['room-users']?.[0];
+    await roomUsersCb({
+      participants: [
+        {
+          socketId: 'sock-peer',
+          userId: 'cand-2',
+          userName: 'Ứng viên Test',
+          userRole: 'CANDIDATE',
+          hasVideo: false,
+          hasAudio: true,
+          isMuted: false,
+          isCameraOff: true,
+        },
+      ],
+    });
+    const peerPc = pcInstances[0];
+    expect(peerPc).toBeDefined();
+
+    // Switching camera device while cam is OFF must NOT activate camera hardware
+    fireEvent.click(screen.getByTitle('Cài đặt Âm thanh (Micro, Loa / Tai nghe)'));
+    const selects = screen.getAllByRole('combobox');
+    fireEvent.change(selects[selects.length - 1], { target: { value: 'cam-2' } });
+    expect(getUserMedia).toHaveBeenCalledTimes(1);
+
+    // Turning camera ON acquires video track, attaches to peer, and shows "Tắt camera" title
+    fireEvent.click(screen.getByTitle('Bật camera'));
+    await waitFor(() => {
+      expect(screen.getByTitle('Tắt camera')).toBeTruthy();
+    });
+    expect(getUserMedia).toHaveBeenCalledTimes(2);
+    expect(peerPc.addTrack).toHaveBeenCalledWith(videoTrack1, expect.any(Object));
+    const camSender = peerPc.getSenders().find((s: any) => s.track === videoTrack1);
+    expect(camSender).toBeDefined();
+
+    // Turning camera OFF stops hardware video track (LED turns off) and clears peer sender track
+    fireEvent.click(screen.getByTitle('Tắt camera'));
+    await waitFor(() => {
+      expect(screen.getByTitle('Bật camera')).toBeTruthy();
+    });
+    expect(videoTrack1.stop).toHaveBeenCalledTimes(1);
+    expect(camSender.replaceTrack).toHaveBeenCalledWith(null);
+    expect(mockSocket.emit).toHaveBeenCalledWith(
+      'toggle-media',
+      expect.objectContaining({ isCameraOff: true }),
+    );
+
+    // Turning camera back ON re-acquires fresh track and reuses existing camSender
+    fireEvent.click(screen.getByTitle('Bật camera'));
+    await waitFor(() => {
+      expect(screen.getByTitle('Tắt camera')).toBeTruthy();
+    });
+    expect(getUserMedia).toHaveBeenCalledTimes(3);
+    expect(camSender.replaceTrack).toHaveBeenCalledWith(videoTrack2);
   });
 });

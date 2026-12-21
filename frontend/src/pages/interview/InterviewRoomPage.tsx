@@ -97,7 +97,7 @@ export default function InterviewRoomPage() {
   // Local media state
   const [hasCamera, setHasCamera] = useState(true);
   const [isMicMuted, setIsMicMuted] = useState(false);
-  const [isCameraOff, setIsCameraOff] = useState(false);
+  const [isCameraOff, setIsCameraOff] = useState(true);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
 
   // Audio / Video devices (Zoom-like selector)
@@ -152,8 +152,10 @@ export default function InterviewRoomPage() {
   const remoteAudioAnalysersRef = useRef<
     Map<string, { ctx: AudioContext; analyser: AnalyserNode; interval: any }>
   >(new Map());
-  // Track separate RTCRtpSender for screen sharing per peer so camera stays intact
+  // Track separate RTCRtpSender for screen sharing and camera per peer so toggling camera stops hardware cleanly
   const screenSendersRef = useRef<Map<string, RTCRtpSender>>(new Map());
+  const cameraSendersRef = useRef<Map<string, RTCRtpSender>>(new Map());
+  const isTogglingCameraRef = useRef(false);
   // Perfect negotiation guards per peer
   const makingOfferRef = useRef<{ [socketId: string]: boolean }>({});
   const ignoreOfferRef = useRef<{ [socketId: string]: boolean }>({});
@@ -599,9 +601,30 @@ export default function InterviewRoomPage() {
     }
   };
 
+  // Stop and detach all local camera video tracks so hardware camera LED turns off immediately
+  const stopLocalCameraTracks = useCallback(() => {
+    if (localVideoRef.current) {
+      localVideoRef.current.srcObject = null;
+    }
+    if (localStreamRef.current) {
+      localStreamRef.current.getVideoTracks().forEach((track) => {
+        track.onended = null;
+        track.stop();
+        localStreamRef.current?.removeTrack(track);
+      });
+    }
+  }, []);
+
   // Select Video Input (Camera)
   const handleSelectCamera = async (deviceId: string) => {
     setSelectedCameraId(deviceId);
+    selectedCameraIdRef.current = deviceId;
+
+    // Keep hardware camera turned off when user switches device while cam is off
+    if (isCameraOffRef.current) {
+      return;
+    }
+
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -614,31 +637,35 @@ export default function InterviewRoomPage() {
       const newVideoTrack = newStream.getVideoTracks()[0];
       if (!newVideoTrack) return;
 
-      newVideoTrack.enabled = !isCameraOffRef.current;
-      setHasCamera(true);
-
-      if (localStreamRef.current) {
-        const oldVideoTrack = localStreamRef.current.getVideoTracks()[0];
-        if (oldVideoTrack) {
-          localStreamRef.current.removeTrack(oldVideoTrack);
-          oldVideoTrack.stop();
-        }
-        localStreamRef.current.addTrack(newVideoTrack);
+      if (isCameraOffRef.current || !localStreamRef.current) {
+        newStream.getTracks().forEach((t) => t.stop());
+        return;
       }
+
+      setHasCamera(true);
+      hasCameraRef.current = true;
+      stopLocalCameraTracks();
+      localStreamRef.current.addTrack(newVideoTrack);
 
       for (const [socketId, pc] of Object.entries(peersRef.current)) {
         const screenSender = screenSendersRef.current.get(socketId);
-        const camSender = pc
-          .getSenders()
-          .find((s) => s !== screenSender && s.track?.kind === 'video');
+        const camSender =
+          cameraSendersRef.current.get(socketId) ||
+          pc.getSenders().find((s) => s !== screenSender && s.track?.kind === 'video') ||
+          pc
+            .getTransceivers()
+            .find((t) => t.sender !== screenSender && t.receiver?.track?.kind === 'video')
+            ?.sender;
         if (camSender) {
+          cameraSendersRef.current.set(socketId, camSender);
           await camSender.replaceTrack(newVideoTrack);
-        } else if (localStreamRef.current) {
-          pc.addTrack(newVideoTrack, localStreamRef.current);
+        } else {
+          const addedSender = pc.addTrack(newVideoTrack, localStreamRef.current);
+          cameraSendersRef.current.set(socketId, addedSender);
         }
       }
 
-      if (localVideoRef.current && localStreamRef.current && !isCameraOffRef.current) {
+      if (localVideoRef.current && localStreamRef.current) {
         localVideoRef.current.srcObject = localStreamRef.current;
       }
     } catch (err) {
@@ -714,7 +741,7 @@ export default function InterviewRoomPage() {
     };
   }, []);
 
-  // 4. Initialize Local Media Stream (Microphone mandatory, Camera graceful fallback)
+  // 4. Initialize Local Media Stream (Microphone only on entry so camera LED stays off until user enables it)
   const initLocalStream = useCallback(async () => {
     if (isStreamInitializedRef.current && localStreamRef.current) {
       return localStreamRef.current;
@@ -722,48 +749,25 @@ export default function InterviewRoomPage() {
 
     setMediaPermissionError(null);
     let stream: MediaStream | null = null;
-    let cameraWorking = true;
-
     const audioConstraints = getAudioConstraints(selectedMicIdRef.current || undefined);
 
     try {
-      // First attempt: Request both audio and video
       stream = await navigator.mediaDevices.getUserMedia({
         audio: audioConstraints,
-        video: {
-          deviceId: selectedCameraIdRef.current ? { exact: selectedCameraIdRef.current } : undefined,
-          width: { ideal: 1280 },
-          height: { ideal: 720 },
-          frameRate: { ideal: 24, max: 30 },
-        },
+        video: false,
       });
-    } catch {
-      console.warn('Không thể bật camera, thử chuyển sang chỉ dùng microphone:');
-      try {
-        // Fallback: Microphone only when camera is unavailable or blocked
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: audioConstraints,
-          video: false,
-        });
-        cameraWorking = false;
-        setHasCamera(false);
-        setIsCameraOff(true);
-        if (!isStreamInitializedRef.current) {
-          info('Thiết bị không có camera hoặc quyền video bị từ chối. Phòng họp hoạt động với micro.');
-        }
-      } catch (audioErr: any) {
-        console.error('Không thể lấy microphone:', audioErr);
-        const errName = audioErr?.name || '';
-        const permissionMsg =
-          errName === 'NotAllowedError' || errName === 'PermissionDeniedError'
-            ? 'Trình duyệt đã từ chối quyền sử dụng Microphone. Phòng phỏng vấn yêu cầu bắt buộc có micro để trao đổi.'
-            : errName === 'NotFoundError' || errName === 'DevicesNotFoundError'
-            ? 'Không tìm thấy thiết bị Microphone. Vui lòng cắm micro hoặc tai nghe có mic rồi thử lại.'
-            : 'Không thể kết nối Microphone. Vui lòng kiểm tra thiết bị và cấp quyền micro trong trình duyệt.';
-        setMediaPermissionError(permissionMsg);
-        error('Không thể kết nối micro. Vui lòng cấp quyền truy cập microphone trong trình duyệt.');
-        return null;
-      }
+    } catch (audioErr: any) {
+      console.error('Không thể lấy microphone:', audioErr);
+      const errName = audioErr?.name || '';
+      const permissionMsg =
+        errName === 'NotAllowedError' || errName === 'PermissionDeniedError'
+          ? 'Trình duyệt đã từ chối quyền sử dụng Microphone. Phòng phỏng vấn yêu cầu bắt buộc có micro để trao đổi.'
+          : errName === 'NotFoundError' || errName === 'DevicesNotFoundError'
+          ? 'Không tìm thấy thiết bị Microphone. Vui lòng cắm micro hoặc tai nghe có mic rồi thử lại.'
+          : 'Không thể kết nối Microphone. Vui lòng kiểm tra thiết bị và cấp quyền micro trong trình duyệt.';
+      setMediaPermissionError(permissionMsg);
+      error('Không thể kết nối micro. Vui lòng cấp quyền truy cập microphone trong trình duyệt.');
+      return null;
     }
 
     const audioTrack = stream.getAudioTracks()[0];
@@ -775,19 +779,15 @@ export default function InterviewRoomPage() {
 
     isStreamInitializedRef.current = true;
     localStreamRef.current = stream;
-    setHasCamera(cameraWorking);
-    if (cameraWorking) {
-      setIsCameraOff(false);
-    }
-
-    if (localVideoRef.current && cameraWorking) {
-      localVideoRef.current.srcObject = stream;
-    }
+    isCameraOffRef.current = true;
+    setIsCameraOff(true);
+    hasCameraRef.current = true;
+    setHasCamera(true);
 
     setupAudioDetection(stream);
     void enumerateMediaDevices();
     return stream;
-  }, [error, info, enumerateMediaDevices, setupAudioDetection]);
+  }, [error, enumerateMediaDevices, setupAudioDetection]);
 
   // Helper to drain pending ICE candidates safely without unhandled promise rejections
   const drainIceCandidates = (socketId: string, pc: RTCPeerConnection) => {
@@ -824,7 +824,12 @@ export default function InterviewRoomPage() {
             userId: userRef.current?._id,
             userName: userRef.current?.name,
             userRole: userRoleInRoomRef.current,
-            hasVideo: hasCameraRef.current,
+            hasVideo: Boolean(
+              !isCameraOffRef.current &&
+                localStreamRef.current
+                  ?.getVideoTracks()
+                  .some((t) => t.readyState === 'live'),
+            ),
             isScreenSharing: isScreenSharingRef.current,
             screenStreamId: displayStreamRef.current?.id || null,
             screenTrackId: screenTrackRef.current?.id || null,
@@ -860,6 +865,7 @@ export default function InterviewRoomPage() {
         }
       }
       screenSendersRef.current.delete(targetSocketId);
+      cameraSendersRef.current.delete(targetSocketId);
 
       const pc = new RTCPeerConnection(rtcConfigRef.current);
       peersRef.current[targetSocketId] = pc;
@@ -867,7 +873,10 @@ export default function InterviewRoomPage() {
       // Add local camera & mic tracks without overwriting camera when sharing screen
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((track) => {
-          pc.addTrack(track, localStreamRef.current!);
+          const sender = pc.addTrack(track, localStreamRef.current!);
+          if (track.kind === 'video') {
+            cameraSendersRef.current.set(targetSocketId, sender);
+          }
         });
       }
 
@@ -1076,6 +1085,7 @@ export default function InterviewRoomPage() {
     const combinedStreamsMap = remoteCombinedStreamsRef.current;
     const screenStreamsMap = remoteScreenStreamsRef.current;
     const screenSendersMap = screenSendersRef.current;
+    const cameraSendersMap = cameraSendersRef.current;
 
     const clearRemoteMaps = () => {
       audioElsMap.forEach((el) => {
@@ -1087,6 +1097,7 @@ export default function InterviewRoomPage() {
       combinedStreamsMap.clear();
       screenStreamsMap.clear();
       screenSendersMap.clear();
+      cameraSendersMap.clear();
     };
 
     const removePeerResources = (targetSocketId: string) => {
@@ -1098,6 +1109,7 @@ export default function InterviewRoomPage() {
       delete ignoreOfferRef.current[targetSocketId];
       delete pendingIceCandidatesRef.current[targetSocketId];
       screenSendersMap.delete(targetSocketId);
+      cameraSendersMap.delete(targetSocketId);
       cleanupRemoteAudioDetection(targetSocketId);
       const audioEl = audioElsMap.get(targetSocketId);
       if (audioEl) {
@@ -1113,9 +1125,20 @@ export default function InterviewRoomPage() {
       );
     };
 
-    // Immediately notify gateway if user closes tab / reloads browser
+    // Immediately notify gateway & release hardware media if user closes tab / reloads browser
     const handlePageLeave = () => {
       try {
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = null;
+        }
+        if (localStreamRef.current) {
+          localStreamRef.current.getTracks().forEach((track) => track.stop());
+          localStreamRef.current = null;
+        }
+        if (displayStreamRef.current) {
+          displayStreamRef.current.getTracks().forEach((track) => track.stop());
+          displayStreamRef.current = null;
+        }
         if (socketRef.current) {
           socketRef.current.emit('leave-room');
         }
@@ -1132,12 +1155,17 @@ export default function InterviewRoomPage() {
     const handleConnect = () => {
       const currentStream = localStreamRef.current;
       if (!socket || !currentStream) return;
+      const hasLiveVideo = Boolean(
+        !isCameraOffRef.current &&
+          currentStream.getVideoTracks().some((t) => t.readyState === 'live'),
+      );
       socket.emit('join-room', {
         roomId,
         userId: user._id,
         userName: user.name,
         userRole: userRoleInRoomRef.current,
-        hasVideo: currentStream.getVideoTracks().length > 0,
+        hasVideo: hasLiveVideo,
+        isCameraOff: !hasLiveVideo,
         hasAudio: currentStream.getAudioTracks().length > 0,
         isScreenSharing: isScreenSharingRef.current,
         screenStreamId: displayStreamRef.current?.id || null,
@@ -1146,7 +1174,15 @@ export default function InterviewRoomPage() {
     };
 
     initLocalStream().then((stream) => {
-      if (!stream || isCancelled) return;
+      if (!stream) return;
+      if (isCancelled) {
+        stream.getTracks().forEach((t) => t.stop());
+        if (localStreamRef.current === stream) {
+          localStreamRef.current = null;
+        }
+        isStreamInitializedRef.current = false;
+        return;
+      }
 
       socket = getInterviewRoomSocket();
       socketRef.current = socket;
@@ -1463,9 +1499,14 @@ export default function InterviewRoomPage() {
 
       // Premature / unauthorized / unconfirmed join attempt blocked by gateway
       socket.on('room-access-denied', ({ message }: any) => {
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = null;
+        }
         if (localStreamRef.current) {
           localStreamRef.current.getTracks().forEach((track) => track.stop());
+          localStreamRef.current = null;
         }
+        isStreamInitializedRef.current = false;
         if (displayStreamRef.current) {
           displayStreamRef.current.getTracks().forEach((track) => track.stop());
         }
@@ -1481,9 +1522,14 @@ export default function InterviewRoomPage() {
 
       // Room ended by HR
       socket.on('room-ended', ({ endedBy, message }: any) => {
+        if (localVideoRef.current) {
+          localVideoRef.current.srcObject = null;
+        }
         if (localStreamRef.current) {
           localStreamRef.current.getTracks().forEach((track) => track.stop());
+          localStreamRef.current = null;
         }
+        isStreamInitializedRef.current = false;
         if (displayStreamRef.current) {
           displayStreamRef.current.getTracks().forEach((track) => track.stop());
         }
@@ -1539,6 +1585,12 @@ export default function InterviewRoomPage() {
       }
       disconnectInterviewRoomSocket();
 
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = null;
+      }
+      if (localScreenVideoRef.current) {
+        localScreenVideoRef.current.srcObject = null;
+      }
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((track) => track.stop());
         localStreamRef.current = null;
@@ -1632,26 +1684,127 @@ export default function InterviewRoomPage() {
     }
   };
 
-  // Toggle Camera
-  const handleToggleCamera = () => {
-    if (!hasCamera) {
-      info('Thiết bị của bạn không có camera');
-      return;
-    }
-    if (!localStreamRef.current) return;
-    const videoTrack = localStreamRef.current.getVideoTracks()[0];
-    if (videoTrack) {
-      const nextOff = !isCameraOff;
-      isCameraOffRef.current = nextOff;
-      videoTrack.enabled = !nextOff;
-      setIsCameraOff(nextOff);
+  // Toggle Camera (physically stop track when off so webcam LED turns off immediately)
+  const handleToggleCamera = async () => {
+    if (isTogglingCameraRef.current || !localStreamRef.current) return;
+
+    if (!isCameraOffRef.current) {
+      isCameraOffRef.current = true;
+      setIsCameraOff(true);
+      stopLocalCameraTracks();
+
+      for (const [socketId, pc] of Object.entries(peersRef.current)) {
+        const screenSender = screenSendersRef.current.get(socketId);
+        const camSender =
+          cameraSendersRef.current.get(socketId) ||
+          pc.getSenders().find((s) => s !== screenSender && s.track?.kind === 'video');
+        if (camSender) {
+          cameraSendersRef.current.set(socketId, camSender);
+          await camSender.replaceTrack(null).catch(() => {});
+        }
+      }
 
       if (socketRef.current) {
         socketRef.current.emit('toggle-media', {
-          isCameraOff: nextOff,
+          isCameraOff: true,
           isScreenSharing: isScreenSharingRef.current,
         });
       }
+      return;
+    }
+
+    if (!hasCameraRef.current) {
+      info('Thiết bị của bạn không có camera');
+      return;
+    }
+
+    isTogglingCameraRef.current = true;
+    try {
+      const camStream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          deviceId: selectedCameraIdRef.current
+            ? { exact: selectedCameraIdRef.current }
+            : undefined,
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 24, max: 30 },
+        },
+      });
+      const newVideoTrack = camStream.getVideoTracks()[0];
+      if (!newVideoTrack) return;
+
+      if (!localStreamRef.current) {
+        camStream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+
+      stopLocalCameraTracks();
+      newVideoTrack.onended = () => {
+        if (!isCameraOffRef.current) {
+          isCameraOffRef.current = true;
+          setIsCameraOff(true);
+          stopLocalCameraTracks();
+          socketRef.current?.emit('toggle-media', {
+            isCameraOff: true,
+            isScreenSharing: isScreenSharingRef.current,
+          });
+        }
+      };
+      localStreamRef.current.addTrack(newVideoTrack);
+
+      hasCameraRef.current = true;
+      setHasCamera(true);
+      isCameraOffRef.current = false;
+      setIsCameraOff(false);
+
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = localStreamRef.current;
+      }
+
+      let needsRenegotiation = false;
+      for (const [socketId, pc] of Object.entries(peersRef.current)) {
+        const screenSender = screenSendersRef.current.get(socketId);
+        const camSender =
+          cameraSendersRef.current.get(socketId) ||
+          pc.getSenders().find((s) => s !== screenSender && s.track?.kind === 'video') ||
+          pc
+            .getTransceivers()
+            .find((t) => t.sender !== screenSender && t.receiver?.track?.kind === 'video')
+            ?.sender;
+        if (camSender) {
+          cameraSendersRef.current.set(socketId, camSender);
+          await camSender.replaceTrack(newVideoTrack);
+        } else {
+          const addedSender = pc.addTrack(newVideoTrack, localStreamRef.current);
+          cameraSendersRef.current.set(socketId, addedSender);
+          needsRenegotiation = true;
+        }
+      }
+
+      if (socketRef.current) {
+        socketRef.current.emit('toggle-media', {
+          isCameraOff: false,
+          isScreenSharing: isScreenSharingRef.current,
+        });
+      }
+
+      if (needsRenegotiation) {
+        await renegotiateWithPeers();
+      }
+      void enumerateMediaDevices();
+    } catch (camErr: any) {
+      const errName = camErr?.name || '';
+      if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        hasCameraRef.current = false;
+        setHasCamera(false);
+        info('Thiết bị của bạn không có camera');
+      } else {
+        error(
+          'Trình duyệt đã từ chối quyền sử dụng Camera hoặc camera đang bận ở ứng dụng khác.',
+        );
+      }
+    } finally {
+      isTogglingCameraRef.current = false;
     }
   };
 
@@ -1738,6 +1891,12 @@ export default function InterviewRoomPage() {
     try {
       if (socketRef.current) {
         socketRef.current.emit('leave-room');
+      }
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = null;
+      }
+      if (localScreenVideoRef.current) {
+        localScreenVideoRef.current.srcObject = null;
       }
       if (localStreamRef.current) {
         localStreamRef.current.getTracks().forEach((track) => track.stop());

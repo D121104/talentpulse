@@ -142,6 +142,11 @@ export class ElasticsearchService implements OnModuleInit {
                 },
               },
               salary: { type: 'long' },
+              categories: {
+                type: 'text',
+                analyzer: 'vi_text_analyzer',
+                fields: { raw: { type: 'keyword' } },
+              },
               location: {
                 type: 'keyword',
                 fields: {
@@ -586,60 +591,9 @@ export class ElasticsearchService implements OnModuleInit {
     const from = (page - 1) * limit;
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
+    const normalizedKeyword = keyword?.trim() || '';
 
     const filter: any[] = this.buildActiveJobFilters(nowIso);
-    const must: any[] = [];
-
-    if (keyword && keyword.trim()) {
-      must.push({
-        bool: {
-          should: [
-            {
-              match: {
-                name: {
-                  query: keyword,
-                  boost: 4.0,
-                  fuzziness: 'AUTO',
-                },
-              },
-            },
-            {
-              match: {
-                'name.autocomplete': {
-                  query: keyword,
-                  boost: 2.5,
-                },
-              },
-            },
-            {
-              match: {
-                description: {
-                  query: keyword,
-                  boost: 1.0,
-                },
-              },
-            },
-            {
-              match: {
-                'company.name': {
-                  query: keyword,
-                  boost: 2.0,
-                },
-              },
-            },
-            {
-              match: {
-                'skills.text': {
-                  query: keyword,
-                  boost: 3.0,
-                },
-              },
-            },
-          ],
-          minimum_should_match: 1,
-        },
-      });
-    }
 
     if (location && location.trim() && location.trim() !== 'Tất cả địa điểm') {
       const rawLocation = location.trim();
@@ -873,31 +827,6 @@ export class ElasticsearchService implements OnModuleInit {
       });
     }
 
-    const baseBoolQuery: any = {
-      bool: {
-        filter,
-        ...(must.length > 0 ? { must } : {}),
-      },
-    };
-
-    // Boost only unexpired HOT jobs in relevance/newest sorts instead of pinning expired HOT docs
-    const searchQuery: any =
-      sort === 'relevance' || sort === 'newest'
-        ? {
-            function_score: {
-              query: baseBoolQuery,
-              functions: [
-                {
-                  filter: this.buildActiveHotFilter(nowIso),
-                  weight: 50,
-                },
-              ],
-              score_mode: 'sum' as const,
-              boost_mode: 'sum' as const,
-            },
-          }
-        : baseBoolQuery;
-
     // Determine Sort Order
     let esSort: any[] = [];
     if (sort === 'newest') {
@@ -925,7 +854,15 @@ export class ElasticsearchService implements OnModuleInit {
       ];
     }
 
-    try {
+    const executeSearch = async (keywordMode: 'strict' | 'fallback') => {
+      const searchQuery = this.buildSearchQuery({
+        filter,
+        keyword: normalizedKeyword,
+        keywordMode,
+        sort,
+        nowIso,
+      });
+
       const response = await this.client.search({
         index: TALENTPULSE_JOBS_INDEX,
         from,
@@ -941,6 +878,16 @@ export class ElasticsearchService implements OnModuleInit {
         typeof response.hits?.total === 'number'
           ? response.hits.total
           : (response.hits?.total as any)?.value || 0;
+
+      return { hits, total };
+    };
+
+    try {
+      let { hits, total } = await executeSearch('strict');
+
+      if (normalizedKeyword && total === 0) {
+        ({ hits, total } = await executeSearch('fallback'));
+      }
 
       const jobs = hits.map((h) => this.normalizeEsHit(h, nowMs));
 
@@ -961,6 +908,190 @@ export class ElasticsearchService implements OnModuleInit {
         totalPages: 0,
       };
     }
+  }
+
+  private buildSearchQuery(params: {
+    filter: any[];
+    keyword: string;
+    keywordMode: 'strict' | 'fallback';
+    sort: 'relevance' | 'newest' | 'salary_desc' | 'salary_asc';
+    nowIso: string;
+  }): any {
+    const { filter, keyword, keywordMode, sort, nowIso } = params;
+    const hasKeyword = keyword.length > 0;
+
+    let must: any[] = [];
+    let should: any[] = [];
+
+    if (hasKeyword) {
+      if (keywordMode === 'strict') {
+        must = [
+          {
+            multi_match: {
+              query: keyword,
+              type: 'cross_fields',
+              fields: [
+                'name^4',
+                'skills.text^3',
+                'categories^2.5',
+                'company.name^2',
+              ],
+              minimum_should_match: '2<75%',
+            },
+          },
+        ];
+        should = [
+          {
+            match_phrase: {
+              name: {
+                query: keyword,
+                slop: 1,
+                boost: 8.0,
+              },
+            },
+          },
+          {
+            match: {
+              name: {
+                query: keyword,
+                operator: 'and',
+                boost: 5.0,
+              },
+            },
+          },
+          {
+            match: {
+              name: {
+                query: keyword,
+                boost: 3.0,
+              },
+            },
+          },
+          {
+            match: {
+              categories: {
+                query: keyword,
+                boost: 2.5,
+              },
+            },
+          },
+          {
+            match: {
+              'skills.text': {
+                query: keyword,
+                boost: 2.0,
+              },
+            },
+          },
+          {
+            match: {
+              'company.name': {
+                query: keyword,
+                boost: 1.5,
+              },
+            },
+          },
+          {
+            match: {
+              description: {
+                query: keyword,
+                boost: 0.3,
+              },
+            },
+          },
+        ];
+      } else {
+        must = [
+          {
+            bool: {
+              should: [
+                {
+                  match: {
+                    name: {
+                      query: keyword,
+                      boost: 4.0,
+                      fuzziness: 'AUTO',
+                    },
+                  },
+                },
+                {
+                  match: {
+                    'name.autocomplete': {
+                      query: keyword,
+                      boost: 2.5,
+                    },
+                  },
+                },
+                {
+                  match: {
+                    'skills.text': {
+                      query: keyword,
+                      boost: 3.0,
+                      fuzziness: 'AUTO',
+                    },
+                  },
+                },
+                {
+                  match: {
+                    categories: {
+                      query: keyword,
+                      boost: 2.5,
+                      fuzziness: 'AUTO',
+                    },
+                  },
+                },
+                {
+                  match: {
+                    'company.name': {
+                      query: keyword,
+                      boost: 2.0,
+                      fuzziness: 'AUTO',
+                    },
+                  },
+                },
+                {
+                  match: {
+                    description: {
+                      query: keyword,
+                      boost: 0.5,
+                    },
+                  },
+                },
+              ],
+              minimum_should_match: 1,
+            },
+          },
+        ];
+      }
+    }
+
+    const baseBoolQuery: any = {
+      bool: {
+        filter,
+        ...(must.length > 0 ? { must } : {}),
+        ...(should.length > 0 ? { should } : {}),
+      },
+    };
+
+    if (sort !== 'relevance' && sort !== 'newest') {
+      return baseBoolQuery;
+    }
+
+    // In keyword search, scale relevance mildly for active HOT jobs instead of adding +50 flat weight
+    // so irrelevant HOT jobs cannot outrank exact title matches.
+    return {
+      function_score: {
+        query: baseBoolQuery,
+        functions: [
+          {
+            filter: this.buildActiveHotFilter(nowIso),
+            weight: hasKeyword ? 1.2 : 50,
+          },
+        ],
+        score_mode: hasKeyword ? ('multiply' as const) : ('sum' as const),
+        boost_mode: hasKeyword ? ('multiply' as const) : ('sum' as const),
+      },
+    };
   }
 
   /**

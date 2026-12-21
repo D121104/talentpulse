@@ -37,6 +37,10 @@ import {
   SearchSuggestionInput,
   type SearchSuggestionOption,
 } from '../components/SearchSuggestionInput';
+import {
+  CvDocumentPreviewPane,
+  isPreviewableCvUrl,
+} from '../components/CvDocumentPreviewPane';
 
 const KEYWORD_SUGGESTIONS: SearchSuggestionOption[] = [
   { value: 'Backend Developer', hint: 'IT / Phần mềm' },
@@ -896,49 +900,84 @@ export function CVSearchTab({
       {/* 5. Full Unlocked Candidate Details Modal */}
       {createPortal(
         <AnimatePresence>
-          {unlockedModalData && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs overflow-y-auto">
-              <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="relative my-8 w-full max-w-2xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xl dark:border-slate-800 dark:bg-slate-900 max-h-[90vh] overflow-y-auto"
-            >
-              <button
-                type="button"
+          {unlockedModalData && (() => {
+            const unlockedPreviewUrl =
+              unlockedModalData.cv.pdfUrl ||
+              (isPreviewableCvUrl(unlockedModalData.cv.downloadUrl)
+                ? unlockedModalData.cv.downloadUrl
+                : null);
+            const hasPreviewPane = Boolean(unlockedPreviewUrl);
+
+            return (
+              <div
                 onClick={() => setUnlockedModalData(null)}
-                className="absolute top-5 right-5 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition"
+                className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/70 backdrop-blur-xs"
               >
-                <X className="h-5 w-5" />
-              </button>
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.95 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className={`relative flex w-full flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900 ${
+                    hasPreviewPane
+                      ? 'max-w-[96vw] xl:max-w-[1440px] max-h-[94vh] lg:h-[92vh]'
+                      : 'max-w-3xl max-h-[90vh]'
+                  }`}
+                >
+                  {/* Header Profile */}
+                  <div className="shrink-0 flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-7 dark:border-slate-800">
+                    <div className="flex items-start gap-4 min-w-0">
+                      <UserAvatar
+                        src={unlockedModalData.candidate.avatar}
+                        alt={unlockedModalData.candidate.name}
+                        shape="rounded"
+                        size="custom"
+                        className="h-14 w-14 shrink-0 rounded-2xl border border-primary/20 dark:border-primary/30 text-lg"
+                      />
 
-              {/* Header Profile */}
-              <div className="flex items-start gap-4 pr-8">
-                <UserAvatar
-                  src={unlockedModalData.candidate.avatar}
-                  alt={unlockedModalData.candidate.name}
-                  shape="rounded"
-                  size="custom"
-                  className="h-16 w-16 shrink-0 rounded-2xl border border-primary/20 dark:border-primary/30 text-xl"
-                />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white break-words">
+                            {unlockedModalData.candidate.name}
+                          </h2>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3 w-3" /> Đã Mở Khóa
+                          </span>
+                        </div>
+                        <p className="text-xs font-bold text-primary dark:text-blue-400 mt-0.5 break-words">
+                          {unlockedModalData.cv.title}
+                        </p>
+                      </div>
+                    </div>
 
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white break-words">
-                      {unlockedModalData.candidate.name}
-                    </h2>
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3" /> Đã Mở Khóa
-                    </span>
+                    <button
+                      type="button"
+                      aria-label="Đóng"
+                      onClick={() => setUnlockedModalData(null)}
+                      className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition cursor-pointer shrink-0"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
                   </div>
-                  <p className="text-xs font-bold text-primary dark:text-blue-400 mt-0.5 break-words">
-                    {unlockedModalData.cv.title}
-                  </p>
-                </div>
-              </div>
 
-              {/* Contact Information Box */}
-              <div className="mt-5 rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-5 dark:border-primary/30 dark:bg-primary/10">
+                  {/* Body */}
+                  <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden px-5 py-5 sm:px-7">
+                    <div
+                      className={
+                        hasPreviewPane
+                          ? 'grid grid-cols-1 gap-6 lg:grid-cols-12 lg:h-full'
+                          : 'space-y-5 overflow-y-auto max-h-full'
+                      }
+                    >
+                      <div
+                        className={
+                          hasPreviewPane
+                            ? 'space-y-4 lg:col-span-5 lg:h-full lg:overflow-y-auto lg:pr-2'
+                            : 'space-y-4'
+                        }
+                      >
+                        {/* Contact Information Box */}
+                        <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 sm:p-5 dark:border-primary/30 dark:bg-primary/10">
                 <h4 className="text-xs font-black uppercase tracking-wider text-primary">
                   Thông Tin Liên Lạc Trực Tiếp
                 </h4>
@@ -976,7 +1015,7 @@ export function CVSearchTab({
               </div>
 
               {/* CV Content Section */}
-              <div className="mt-6 space-y-4">
+              <div className="space-y-4">
                 {/* Online CV Details */}
                 {unlockedModalData.cv.type === 'ONLINE_CV' ? (
                   <div className="space-y-4">
@@ -1095,7 +1134,7 @@ export function CVSearchTab({
                     )}
 
                     {/* Action PDF Download */}
-                    {unlockedModalData.cv.pdfUrl && (
+                    {unlockedModalData.cv.pdfUrl && !hasPreviewPane && (
                       <div className="pt-2 flex justify-end">
                         <a
                           href={unlockedModalData.cv.pdfUrl}
@@ -1158,15 +1197,65 @@ export function CVSearchTab({
                         </div>
                       </div>
                     )}
+
+                    {unlockedModalData.cv.experience && unlockedModalData.cv.experience.length > 0 && (
+                      <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/70 dark:border dark:border-slate-700/60">
+                        <h4 className="text-xs font-black uppercase text-slate-500 dark:text-slate-400 mb-2">
+                          Kinh Nghiệm Trích Xuất
+                        </h4>
+                        <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-200 list-disc pl-4">
+                          {unlockedModalData.cv.experience.map((exp: string, idx: number) => (
+                            <li key={idx}>{exp}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {unlockedModalData.cv.education && unlockedModalData.cv.education.length > 0 && (
+                      <div className="rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/70 dark:border dark:border-slate-700/60">
+                        <h4 className="text-xs font-black uppercase text-slate-500 dark:text-slate-400 mb-2">
+                          Học Vấn
+                        </h4>
+                        <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-200 list-disc pl-4">
+                          {unlockedModalData.cv.education.map((edu: string, idx: number) => (
+                            <li key={idx}>{edu}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 )}
+                      </div>
+                    </div>
+
+                    {hasPreviewPane && (
+                      <div className="lg:col-span-7 flex flex-col min-h-[600px] lg:min-h-0 lg:h-full">
+                        <CvDocumentPreviewPane
+                          title={unlockedModalData.cv.title || 'CV ứng viên'}
+                          subtitle={
+                            unlockedModalData.cv.type === 'ONLINE_CV'
+                              ? 'CV tạo trên TalentPulse'
+                              : `Tài liệu ${(unlockedModalData.cv.fileType || 'PDF').toUpperCase()}`
+                          }
+                          url={unlockedPreviewUrl}
+                          fileType={
+                            unlockedModalData.cv.type === 'ONLINE_CV'
+                              ? 'online'
+                              : unlockedModalData.cv.fileType
+                          }
+                          openLabel="Mở tệp CV"
+                        />
+                      </div>
+                    )}
+                  </div>
+                  </div>
+                </motion.div>
               </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>,
-      document.body
-    )}
+            );
+          })()}
+        </AnimatePresence>,
+        document.body
+      )}
 
       {/* 6. Premium Upgrade Prompt Modal */}
       {createPortal(

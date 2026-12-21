@@ -14,7 +14,6 @@ import {
   ExternalLink,
   Loader2,
   X,
-  FileText,
   Clock,
   CheckCircle2,
   Bookmark,
@@ -41,6 +40,10 @@ import {
 } from '../../../lib/employerApi';
 import { useToast } from '../../../context/ToastContext';
 import { CompanyRequiredGate } from '../components/CompanyRequiredGate';
+import {
+  CvDocumentPreviewPane,
+  isPreviewableCvUrl,
+} from '../components/CvDocumentPreviewPane';
 import { formatDate, formatDateTime } from '../../../lib/dateUtils';
 import { applicationCsv } from '../../../lib/applicationCsv';
 import { userApi } from '../../../lib/userApi';
@@ -159,8 +162,7 @@ const formatGenderLabel = (gender?: string) => {
   return gender;
 };
 
-const isPreviewableUrl = (url?: string) =>
-  Boolean(url && (/^https?:\/\//i.test(url) || url.startsWith('/')));
+const isPreviewableUrl = isPreviewableCvUrl;
 
 const getApplicationAiPercent = (score?: ApplicationItem['aiScore']) =>
   score?.status === 'COMPLETED' ? analysisPercent(score.overallScore) : null;
@@ -1000,17 +1002,17 @@ export function CandidateManagementTab({
           {viewingApp && (
             <div
               onClick={() => setViewingApp(null)}
-              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs overflow-y-auto"
+              className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
             >
               <motion.div
                 initial={{ opacity: 0, scale: 0.96 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.96 }}
                 onClick={(e) => e.stopPropagation()}
-                className="relative w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-2xl dark:border-slate-800 dark:bg-slate-900 my-4 space-y-6"
+                className="relative flex w-full max-w-[96vw] xl:max-w-[1440px] max-h-[94vh] lg:h-[92vh] flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
               >
                 {/* Header */}
-                <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-5 dark:border-slate-800">
+                <div className="shrink-0 flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-7 dark:border-slate-800">
                   <div className="flex items-start gap-4 min-w-0">
                     <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary font-bold flex items-center justify-center text-lg shrink-0 border border-primary/20 overflow-hidden">
                       {viewingApp.userId?.avatar ? (
@@ -1087,6 +1089,7 @@ export function CandidateManagementTab({
 
                   <button
                     type="button"
+                    aria-label="Đóng"
                     onClick={() => setViewingApp(null)}
                     className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition dark:hover:bg-slate-800 cursor-pointer shrink-0"
                   >
@@ -1095,9 +1098,10 @@ export function CandidateManagementTab({
                 </div>
 
                 {/* Body Grid */}
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                  {/* Left column: Job metadata, CV parsed details, cover letter, history */}
-                  <div className="space-y-5 lg:col-span-5">
+                <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden px-5 py-5 sm:px-7">
+                  <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:h-full">
+                    {/* Left column: Job metadata, CV parsed details, cover letter, history */}
+                    <div className="space-y-4 lg:col-span-5 lg:h-full lg:overflow-y-auto lg:pr-2">
                     {/* Applied Job Card */}
                     <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40 space-y-2.5">
                       <div className="flex items-start justify-between gap-2">
@@ -1214,7 +1218,7 @@ export function CandidateManagementTab({
                               <span>Kỹ năng</span>
                             </div>
                             <div className="flex flex-wrap gap-1.5">
-                              {viewingApp.cvId.skills.slice(0, 14).map((skill) => (
+                              {viewingApp.cvId.skills.slice(0, 24).map((skill) => (
                                 <span
                                   key={skill}
                                   className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
@@ -1232,7 +1236,7 @@ export function CandidateManagementTab({
                               Kinh nghiệm
                             </div>
                             <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
-                              {viewingApp.cvId.experience.slice(0, 4).map((item, idx) => (
+                              {viewingApp.cvId.experience.slice(0, 8).map((item, idx) => (
                                 <li key={`${idx}-${item}`}>{item}</li>
                               ))}
                             </ul>
@@ -1246,7 +1250,7 @@ export function CandidateManagementTab({
                               <span>Học vấn</span>
                             </div>
                             <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
-                              {viewingApp.cvId.education.slice(0, 3).map((item, idx) => (
+                              {viewingApp.cvId.education.slice(0, 6).map((item, idx) => (
                                 <li key={`${idx}-${item}`}>{item}</li>
                               ))}
                             </ul>
@@ -1260,7 +1264,7 @@ export function CandidateManagementTab({
                               <span>Chứng chỉ</span>
                             </div>
                             <ul className="space-y-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-4">
-                              {viewingApp.cvId.certificates.slice(0, 3).map((item, idx) => (
+                              {viewingApp.cvId.certificates.slice(0, 6).map((item, idx) => (
                                 <li key={`${idx}-${item}`}>{item}</li>
                               ))}
                             </ul>
@@ -1326,55 +1330,31 @@ export function CandidateManagementTab({
                     )}
                   </div>
 
-                  {/* Right column: Attached CV & Inline Preview */}
-                  <div className="space-y-3 lg:col-span-7">
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/40 dark:bg-blue-950/20">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <FileText className="h-8 w-8 text-primary shrink-0" />
-                        <div className="min-w-0">
-                          <div className="text-sm font-bold text-slate-900 dark:text-white truncate">
-                            {viewingApp.cvId?.title || 'CV ứng viên'}
-                          </div>
-                          <div className="text-xs text-slate-500">
-                            {viewingApp.cvId?.fileType === 'online' ||
-                            Boolean(viewingApp.onlineCvId)
-                              ? 'CV tạo trên TalentPulse'
-                              : `Tài liệu ${(viewingApp.cvId?.fileType || 'PDF').toUpperCase()}`}
-                          </div>
-                        </div>
-                      </div>
-
-                      {isPreviewableUrl(viewingApp.cvId?.url) && (
-                        <a
-                          href={viewingApp.cvId.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-primary-dark transition shrink-0"
-                        >
-                          <span>{t('employer.candidatesTab.modalCvDownload')}</span>
-                          <ExternalLink className="h-3.5 w-3.5" />
-                        </a>
-                      )}
-                    </div>
-
-                    {isPreviewableUrl(viewingApp.cvId?.url) ? (
-                      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
-                        <iframe
-                          src={viewingApp.cvId.url}
-                          title={viewingApp.cvId?.title || 'Xem trước CV'}
-                          className="h-[460px] w-full bg-white"
-                        />
-                      </div>
-                    ) : (
-                      <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                        Không có tệp PDF xem trước trực tiếp cho hồ sơ này.
-                      </div>
-                    )}
+                  {/* Right column: Full-height Inline CV PDF Preview */}
+                  <div className="lg:col-span-7 flex flex-col min-h-[600px] lg:min-h-0 lg:h-full">
+                    <CvDocumentPreviewPane
+                      title={viewingApp.cvId?.title || 'CV ứng viên'}
+                      subtitle={
+                        viewingApp.cvId?.fileType === 'online' ||
+                        Boolean(viewingApp.onlineCvId)
+                          ? 'CV tạo trên TalentPulse'
+                          : `Tài liệu ${(viewingApp.cvId?.fileType || 'PDF').toUpperCase()}`
+                      }
+                      url={viewingApp.cvId?.url}
+                      fileType={
+                        viewingApp.cvId?.fileType === 'online' ||
+                        Boolean(viewingApp.onlineCvId)
+                          ? 'online'
+                          : viewingApp.cvId?.fileType
+                      }
+                      openLabel={t('employer.candidatesTab.modalCvDownload')}
+                    />
+                  </div>
                   </div>
                 </div>
 
                 {/* Status Update & Footer Action Bar */}
-                <div className="border-t border-slate-100 pt-5 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <div className="shrink-0 border-t border-slate-100 px-5 py-3.5 sm:px-7 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900">
                   <div className="flex flex-wrap items-center gap-3">
                     <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
                       Trạng thái hồ sơ:

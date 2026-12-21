@@ -427,6 +427,7 @@ export interface UnlockedCandidateInfo {
     careerObjective?: string;
     education?: any[];
     workExperience?: any[];
+    experience?: string[];
     skills?: any[];
     activities?: any[];
     certificates?: any[];
