@@ -3,10 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { Repository } from 'typeorm';
+import { isUUID } from 'class-validator';
 import { User } from '../users/entities/user.entity';
 import { Company } from '../companies/entities/company.entity';
 import { Job } from '../jobs/entities/job.entity';
 import { Application } from '../applications/entities/application.entity';
+import { UserCV } from '../usercvs/entities/usercv.entity';
+import { OnlineCV } from '../online-cvs/entities/online-cv.entity';
 import { Role } from '../decorator/customize';
 import { PaymentsService } from '../payments/payments.service';
 import { RedisService } from '../redis/redis.service';
@@ -39,6 +42,12 @@ export class AdminService {
     private readonly jobSyncQueue?: Queue<JobSyncPayload>,
     @Optional()
     private readonly moderationService?: ModerationService,
+    @Optional()
+    @InjectRepository(UserCV)
+    private readonly userCvRepo?: Repository<UserCV>,
+    @Optional()
+    @InjectRepository(OnlineCV)
+    private readonly onlineCvRepo?: Repository<OnlineCV>,
   ) {}
 
   /**
@@ -132,8 +141,13 @@ export class AdminService {
         _id: hr._id,
         name: hr.name,
         email: hr.email,
+        avatar: hr.avatar || null,
+        isVerified: Boolean(hr.isVerified),
+        isApproved: Boolean(hr.isApproved),
+        isLocked: Boolean(hr.isLocked),
         createdAt: hr.createdAt,
         companyName: hr.company?.name || hr.registrationCompany?.name || null,
+        registrationCompany: hr.registrationCompany || null,
       })),
       recentUsers: recentUsers.map((u) => ({
         _id: u._id,
@@ -144,6 +158,153 @@ export class AdminService {
         companyName: u.company?.name || u.registrationCompany?.name || null,
       })),
     };
+  }
+
+  /**
+   * Lấy thông tin chi tiết phục vụ Admin kiểm duyệt tài khoản HR / xác minh tài khoản Ứng viên
+   * Không trả về mật khẩu, token hoặc nội dung chi tiết CV cá nhân.
+   */
+  async getUserDetail(userId: string) {
+    if (!userId || !isUUID(userId)) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+
+    const user = await this.userRepo.findOne({
+      where: { _id: userId, isDeleted: false },
+    });
+    if (!user) {
+      throw new NotFoundException('Người dùng không tồn tại');
+    }
+
+    const baseDetail = {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      avatar: user.avatar || null,
+      role: user.role,
+      age: user.age ?? null,
+      gender: user.gender || null,
+      address: user.address || null,
+      isVerified: Boolean(user.isVerified),
+      verifiedAt: user.verifiedAt || null,
+      isApproved: Boolean(user.isApproved),
+      isLocked: Boolean(user.isLocked),
+      lockedAt: user.lockedAt || null,
+      lockedReason: user.lockedReason || null,
+      isPremium: Boolean(user.isPremium),
+      premiumPlan: user.premiumPlan,
+      premiumExpiresAt: user.premiumExpiresAt || null,
+      hasRefreshSession: Boolean(user.refreshToken),
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+
+    if (user.role === Role.HR) {
+      let jobsPostedCount = 0;
+      if (this.jobRepo && typeof this.jobRepo.createQueryBuilder === 'function') {
+        jobsPostedCount = await this.jobRepo
+          .createQueryBuilder('job')
+          .where("job.createdBy->>'_id' = :userId", { userId })
+          .andWhere('job.isDeleted = :isDeleted', { isDeleted: false })
+          .getCount();
+      }
+
+      const regName = user.registrationCompany?.name?.trim() || '';
+      const regTax = user.registrationCompany?.taxCode?.trim() || '';
+      let matchingCompanies: {
+        _id: string;
+        name: string;
+        taxCode: string | null;
+        scale: string | null;
+        address: string | null;
+        isActive: boolean;
+      }[] = [];
+
+      if (
+        (regName || regTax) &&
+        this.companyRepo &&
+        typeof this.companyRepo.createQueryBuilder === 'function'
+      ) {
+        const qb = this.companyRepo
+          .createQueryBuilder('company')
+          .select([
+            'company._id',
+            'company.name',
+            'company.taxCode',
+            'company.scale',
+            'company.address',
+            'company.isActive',
+          ])
+          .where('company.isDeleted = :isDeleted', { isDeleted: false });
+
+        if (regName && regTax) {
+          qb.andWhere(
+            '(company.name ILIKE :regNameLike OR LOWER(TRIM(company.taxCode)) = LOWER(TRIM(:regTax)))',
+            { regNameLike: `%${regName}%`, regTax },
+          );
+        } else if (regName) {
+          qb.andWhere('company.name ILIKE :regNameLike', {
+            regNameLike: `%${regName}%`,
+          });
+        } else {
+          qb.andWhere('LOWER(TRIM(company.taxCode)) = LOWER(TRIM(:regTax))', {
+            regTax,
+          });
+        }
+
+        const matched = await qb.take(5).getMany();
+        matchingCompanies = matched.map((c) => ({
+          _id: c._id,
+          name: c.name,
+          taxCode: c.taxCode || null,
+          scale: c.scale || null,
+          address: c.address || null,
+          isActive: Boolean(c.isActive),
+        }));
+      }
+
+      return {
+        ...baseDetail,
+        company: user.company || null,
+        registrationCompany: user.registrationCompany || null,
+        hrStats: {
+          jobsPostedCount,
+        },
+        matchingCompanies,
+      };
+    }
+
+    if (user.role === Role.USER) {
+      const [uploadedCvCount, onlineCvCount, applicationsCount] =
+        await Promise.all([
+          this.userCvRepo
+            ? this.userCvRepo.count({ where: { userId, isDeleted: false } })
+            : Promise.resolve(0),
+          this.onlineCvRepo
+            ? this.onlineCvRepo.count({ where: { userId, isDeleted: false } })
+            : Promise.resolve(0),
+          this.applicationRepo
+            ? this.applicationRepo.count({
+                where: { userId, isDeleted: false },
+              })
+            : Promise.resolve(0),
+        ]);
+
+      return {
+        ...baseDetail,
+        candidateStats: {
+          uploadedCvCount,
+          onlineCvCount,
+          totalCvCount: uploadedCvCount + onlineCvCount,
+          applicationsCount,
+          isJobSeeking: user.isJobSeeking ?? true,
+          isJobRecommendation: user.isJobRecommendation ?? true,
+          allowRecruiterSearch: user.allowRecruiterSearch ?? true,
+        },
+      };
+    }
+
+    return baseDetail;
   }
 
   /**

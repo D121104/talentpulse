@@ -1519,10 +1519,15 @@ export class CandidateAccessService {
       let isNewUnlock = false;
 
       if (!existingAccess) {
-        // 2.5 Check HR Premium status
-        const hrUserRecord = await manager.findOne(User, {
+        // 2.5 Check HR Premium status (resolving company-shared HR Premium)
+        const rawHrUserRecord = await manager.findOne(User, {
           where: { _id: hrUser._id },
         });
+        const hrUserRecord =
+          rawHrUserRecord &&
+          typeof this.usersService.resolveEffectiveHrUser === 'function'
+            ? await this.usersService.resolveEffectiveHrUser(rawHrUserRecord)
+            : rawHrUserRecord;
 
         const isHrPremium = this.usersService.isHrPremium(hrUserRecord);
         const searchLimit = await this.usersService.getUserCandidateSearchLimit(
@@ -1685,9 +1690,14 @@ export class CandidateAccessService {
    * 3. Get HR Daily Quota status (in UTC+7)
    */
   async getDailyQuota(hrUser: IUser) {
-    const hrUserRecord = await this.userRepo.findOne({
+    const rawHrUserRecord = await this.userRepo.findOne({
       where: { _id: hrUser._id },
     });
+    const hrUserRecord =
+      rawHrUserRecord &&
+      typeof this.usersService.resolveEffectiveHrUser === 'function'
+        ? await this.usersService.resolveEffectiveHrUser(rawHrUserRecord)
+        : rawHrUserRecord;
 
     const isHrPremium = this.usersService.isHrPremium(hrUserRecord);
     const limit = await this.usersService.getUserCandidateSearchLimit(

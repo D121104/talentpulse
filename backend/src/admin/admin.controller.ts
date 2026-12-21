@@ -34,6 +34,12 @@ export class AdminController {
     return this.adminService.getDashboardStats();
   }
 
+  @Get('users/:id/detail')
+  @ResponseMessage('Lấy thông tin chi tiết người dùng thành công')
+  getUserDetail(@Param('id') id: string) {
+    return this.adminService.getUserDetail(id);
+  }
+
   @Get('jobs')
   @ResponseMessage('Lấy danh sách tin tuyển dụng cho Admin thành công')
   getJobs(@Query() qs: any) {

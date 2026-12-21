@@ -1052,6 +1052,33 @@ export class CompaniesService {
       isActive: company.isActive ?? true,
     });
 
+    // Inherit company Premium if company has an active HR Premium subscription
+    const companyHasActivePremium =
+      typeof this.usersService.isCompanyPremiumActive === 'function'
+        ? this.usersService.isCompanyPremiumActive(company)
+        : Boolean(
+            company.isPremium &&
+              (!company.premiumExpiresAt ||
+                new Date(company.premiumExpiresAt) > new Date()),
+          );
+
+    if (
+      companyHasActivePremium &&
+      this.userRepo &&
+      typeof this.userRepo.update === 'function'
+    ) {
+      const pkgId =
+        typeof this.usersService.resolveCompanyHrPackageId === 'function'
+          ? await this.usersService.resolveCompanyHrPackageId(companyId)
+          : null;
+      await this.userRepo.update(userId, {
+        isPremium: true,
+        premiumPlan: PremiumPlan.HR_PREMIUM,
+        premiumExpiresAt: company.premiumExpiresAt || (null as any),
+        ...(pkgId ? { premiumPackageId: pkgId } : {}),
+      });
+    }
+
     // Clear pending requests for this HR across all other companies
     await this.clearUserPendingJoinRequests(userId, companyId);
 
@@ -1480,13 +1507,18 @@ export class CompaniesService {
           : null,
     }));
 
-    const isPremium = this.usersService.isHrPremium(userInDb);
-    const maxActiveJobs = this.usersService.getUserMaxActiveJobs(userInDb);
+    const effectiveUser =
+      typeof this.usersService.resolveEffectiveHrUser === 'function'
+        ? await this.usersService.resolveEffectiveHrUser(userInDb, company)
+        : userInDb;
+
+    const isPremium = this.usersService.isHrPremium(effectiveUser);
+    const maxActiveJobs = this.usersService.getUserMaxActiveJobs(effectiveUser);
     const maxDailyJobs = maxActiveJobs;
-    const hotJobLimit = await this.usersService.getUserHotJobLimit(userInDb);
+    const hotJobLimit = await this.usersService.getUserHotJobLimit(effectiveUser);
     const candidateSearchLimit =
-      await this.usersService.getUserCandidateSearchLimit(userInDb);
-    const userPackage = await this.usersService.getUserPackage(userInDb);
+      await this.usersService.getUserCandidateSearchLimit(effectiveUser);
+    const userPackage = await this.usersService.getUserPackage(effectiveUser);
 
     return {
       hasCompany: true,
@@ -1494,8 +1526,8 @@ export class CompaniesService {
       isLead:
         company.createdBy?._id?.toString() === userInDb._id.toString(),
       isPremium,
-      premiumPlan: userInDb.premiumPlan || 'FREE',
-      premiumExpiresAt: userInDb.premiumExpiresAt || null,
+      premiumPlan: effectiveUser.premiumPlan || 'FREE',
+      premiumExpiresAt: effectiveUser.premiumExpiresAt || null,
       registrationCompany: null,
       company: {
         _id: company._id,
@@ -1506,6 +1538,12 @@ export class CompaniesService {
         taxCode: company.taxCode,
         scale: company.scale,
         isActive: company.isActive,
+        isPremium: Boolean(
+          company.isPremium &&
+            (!company.premiumExpiresAt ||
+              new Date(company.premiumExpiresAt) > new Date()),
+        ),
+        premiumExpiresAt: company.premiumExpiresAt || null,
         usersFollow: company.usersFollow || [],
         createdAt: company.createdAt,
       },

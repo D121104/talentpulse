@@ -366,4 +366,122 @@ describe('Admin Portal & Unlimited Applicant View Backend Logic', () => {
       { search: '%CreativePulse%' },
     );
   });
+
+  it('AdminService.getUserDetail exposes HR registrationCompany + matchingCompanies and strips secrets/CV contents', async () => {
+    const hrId = '11111111-1111-4111-8111-111111111111';
+    const candId = '22222222-2222-4222-8222-222222222222';
+
+    const companyQb: any = {
+      select: jest.fn(() => companyQb),
+      where: jest.fn(() => companyQb),
+      andWhere: jest.fn(() => companyQb),
+      take: jest.fn(() => companyQb),
+      getMany: jest.fn(async () => [
+        {
+          _id: 'comp-match-1',
+          name: 'Viettel Solutions',
+          taxCode: '0109876543',
+          scale: '1000+ nhân sự',
+          address: 'Hà Nội',
+          isActive: true,
+        },
+      ]),
+    };
+    const jobQb: any = {
+      where: jest.fn(() => jobQb),
+      andWhere: jest.fn(() => jobQb),
+      getCount: jest.fn(async () => 3),
+    };
+
+    const userRepo = {
+      findOne: jest.fn(async ({ where }: any) => {
+        if (where._id === hrId) {
+          return {
+            _id: hrId,
+            name: 'HR Đăng Ký',
+            email: 'hr-new@viettel.vn',
+            role: Role.HR,
+            password: 'secret-password-hash',
+            refreshToken: 'secret-refresh-token',
+            verificationToken: 'secret-verify-token',
+            isVerified: true,
+            isApproved: false,
+            isLocked: false,
+            isPremium: false,
+            registrationCompany: {
+              name: 'Viettel Solutions',
+              taxCode: '0109876543',
+              scale: '1000+ nhân sự',
+            },
+            company: null,
+            createdAt: new Date('2026-12-20T00:00:00Z'),
+            updatedAt: new Date('2026-12-20T00:00:00Z'),
+          };
+        }
+        if (where._id === candId) {
+          return {
+            _id: candId,
+            name: 'Ứng Viên A',
+            email: 'cand@test.vn',
+            role: Role.USER,
+            password: 'secret-password-hash',
+            refreshToken: null,
+            verificationToken: 'secret-verify-token',
+            isVerified: false,
+            isApproved: true,
+            isLocked: false,
+            isPremium: false,
+            isJobSeeking: true,
+            isJobRecommendation: true,
+            allowRecruiterSearch: false,
+            createdAt: new Date('2026-12-20T00:00:00Z'),
+            updatedAt: new Date('2026-12-20T00:00:00Z'),
+          };
+        }
+        return null;
+      }),
+    };
+
+    const adminService = new AdminService(
+      userRepo as any,
+      { createQueryBuilder: jest.fn(() => companyQb) } as any,
+      { createQueryBuilder: jest.fn(() => jobQb) } as any,
+      { count: jest.fn(async () => 4) } as any,
+      null as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      { count: jest.fn(async () => 2) } as any,
+      { count: jest.fn(async () => 1) } as any,
+    );
+
+    const hrDetail: any = await adminService.getUserDetail(hrId);
+    expect(hrDetail.password).toBeUndefined();
+    expect(hrDetail.refreshToken).toBeUndefined();
+    expect(hrDetail.verificationToken).toBeUndefined();
+    expect(hrDetail.hasRefreshSession).toBe(true);
+    expect(hrDetail.registrationCompany).toEqual({
+      name: 'Viettel Solutions',
+      taxCode: '0109876543',
+      scale: '1000+ nhân sự',
+    });
+    expect(hrDetail.matchingCompanies).toHaveLength(1);
+    expect(hrDetail.hrStats).toEqual({ jobsPostedCount: 3 });
+
+    const candDetail: any = await adminService.getUserDetail(candId);
+    expect(candDetail.password).toBeUndefined();
+    expect(candDetail.refreshToken).toBeUndefined();
+    expect(candDetail.hasRefreshSession).toBe(false);
+    expect(candDetail.candidateStats).toEqual({
+      uploadedCvCount: 2,
+      onlineCvCount: 1,
+      totalCvCount: 3,
+      applicationsCount: 4,
+      isJobSeeking: true,
+      isJobRecommendation: true,
+      allowRecruiterSearch: false,
+    });
+  });
 });

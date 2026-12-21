@@ -11,10 +11,12 @@ import {
   AlertTriangle,
   UserCheck,
   RefreshCw,
+  Eye,
 } from 'lucide-react';
 import { useAuth } from '../../../auth/AuthContext';
 import { useToast } from '../../../context/ToastContext';
 import { AdminPagination } from '../../../components/admin/AdminPagination';
+import { AdminUserDetailModal } from '../../../components/admin/AdminUserDetailModal';
 import { extractPaginatedList } from '../../../lib/adminPagination';
 import {
   adminApi,
@@ -170,6 +172,7 @@ export const UsersTab: React.FC<UsersTabProps> = ({
   const [isSubmittingLock, setIsSubmittingLock] = useState(false);
   const [rejectModalUser, setRejectModalUser] = useState<AdminUserItem | null>(null);
   const [isSubmittingReject, setIsSubmittingReject] = useState(false);
+  const [detailModalUser, setDetailModalUser] = useState<AdminUserItem | null>(null);
 
   const resolveCompanyName = (u: AdminUserItem): string | null => {
     const raw = u as any;
@@ -325,7 +328,8 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                   return (
                     <tr
                       key={u._id}
-                      className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40 transition"
+                      onClick={() => setDetailModalUser(u)}
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition cursor-pointer"
                     >
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
@@ -418,7 +422,19 @@ export const UsersTab: React.FC<UsersTabProps> = ({
                         {u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : '—'}
                       </td>
 
-                      <td className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
+                      <td
+                        className="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setDetailModalUser(u)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-primary/40 hover:text-primary dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 transition cursor-pointer"
+                          title="Xem chi tiết tài khoản"
+                        >
+                          <Eye className="h-3 w-3" />
+                          Chi tiết
+                        </button>
                         {/* HR Approval buttons if pending */}
                         {isHR && !u.isApproved && (
                           <>
@@ -483,6 +499,19 @@ export const UsersTab: React.FC<UsersTabProps> = ({
           />
         )}
       </div>
+
+      <AdminUserDetailModal
+        user={detailModalUser}
+        accessToken={accessToken}
+        onClose={() => setDetailModalUser(null)}
+        onApproveHr={handleApproveHr}
+        onRejectHr={(target) => setRejectModalUser(target)}
+        onLockUser={(target) => {
+          setLockModalUser(target);
+          setLockReason('Vi phạm điều khoản dịch vụ và chính sách TalentPulse');
+        }}
+        onUnlockUser={handleUnlockUser}
+      />
 
       {/* Reject HR Confirmation Modal */}
       {rejectModalUser && (

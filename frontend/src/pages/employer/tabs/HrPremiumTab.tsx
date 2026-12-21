@@ -17,16 +17,23 @@ import { useAuth } from '../../../auth/AuthContext';
 import { paymentApi } from '../../../lib/paymentApi';
 import { AdminPackageItem } from '../../../lib/adminApi';
 import { useToast } from '../../../context/ToastContext';
+import { CompanyRequiredGate } from '../components/CompanyRequiredGate';
 
 interface HrPremiumTabProps {
   statsData: HrDashboardStats | null;
+  hasCompany?: boolean;
+  isLoading?: boolean;
   accessToken: string | null;
   onRefreshStats: () => Promise<void>;
+  onNavigateTab?: (tab: string, extraData?: any) => void;
 }
 
 export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
   statsData,
+  hasCompany: hasCompanyProp,
+  isLoading = false,
   onRefreshStats,
+  onNavigateTab,
 }) => {
   const { user } = useAuth();
   const { error: toastError } = useToast();
@@ -48,8 +55,31 @@ export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
       .catch((err: unknown) => console.warn('Could not fetch public packages for HrPremiumTab', err));
   }, []);
 
+  const hasCompany = hasCompanyProp ?? statsData?.hasCompany ?? false;
   const isPremium = statsData?.isPremium ?? false;
   const planName = statsData?.premiumPlan ?? 'FREE';
+  const formattedExpiry = statsData?.premiumExpiresAt
+    ? new Date(statsData.premiumExpiresAt).toLocaleDateString('vi-VN')
+    : null;
+
+  if (isLoading && !statsData) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-28 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+        <div className="h-80 rounded-3xl bg-slate-200 dark:bg-slate-800" />
+      </div>
+    );
+  }
+
+  if (!hasCompany) {
+    return (
+      <CompanyRequiredGate
+        title="Nâng cấp HR Premium cho Doanh nghiệp"
+        description="Gói HR Premium được kích hoạt dùng chung cho toàn bộ đội ngũ HR thuộc cùng doanh nghiệp và gia hạn cộng dồn cho cả công ty. Vui lòng tạo hồ sơ công ty hoặc xin gia nhập công ty có sẵn trước khi mua gói."
+        onNavigateTab={onNavigateTab || (() => {})}
+      />
+    );
+  }
 
   const handleSelectPlan = (planInfo: any) => {
     setSelectedPlanInfo(planInfo);
@@ -103,7 +133,11 @@ export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-            Mở rộng chiến dịch tuyển dụng, tiếp cận không giới hạn ứng viên tài năng cùng công nghệ AI.
+            Mở rộng chiến dịch tuyển dụng, tiếp cận không giới hạn ứng viên tài năng và dùng chung đặc quyền cho toàn bộ đội ngũ HR của{' '}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {statsData?.company?.name || 'doanh nghiệp'}
+            </strong>
+            . Mua thêm hoặc gia hạn gói sẽ tự động cộng dồn thời hạn cho cả công ty.
           </p>
         </div>
 
@@ -112,7 +146,10 @@ export const HrPremiumTab: React.FC<HrPremiumTabProps> = ({
           {isPremium ? (
             <div className="flex items-center gap-2 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs font-black text-amber-700 dark:text-amber-300">
               <Crown className="h-4 w-4 text-amber-500" />
-              <span>Gói Hiện Tại: {statsData?.stats?.packageName || 'HR Premium Enterprise'} (Đang kích hoạt)</span>
+              <span>
+                {statsData?.stats?.packageName || 'HR Premium Enterprise'} (Đang kích hoạt cho cả công ty
+                {formattedExpiry ? ` đến ${formattedExpiry}` : ''})
+              </span>
             </div>
           ) : (
             <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">

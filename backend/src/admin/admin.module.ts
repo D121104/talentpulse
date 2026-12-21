@@ -5,6 +5,8 @@ import { User } from '../users/entities/user.entity';
 import { Company } from '../companies/entities/company.entity';
 import { Job } from '../jobs/entities/job.entity';
 import { Application } from '../applications/entities/application.entity';
+import { UserCV } from '../usercvs/entities/usercv.entity';
+import { OnlineCV } from '../online-cvs/entities/online-cv.entity';
 import { AdminService } from './admin.service';
 import { AdminController } from './admin.controller';
 import { PaymentsModule } from '../payments/payments.module';
@@ -15,7 +17,14 @@ import { ModerationModule } from '../moderation/moderation.module';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([User, Company, Job, Application]),
+    TypeOrmModule.forFeature([
+      User,
+      Company,
+      Job,
+      Application,
+      UserCV,
+      OnlineCV,
+    ]),
     BullModule.registerQueue({ name: 'job-sync-es' }),
     PaymentsModule,
     RedisModule,

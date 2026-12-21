@@ -67,10 +67,13 @@ export async function hasAutomaticMatchingEntitlement(
       company._id === job.company?._id &&
       (creator.role === Role.ADMIN ||
         (creator.role === Role.HR &&
-          creator.isPremium &&
-          creator.premiumPlan === PremiumPlan.HR_PREMIUM &&
-          creator.premiumExpiresAt &&
-          new Date(creator.premiumExpiresAt).getTime() > Date.now())),
+          ((creator.isPremium &&
+            creator.premiumPlan === PremiumPlan.HR_PREMIUM &&
+            creator.premiumExpiresAt &&
+            new Date(creator.premiumExpiresAt).getTime() > Date.now()) ||
+            (company.isPremium &&
+              (!company.premiumExpiresAt ||
+                new Date(company.premiumExpiresAt).getTime() > Date.now()))))),
   );
 }
 

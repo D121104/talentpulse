@@ -135,7 +135,7 @@ export class UsersService {
 
     // Remove sensitive fields and expose resolved company name for Admin listing
     const sanitizedUsers = users.map((u) => {
-      const { password, refreshToken, ...rest } = u;
+      const { password, refreshToken, verificationToken, ...rest } = u;
       return {
         ...rest,
         companyName: u.company?.name || u.registrationCompany?.name || null,
@@ -357,7 +357,13 @@ export class UsersService {
       throw new BadRequestException('HR không thuộc công ty này');
     }
 
-    await this.userRepo.update(hrId, { company: null as any });
+    await this.userRepo.update(hrId, {
+      company: null as any,
+      isPremium: false,
+      premiumPlan: PremiumPlan.FREE,
+      premiumExpiresAt: null as any,
+      premiumPackageId: null as any,
+    });
 
     return { message: 'Xóa HR khỏi công ty thành công' };
   }
@@ -389,7 +395,13 @@ export class UsersService {
       );
     }
 
-    await this.userRepo.update(user._id, { company: null as any });
+    await this.userRepo.update(user._id, {
+      company: null as any,
+      isPremium: false,
+      premiumPlan: PremiumPlan.FREE,
+      premiumExpiresAt: null as any,
+      premiumPackageId: null as any,
+    });
 
     return { message: 'Rời công ty thành công' };
   }
@@ -583,6 +595,146 @@ export class UsersService {
     }
   }
 
+  isCompanyPremiumActive(
+    company?: { isPremium?: boolean; premiumExpiresAt?: Date | string | null } | null,
+  ): boolean {
+    if (!company || !company.isPremium) return false;
+    if (!company.premiumExpiresAt) return true;
+    try {
+      return new Date(company.premiumExpiresAt).getTime() > Date.now();
+    } catch {
+      return true;
+    }
+  }
+
+  async resolveCompanyHrPackageId(companyId: string): Promise<string | null> {
+    if (this.userRepo && typeof this.userRepo.createQueryBuilder === 'function') {
+      const peer = await this.userRepo
+        .createQueryBuilder('u')
+        .select(['u._id', 'u.premiumPackageId'])
+        .where("u.company->>'_id' = :companyId", { companyId })
+        .andWhere('u.role = :role', { role: Role.HR })
+        .andWhere('u.isDeleted = false')
+        .andWhere('u.premiumPackageId IS NOT NULL')
+        .orderBy('u.premiumExpiresAt', 'DESC')
+        .getOne();
+      if (peer?.premiumPackageId) {
+        return peer.premiumPackageId;
+      }
+    }
+
+    if (this.packageRepo && typeof this.packageRepo.findOne === 'function') {
+      const fallbackPkg = await this.packageRepo.findOne({
+        where: {
+          planType: PremiumPlan.HR_PREMIUM,
+          isActive: true,
+          isDeleted: false,
+        },
+        order: { durationDays: 'DESC' },
+      });
+      if (fallbackPkg?._id) {
+        return fallbackPkg._id;
+      }
+    }
+
+    return null;
+  }
+
+  async syncAllCompanyHrsPremium(
+    companyId: string,
+    premiumExpiresAt: Date | null,
+    packageId?: string | null,
+  ): Promise<void> {
+    if (!this.userRepo || typeof this.userRepo.createQueryBuilder !== 'function') {
+      return;
+    }
+    const patch: Record<string, any> = {
+      isPremium: true,
+      premiumPlan: PremiumPlan.HR_PREMIUM,
+      premiumExpiresAt,
+    };
+    if (packageId) {
+      patch.premiumPackageId = packageId;
+    }
+    await this.userRepo
+      .createQueryBuilder()
+      .update(User)
+      .set(patch)
+      .where("company->>'_id' = :companyId", { companyId })
+      .andWhere('role = :role', { role: Role.HR })
+      .andWhere('"isDeleted" = false')
+      .execute();
+  }
+
+  async resolveEffectiveHrUser<T extends Record<string, any>>(
+    user: T,
+    companyOverride?: Company | null,
+  ): Promise<T> {
+    const hr = user as any;
+    if (!hr || hr.role !== Role.HR || !hr.company?._id) {
+      return user;
+    }
+
+    const company =
+      companyOverride ??
+      (this.companyRepo && typeof this.companyRepo.findOne === 'function'
+        ? await this.companyRepo.findOne({
+            where: { _id: hr.company._id, isDeleted: false },
+          })
+        : null);
+
+    if (!this.isCompanyPremiumActive(company)) {
+      return user;
+    }
+
+    const companyExpiry = company?.premiumExpiresAt
+      ? new Date(company.premiumExpiresAt)
+      : null;
+    const userExpiry = hr.premiumExpiresAt
+      ? new Date(hr.premiumExpiresAt)
+      : null;
+
+    let effectiveExpiry: Date | null = companyExpiry;
+    if (userExpiry && (!companyExpiry || userExpiry > companyExpiry)) {
+      effectiveExpiry = userExpiry;
+    }
+
+    const pkgId =
+      hr.premiumPackageId ||
+      (await this.resolveCompanyHrPackageId(hr.company._id));
+
+    const needsSync =
+      !hr.isPremium ||
+      hr.premiumPlan !== PremiumPlan.HR_PREMIUM ||
+      (effectiveExpiry &&
+        (!userExpiry || effectiveExpiry.getTime() > userExpiry.getTime())) ||
+      (!hr.premiumPackageId && Boolean(pkgId));
+
+    if (
+      needsSync &&
+      hr._id &&
+      this.userRepo &&
+      typeof this.userRepo.update === 'function'
+    ) {
+      await this.userRepo
+        .update(hr._id, {
+          isPremium: true,
+          premiumPlan: PremiumPlan.HR_PREMIUM,
+          premiumExpiresAt: effectiveExpiry as any,
+          ...(pkgId ? { premiumPackageId: pkgId } : {}),
+        })
+        .catch(() => undefined);
+    }
+
+    return {
+      ...(hr as object),
+      isPremium: true,
+      premiumPlan: PremiumPlan.HR_PREMIUM,
+      premiumExpiresAt: effectiveExpiry,
+      ...(pkgId ? { premiumPackageId: pkgId } : {}),
+    } as unknown as T;
+  }
+
   /**
    * Kiểm tra xem tài khoản có quyền HR Premium (hoặc Admin) không
    */
@@ -749,6 +901,10 @@ export class UsersService {
       });
     }
 
+    if (user && user.role === Role.HR) {
+      user = await this.resolveEffectiveHrUser(user);
+    }
+
     const isPremium = this.isUserPremium(user);
     const isHr = this.isHrPremium(user);
     const isCandidate = this.isCandidatePremium(user);
@@ -841,13 +997,28 @@ export class UsersService {
       throw new BadRequestException('Invalid subscription package association');
     }
     const now = new Date();
-    const currentExpiry =
+    const existingCompany =
+      user.company?._id &&
+      plan === PremiumPlan.HR_PREMIUM &&
+      this.companyRepo &&
+      typeof this.companyRepo.findOne === 'function'
+        ? await this.companyRepo.findOne({ where: { _id: user.company._id } })
+        : null;
+
+    let baseExpiry =
       user.premiumExpiresAt && new Date(user.premiumExpiresAt) > now
         ? new Date(user.premiumExpiresAt)
         : now;
+    if (
+      existingCompany?.isPremium &&
+      existingCompany.premiumExpiresAt &&
+      new Date(existingCompany.premiumExpiresAt) > baseExpiry
+    ) {
+      baseExpiry = new Date(existingCompany.premiumExpiresAt);
+    }
 
     const newExpiry = new Date(
-      currentExpiry.getTime() + durationDays * 24 * 60 * 60 * 1000,
+      baseExpiry.getTime() + durationDays * 24 * 60 * 60 * 1000,
     );
 
     user.isPremium = true;
@@ -863,6 +1034,11 @@ export class UsersService {
         isPremium: true,
         premiumExpiresAt: newExpiry,
       });
+      await this.syncAllCompanyHrsPremium(
+        user.company._id,
+        newExpiry,
+        pkg._id,
+      );
     }
 
     const { password, refreshToken, ...rest } = savedUser;

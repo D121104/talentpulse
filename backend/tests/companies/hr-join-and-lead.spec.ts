@@ -4,6 +4,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { CompaniesService } from 'src/companies/companies.service';
+import { UsersService } from 'src/users/users.service';
+import { PaymentsService } from 'src/payments/payments.service';
+import {
+  PaymentBillingCycle,
+  PaymentOrder,
+  PaymentStatus,
+} from 'src/payments/entities/payment-order.entity';
+import { PremiumPackage } from 'src/payments/entities/premium-package.entity';
+import { Company } from 'src/companies/entities/company.entity';
+import { PremiumPlan, User } from 'src/users/entities/user.entity';
 import { Role } from 'src/decorator/customize';
 import { IUser } from 'src/users/users.interface';
 
@@ -383,5 +393,257 @@ describe('CompaniesService HR join directory, requests & Lead HR transfer', () =
     await expect(
       svc.cancelJoinRequest('missing-id', makeHr('hr-1')),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('approveHrRequest grants active company HR Premium to newly joined HR member', async () => {
+    const companyExpiry = new Date(Date.now() + 90 * 86400_000);
+    const otherQb: any = {
+      where: jest.fn(() => otherQb),
+      andWhere: jest.fn(() => otherQb),
+      getMany: jest.fn(async () => []),
+    };
+    const companyRepo = {
+      findOne: jest.fn(async () => ({
+        _id: 'comp-prem',
+        name: 'Viettel Solutions',
+        isActive: true,
+        isPremium: true,
+        premiumExpiresAt: companyExpiry,
+        createdBy: { _id: 'lead-1', email: 'lead-1@company.vn' },
+        pendingHrs: [
+          { userId: 'hr-free', name: 'HR Free', email: 'hr@free.vn' },
+        ],
+      })),
+      update: jest.fn(async () => undefined),
+      createQueryBuilder: jest.fn(() => otherQb),
+    };
+    const userRepo = {
+      findOne: jest.fn(async () => ({
+        _id: 'hr-free',
+        role: Role.HR,
+        isDeleted: false,
+        company: null,
+      })),
+      update: jest.fn(async () => undefined),
+    };
+    const usersService = {
+      updateUserCompany: jest.fn(async () => undefined),
+      isCompanyPremiumActive: jest.fn(() => true),
+      resolveCompanyHrPackageId: jest.fn(async () => 'pkg-hr-annual'),
+    };
+    const notificationService = { create: jest.fn(async () => undefined) };
+
+    const svc = Object.assign(Object.create(CompaniesService.prototype), {
+      companyRepo,
+      userRepo,
+      usersService,
+      notificationService,
+    }) as CompaniesService;
+
+    await svc.approveHrRequest('comp-prem', 'hr-free', makeHr('lead-1'));
+
+    expect(userRepo.update).toHaveBeenCalledWith('hr-free', {
+      isPremium: true,
+      premiumPlan: PremiumPlan.HR_PREMIUM,
+      premiumExpiresAt: companyExpiry,
+      premiumPackageId: 'pkg-hr-annual',
+    });
+  });
+
+  it('UsersService.leaveCompany & resolveEffectiveHrUser handle inheriting and revoking company HR Premium', async () => {
+    const companyExpiry = new Date(Date.now() + 60 * 86400_000);
+    const userUpdate = jest.fn(async () => undefined);
+    const userQb: any = {
+      select: jest.fn(() => userQb),
+      where: jest.fn(() => userQb),
+      andWhere: jest.fn(() => userQb),
+      orderBy: jest.fn(() => userQb),
+      getOne: jest.fn(async () => ({
+        _id: 'lead-1',
+        premiumPackageId: 'pkg-hr-1',
+      })),
+    };
+    const userRepo = {
+      findOne: jest.fn(async () => ({
+        _id: 'hr-member',
+        role: Role.HR,
+        isDeleted: false,
+        company: { _id: 'comp-prem', name: 'Viettel Solutions' },
+      })),
+      update: userUpdate,
+      createQueryBuilder: jest.fn(() => userQb),
+    };
+    const companyRepo = {
+      findOne: jest.fn(async () => ({
+        _id: 'comp-prem',
+        isPremium: true,
+        premiumExpiresAt: companyExpiry,
+        createdBy: { _id: 'lead-1', email: 'lead@viettel.vn' },
+      })),
+    };
+    const usersService = new UsersService(
+      userRepo as any,
+      companyRepo as any,
+      null as any,
+      null as any,
+      null as any,
+    );
+
+    const resolved = await usersService.resolveEffectiveHrUser({
+      _id: 'hr-member',
+      role: Role.HR,
+      isPremium: false,
+      premiumPlan: PremiumPlan.FREE,
+      premiumExpiresAt: null,
+      company: { _id: 'comp-prem', name: 'Viettel Solutions' },
+    } as any);
+
+    expect(resolved.isPremium).toBe(true);
+    expect(resolved.premiumPlan).toBe(PremiumPlan.HR_PREMIUM);
+    expect(resolved.premiumExpiresAt).toEqual(companyExpiry);
+    expect(resolved.premiumPackageId).toBe('pkg-hr-1');
+
+    await usersService.leaveCompany(makeHr('hr-member'));
+    expect(userUpdate).toHaveBeenCalledWith(
+      'hr-member',
+      expect.objectContaining({
+        company: null,
+        isPremium: false,
+        premiumPlan: PremiumPlan.FREE,
+        premiumExpiresAt: null,
+        premiumPackageId: null,
+      }),
+    );
+  });
+
+  it('PaymentsService requires company before HR purchase and extends whole company + all HR members cumulatively', async () => {
+    const existingCompanyExpiry = new Date(Date.now() + 100 * 86400_000);
+    const hrNoCo = {
+      _id: 'hr-no-co',
+      email: 'noco@hr.vn',
+      role: Role.HR,
+      company: null,
+    };
+    const hrBuyer = {
+      _id: 'hr-buyer',
+      email: 'buyer@hr.vn',
+      role: Role.HR,
+      isPremium: false,
+      premiumPlan: PremiumPlan.FREE,
+      premiumExpiresAt: null,
+      company: { _id: 'comp-prem', name: 'Acme Tech' },
+    };
+    const companyRecord = {
+      _id: 'comp-prem',
+      name: 'Acme Tech',
+      isPremium: true,
+      premiumExpiresAt: existingCompanyExpiry,
+    };
+    const pendingOrder = {
+      _id: 'ord-1',
+      orderCode: 900123,
+      userId: 'hr-buyer',
+      amount: 500000,
+      status: PaymentStatus.PENDING,
+      durationDays: 30,
+      planType: PremiumPlan.HR_PREMIUM,
+      billingCycle: PaymentBillingCycle.MONTHLY,
+      packageId: 'pkg-hr-m',
+    };
+
+    const userBulkSet = jest.fn().mockReturnThis();
+    const userBulkQb: any = {
+      update: jest.fn().mockReturnThis(),
+      set: userBulkSet,
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      execute: jest.fn(async () => ({ affected: 2 })),
+    };
+    const orderTxQb: any = {
+      update: jest.fn().mockReturnThis(),
+      set: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      execute: jest.fn(async () => ({ affected: 1 })),
+    };
+
+    const userRepo = {
+      findOne: jest.fn(async ({ where }: any) =>
+        where?._id === 'hr-no-co' ? hrNoCo : hrBuyer,
+      ),
+      update: jest.fn(async () => undefined),
+      createQueryBuilder: jest.fn(() => userBulkQb),
+    };
+    const companyRepo = {
+      findOne: jest.fn(async () => companyRecord),
+      update: jest.fn(async () => undefined),
+    };
+    const pkgRepo = {
+      find: jest.fn(async () => [
+        {
+          _id: 'pkg-hr-m',
+          planType: PremiumPlan.HR_PREMIUM,
+          durationDays: 30,
+          price: 500000,
+        },
+      ]),
+    };
+
+    const txManager = {
+      getRepository: jest.fn((entity: any) => {
+        if (entity === PaymentOrder)
+          return { createQueryBuilder: () => orderTxQb };
+        if (entity === User) return userRepo;
+        if (entity === Company) return companyRepo;
+        if (entity === PremiumPackage) return pkgRepo;
+        return {};
+      }),
+    };
+
+    const paymentsService = new PaymentsService(
+      { findOne: jest.fn(async () => pendingOrder) } as any,
+      userRepo as any,
+      pkgRepo as any,
+      companyRepo as any,
+      {} as any,
+      { deleteValue: jest.fn(async () => undefined) } as any,
+      { emitPaymentStatusChanged: jest.fn() } as any,
+      { get: jest.fn((_k: string, f?: any) => f ?? '') } as any,
+      { transaction: jest.fn(async (cb) => cb(txManager)) } as any,
+      { add: jest.fn(async () => undefined) } as any,
+    );
+
+    // 1. Block HR without company from creating HR_PREMIUM payment order
+    await expect(
+      paymentsService.createPaymentOrder('hr-no-co', {
+        packageId: '11111111-1111-4111-8111-111111111111',
+        planType: PremiumPlan.HR_PREMIUM,
+        billingCycle: PaymentBillingCycle.MONTHLY,
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    // 2. Settling an HR_PREMIUM payment extends company existing expiry (100d + 30d = 130d) and syncs all HRs in company
+    await paymentsService.handleWebhook({
+      code: '00',
+      data: { orderCode: 900123, amount: 500000 },
+    });
+
+    const expectedExpiry = new Date(
+      existingCompanyExpiry.getTime() + 30 * 86400_000,
+    );
+    expect(companyRepo.update).toHaveBeenCalledWith(
+      'comp-prem',
+      expect.objectContaining({
+        isPremium: true,
+        premiumExpiresAt: expectedExpiry,
+      }),
+    );
+    expect(userBulkSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        isPremium: true,
+        premiumPlan: PremiumPlan.HR_PREMIUM,
+        premiumExpiresAt: expectedExpiry,
+        premiumPackageId: 'pkg-hr-m',
+      }),
+    );
   });
 });

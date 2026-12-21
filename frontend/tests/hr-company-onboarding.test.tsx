@@ -3,7 +3,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CompanyJoinDirectory } from '../src/pages/employer/components/CompanyJoinDirectory';
 import { CompanyProfileTab } from '../src/pages/employer/tabs/CompanyProfileTab';
+import { HrPremiumTab } from '../src/pages/employer/tabs/HrPremiumTab';
 import { employerApi } from '../src/lib/employerApi';
+import { paymentApi } from '../src/lib/paymentApi';
 
 const mockSuccess = vi.fn();
 const mockError = vi.fn();
@@ -277,6 +279,82 @@ describe('HR Company Join Directory & Team Lead Transfer UI', () => {
         'hr-member-2',
         'token-hr',
       );
+    });
+  });
+
+  it('HrPremiumTab gates HRs without company via CompanyRequiredGate and displays company-shared status when linked', async () => {
+    vi.spyOn(paymentApi, 'getPublicPackages').mockResolvedValue([]);
+    const onRefreshStats = vi.fn(async () => {});
+    const onNavigateTab = vi.fn();
+
+    const { rerender } = render(
+      <MemoryRouter>
+        <HrPremiumTab
+          statsData={{
+            hasCompany: false,
+            isProfileComplete: false,
+            company: null,
+            stats: {} as any,
+          }}
+          hasCompany={false}
+          accessToken="token-hr"
+          onRefreshStats={onRefreshStats}
+          onNavigateTab={onNavigateTab}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(
+      screen.getByText('Nâng cấp HR Premium cho Doanh nghiệp'),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Tìm & Gia nhập Doanh nghiệp/i }),
+    );
+    expect(onNavigateTab).toHaveBeenCalledWith('company', {
+      companySubTab: 'join',
+    });
+
+    rerender(
+      <MemoryRouter>
+        <HrPremiumTab
+          statsData={{
+            hasCompany: true,
+            isProfileComplete: true,
+            isPremium: true,
+            premiumPlan: 'HR_PREMIUM',
+            premiumExpiresAt: '2027-06-30T00:00:00.000Z',
+            company: {
+              _id: 'comp-1',
+              name: 'Viettel Solutions',
+            },
+            stats: {
+              packageName: 'HR Premium Enterprise',
+              totalJobs: 1,
+              activeJobs: 1,
+              todayJobsPostedCount: 0,
+              maxDailyJobs: 999999,
+              totalApplications: 0,
+              pendingApplications: 0,
+              reviewingApplications: 0,
+              approvedApplications: 0,
+              rejectedApplications: 0,
+              followersCount: 0,
+              dailyApplicationStats: [],
+              topJobs: [],
+              recentApplications: [],
+            },
+          }}
+          hasCompany={true}
+          accessToken="token-hr"
+          onRefreshStats={onRefreshStats}
+          onNavigateTab={onNavigateTab}
+        />
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Đang kích hoạt cho cả công ty/i)).toBeTruthy();
+      expect(screen.getByText('Viettel Solutions')).toBeTruthy();
     });
   });
 });

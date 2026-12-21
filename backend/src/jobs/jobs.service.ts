@@ -511,9 +511,14 @@ export class JobsService {
       );
     }
 
+    const effectiveHr =
+      typeof this.usersService.resolveEffectiveHrUser === 'function'
+        ? await this.usersService.resolveEffectiveHrUser(userInDb, company)
+        : userInDb;
+
     // Enforce active jobs limit (6 concurrent active jobs for Standard Free HR, unlimited for HR Premium & Admin)
-    const isHrPrem = this.usersService.isHrPremium(userInDb);
-    const maxActiveJobs = this.usersService.getUserMaxActiveJobs(userInDb);
+    const isHrPrem = this.usersService.isHrPremium(effectiveHr);
+    const maxActiveJobs = this.usersService.getUserMaxActiveJobs(effectiveHr);
 
     if (!isHrPrem && user.role !== Role.ADMIN) {
       const now = new Date();
@@ -962,7 +967,11 @@ export class JobsService {
       );
     }
 
-    const isHrPrem = this.usersService.isHrPremium(userInDb);
+    const effectiveHr =
+      typeof this.usersService.resolveEffectiveHrUser === 'function'
+        ? await this.usersService.resolveEffectiveHrUser(userInDb)
+        : userInDb;
+    const isHrPrem = this.usersService.isHrPremium(effectiveHr);
     const now = new Date();
 
     // Check & Enforce Boost Quota:
@@ -971,7 +980,7 @@ export class JobsService {
     if (isHrPrem || user.role === Role.ADMIN) {
       if (userInDb.company?._id && user.role !== Role.ADMIN) {
         const hotJobLimit = await this.usersService.getUserHotJobLimit(
-          userInDb,
+          effectiveHr,
         );
         const activeHotCount = await this.activeJobQueryService
           .createNonDeletedQuery()
@@ -1058,7 +1067,11 @@ export class JobsService {
       );
     }
 
-    const isHrPrem = this.usersService.isHrPremium(userInDb);
+    const effectiveHr =
+      typeof this.usersService.resolveEffectiveHrUser === 'function'
+        ? await this.usersService.resolveEffectiveHrUser(userInDb)
+        : userInDb;
+    const isHrPrem = this.usersService.isHrPremium(effectiveHr);
     if (!isHrPrem && user.role !== Role.ADMIN) {
       throw new BadRequestException(
         'Chỉ tài khoản HR Premium mới có quyền gỡ HOT để đổi slot sang tin tuyển dụng khác. Tài khoản HR Thường khi đẩy TOP 1 tin thì không được quyền thu hồi và mất luôn lượt đẩy của tháng đó.',

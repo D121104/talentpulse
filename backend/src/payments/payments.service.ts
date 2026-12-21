@@ -481,7 +481,7 @@ export class PaymentsService implements OnModuleInit {
       throw new NotFoundException('Không tìm thấy người dùng');
     }
 
-    // Role-based validation
+    // Role-based & company membership validation
     if (
       dto.planType === PremiumPlan.HR_PREMIUM &&
       user.role !== Role.HR &&
@@ -490,6 +490,21 @@ export class PaymentsService implements OnModuleInit {
       throw new ForbiddenException(
         'Chỉ tài khoản Nhà tuyển dụng (HR) mới được mua gói HR Premium',
       );
+    }
+    if (dto.planType === PremiumPlan.HR_PREMIUM && user.role === Role.HR) {
+      if (!user.company?._id) {
+        throw new BadRequestException(
+          'Bạn cần tạo hoặc gia nhập một công ty trước khi mua gói HR Premium.',
+        );
+      }
+      const linkedCompany = await this.companyRepo.findOne({
+        where: { _id: user.company._id, isDeleted: false },
+      });
+      if (!linkedCompany) {
+        throw new BadRequestException(
+          'Không tìm thấy doanh nghiệp liên kết để nâng cấp gói HR Premium.',
+        );
+      }
     }
     if (
       dto.planType === PremiumPlan.CANDIDATE_PREMIUM &&
@@ -777,12 +792,33 @@ export class PaymentsService implements OnModuleInit {
       if (!user) throw new NotFoundException('Payment user not found');
       if (user) {
         const now = new Date();
-        const currentExpiry =
+        const isCompanyUpgrade = Boolean(
+          user.company?._id && order.planType === PremiumPlan.HR_PREMIUM,
+        );
+        const companyRepoTx = isCompanyUpgrade
+          ? manager.getRepository(Company)
+          : null;
+        const companyRecord =
+          isCompanyUpgrade && companyRepoTx
+            ? await companyRepoTx.findOne({
+                where: { _id: user.company!._id },
+              })
+            : null;
+
+        let baseExpiry =
           user.premiumExpiresAt && new Date(user.premiumExpiresAt) > now
             ? new Date(user.premiumExpiresAt)
             : now;
+        if (
+          companyRecord?.isPremium &&
+          companyRecord.premiumExpiresAt &&
+          new Date(companyRecord.premiumExpiresAt) > baseExpiry
+        ) {
+          baseExpiry = new Date(companyRecord.premiumExpiresAt);
+        }
+
         const newExpiry = new Date(
-          currentExpiry.getTime() + order.durationDays * 24 * 60 * 60 * 1000,
+          baseExpiry.getTime() + order.durationDays * 24 * 60 * 60 * 1000,
         );
         if (!order.packageId) {
           throw new BadRequestException('PAYMENT_PACKAGE_REPAIR_REQUIRED');
@@ -803,11 +839,28 @@ export class PaymentsService implements OnModuleInit {
           premiumPackageId: pkg._id,
         });
 
-        if (user.company?._id && order.planType === PremiumPlan.HR_PREMIUM) {
-          await manager.getRepository(Company).update(user.company._id, {
+        if (isCompanyUpgrade && companyRepoTx) {
+          await companyRepoTx.update(user.company!._id, {
             isPremium: true,
             premiumExpiresAt: newExpiry,
           });
+          if (typeof userRepo.createQueryBuilder === 'function') {
+            await userRepo
+              .createQueryBuilder()
+              .update(User)
+              .set({
+                isPremium: true,
+                premiumPlan: PremiumPlan.HR_PREMIUM,
+                premiumExpiresAt: newExpiry,
+                premiumPackageId: pkg._id,
+              })
+              .where("company->>'_id' = :companyId", {
+                companyId: user.company!._id,
+              })
+              .andWhere('role = :role', { role: Role.HR })
+              .andWhere('"isDeleted" = false')
+              .execute();
+          }
         }
       }
 

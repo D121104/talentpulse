@@ -174,7 +174,7 @@ export default function EmployerDashboardPage() {
     return () => clearInterval(interval);
   }, [refreshAll, fetchUnreadNotifications]);
 
-  // Sync AuthContext user.company whenever HR joins, creates, or leaves a company
+  // Sync AuthContext user.company and company-shared Premium status whenever stats refresh
   useEffect(() => {
     if (!statsData || !user) return;
     const nextCompany =
@@ -185,8 +185,24 @@ export default function EmployerDashboardPage() {
             isActive: statsData.company.isActive,
           }
         : undefined;
-    if ((user.company?._id ?? null) !== (nextCompany?._id ?? null)) {
-      updateUser({ company: nextCompany });
+    const nextIsPremium = Boolean(statsData.isPremium);
+    const nextPlan = statsData.premiumPlan || 'FREE';
+    const nextExpiry = statsData.premiumExpiresAt || undefined;
+
+    const companyChanged =
+      (user.company?._id ?? null) !== (nextCompany?._id ?? null);
+    const premiumChanged =
+      Boolean(user.isPremium) !== nextIsPremium ||
+      (user.premiumPlan || 'FREE') !== nextPlan ||
+      (user.premiumExpiresAt || null) !== (nextExpiry || null);
+
+    if (companyChanged || premiumChanged) {
+      updateUser({
+        company: nextCompany,
+        isPremium: nextIsPremium,
+        premiumPlan: nextPlan,
+        premiumExpiresAt: nextExpiry,
+      });
     }
   }, [statsData, user, updateUser]);
 
@@ -866,8 +882,11 @@ export default function EmployerDashboardPage() {
                 {activeTab === 'premium' && (
                   <HrPremiumTab
                     statsData={statsData}
+                    hasCompany={statsData?.hasCompany ?? false}
+                    isLoading={isLoadingStats}
                     accessToken={accessToken}
                     onRefreshStats={refreshAll}
+                    onNavigateTab={handleNavigateTab}
                   />
                 )}
 

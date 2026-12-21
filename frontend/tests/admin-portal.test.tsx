@@ -296,4 +296,126 @@ describe('Admin Portal & Unlimited Applicant View', () => {
       expect(onToggleActive).toHaveBeenCalledWith('comp-1');
     });
   });
+
+  it('opens AdminUserDetailModal on UsersTab to verify HR registration company & taxCode before approving and shows privacy-safe candidate CV counts', async () => {
+    const onApproveHr = vi.fn().mockResolvedValue(undefined);
+    const mockGetUserDetail = vi
+      .spyOn(adminApi, 'getUserDetail')
+      .mockImplementation(async (_token, userId) => {
+        if (userId === 'hr-pending-1') {
+          return {
+            _id: 'hr-pending-1',
+            name: 'Trần HR Chờ Duyệt',
+            email: 'hr-pending@acme.vn',
+            role: 'HR',
+            isVerified: true,
+            isApproved: false,
+            isLocked: false,
+            hasRefreshSession: true,
+            createdAt: '2026-12-20T00:00:00Z',
+            updatedAt: '2026-12-20T00:00:00Z',
+            registrationCompany: {
+              name: 'Acme Tech Vietnam',
+              taxCode: '0109997777',
+              scale: '200-500 nhân sự',
+            },
+            company: null,
+            hrStats: { jobsPostedCount: 0 },
+            matchingCompanies: [
+              {
+                _id: 'comp-match-1',
+                name: 'Acme Tech Vietnam',
+                taxCode: '0109997777',
+                scale: '200-500 nhân sự',
+                address: 'Hà Nội',
+                isActive: true,
+              },
+            ],
+          };
+        }
+        return {
+          _id: 'cand-1',
+          name: 'Nguyễn Ứng Viên',
+          email: 'cand1@mail.vn',
+          role: 'USER',
+          isVerified: false,
+          isApproved: true,
+          isLocked: false,
+          hasRefreshSession: false,
+          createdAt: '2026-12-20T00:00:00Z',
+          updatedAt: '2026-12-20T00:00:00Z',
+          candidateStats: {
+            uploadedCvCount: 2,
+            onlineCvCount: 1,
+            totalCvCount: 3,
+            applicationsCount: 5,
+            isJobSeeking: true,
+            isJobRecommendation: true,
+            allowRecruiterSearch: false,
+          },
+        };
+      });
+
+    render(
+      <MemoryRouter>
+        <UsersTab
+          users={[
+            {
+              _id: 'hr-pending-1',
+              name: 'Trần HR Chờ Duyệt',
+              email: 'hr-pending@acme.vn',
+              role: 'HR',
+              isVerified: true,
+              isApproved: false,
+              isLocked: false,
+              createdAt: '2026-12-20T00:00:00Z',
+              companyName: 'Acme Tech Vietnam',
+            },
+            {
+              _id: 'cand-1',
+              name: 'Nguyễn Ứng Viên',
+              email: 'cand1@mail.vn',
+              role: 'USER',
+              isVerified: false,
+              isApproved: true,
+              isLocked: false,
+              createdAt: '2026-12-20T00:00:00Z',
+            },
+          ]}
+          isLoading={false}
+          onApproveHr={onApproveHr}
+        />
+      </MemoryRouter>,
+    );
+
+    // Inspect pending HR details
+    const detailButtons = screen.getAllByRole('button', { name: /Chi tiết/i });
+    fireEvent.click(detailButtons[0]);
+
+    await waitFor(() => {
+      expect(mockGetUserDetail).toHaveBeenCalledWith('admin-token', 'hr-pending-1');
+    });
+    expect(screen.getByText('0109997777')).toBeTruthy();
+    expect(screen.getByText('200-500 nhân sự')).toBeTruthy();
+    expect(
+      screen.getByText(/Đối chiếu doanh nghiệp trùng tên hoặc mã số thuế/i),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Duyệt tài khoản HR/i }));
+    await waitFor(() => {
+      expect(onApproveHr).toHaveBeenCalledWith('hr-pending-1');
+    });
+
+    // Inspect candidate counts without private CV details
+    fireEvent.click(detailButtons[1]);
+    await waitFor(() => {
+      expect(mockGetUserDetail).toHaveBeenCalledWith('admin-token', 'cand-1');
+    });
+    expect(screen.getByText('Tổng số CV')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('Chưa ghi nhận phiên đăng nhập')).toBeTruthy();
+    expect(
+      screen.getByText(/nội dung và tệp CV của ứng viên được ẩn/i),
+    ).toBeTruthy();
+  });
 });

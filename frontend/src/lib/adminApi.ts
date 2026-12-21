@@ -126,14 +126,55 @@ export interface AdminUserItem {
   email: string;
   avatar?: string | null;
   role: 'USER' | 'HR' | 'ADMIN' | string;
+  age?: number | null;
+  gender?: string | null;
+  address?: string | null;
   companyName?: string | null;
+  company?: {
+    _id: string;
+    name: string;
+    isActive?: boolean;
+  } | null;
+  registrationCompany?: {
+    name?: string;
+    taxCode?: string;
+    scale?: string;
+  } | null;
   isVerified?: boolean;
+  verifiedAt?: string | null;
   isApproved?: boolean;
   isLocked?: boolean;
+  lockedAt?: string | null;
   lockedReason?: string | null;
   createdAt: string;
+  updatedAt?: string;
   isPremium?: boolean;
   premiumPlan?: string | null;
+  premiumExpiresAt?: string | null;
+}
+
+export interface AdminUserDetailResponse extends AdminUserItem {
+  hasRefreshSession: boolean;
+  hrStats?: {
+    jobsPostedCount: number;
+  };
+  matchingCompanies?: {
+    _id: string;
+    name: string;
+    taxCode: string | null;
+    scale: string | null;
+    address: string | null;
+    isActive: boolean;
+  }[];
+  candidateStats?: {
+    uploadedCvCount: number;
+    onlineCvCount: number;
+    totalCvCount: number;
+    applicationsCount: number;
+    isJobSeeking: boolean;
+    isJobRecommendation: boolean;
+    allowRecruiterSearch: boolean;
+  };
 }
 
 export interface AdminCompanyItem {
@@ -424,6 +465,12 @@ export const adminApi = {
       accessToken,
     });
     return normalizePaginated<AdminUserItem>(res, params.current, params.pageSize);
+  },
+
+  getUserDetail: (accessToken: string, userId: string) => {
+    return apiRequest<AdminUserDetailResponse>(`/admin/users/${userId}/detail`, {
+      accessToken,
+    });
   },
 
   getPendingHrs: (accessToken: string) => {
