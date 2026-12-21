@@ -238,7 +238,49 @@ export const assistantApi = {
 };
 
 export function isAssistantUnavailable(error: unknown): boolean {
-  return error instanceof ApiError && [404, 405, 501].includes(error.status);
+  return error instanceof ApiError && !error.code && [404, 405, 501].includes(error.status);
+}
+
+export function assistantErrorFeedback(error: unknown, operation: "setup" | "send" = "send"): { message: string; retry: boolean; retryLabel?: string } {
+  const code = getAssistantErrorCode(error);
+  const known: Record<string, [string, boolean]> = {
+    AI_INVALID_RESPONSE: ["AI trả về câu trả lời không hợp lệ. Hãy thử tạo lại câu trả lời.", true],
+    AI_PROVIDER_ERROR: ["Dịch vụ AI gặp lỗi khi tạo câu trả lời. Hãy thử lại sau ít phút.", true],
+    AI_TIMEOUT: ["AI phản hồi quá thời gian chờ. Bạn có thể thử lại.", true],
+    AI_RATE_LIMITED: ["Dịch vụ AI đang nhận quá nhiều yêu cầu. Hãy chờ ít phút rồi thử lại.", true],
+    AI_UNAVAILABLE: ["Dịch vụ AI tạm thời không khả dụng. Hãy thử lại sau.", true],
+    AI_REQUEST_INTERRUPTED: ["Yêu cầu đã bị gián đoạn. Bạn có thể thử lại.", true],
+    REQUEST_INTERRUPTED: ["Yêu cầu đã bị gián đoạn. Bạn có thể thử lại.", true],
+    AI_CONSENT_REQUIRED: ["Đồng ý trợ lý AI không còn hiệu lực. Hãy kiểm tra lại phần quản lý CV.", false],
+    AI_DAILY_QUOTA_EXCEEDED: ["Bạn đã dùng hết hạn mức trợ lý AI hôm nay. Hãy quay lại vào ngày mai hoặc nâng cấp gói.", false],
+    CV_NOT_READY: ["CV chưa có nội dung đọc được để phân tích. Với CV online, hãy bổ sung nội dung; với tệp tải lên, hãy kiểm tra trạng thái xử lý tại Quản lý CV.", false],
+    ASSISTANT_JOB_REQUIRED: ["Hãy chọn một việc làm còn hoạt động bằng mã việc làm để so sánh với CV.", false],
+    ASSISTANT_CV_REQUIRED: ["Hãy chọn CV trong phần CV, việc làm & bộ lọc trước khi gửi câu hỏi.", false],
+    ASSISTANT_INVALID_SALARY: ["Bộ lọc mức lương chưa hợp lệ. Mức lương phải không âm và mức tối thiểu không được lớn hơn mức tối đa.", false],
+    AI_SESSION_ARCHIVED: ["Cuộc trò chuyện đã được lưu trữ. Hãy đổi chế độ để bắt đầu cuộc trò chuyện mới.", false],
+    AI_RESPONSE_MISSING: ["Máy chủ chưa trả về câu trả lời. Bạn có thể kiểm tra lại yêu cầu.", true],
+    AI_REQUEST_PROCESSING: ["Yêu cầu vẫn đang được xử lý. Hãy chờ một lát rồi kiểm tra lại.", true],
+  };
+  if (code && Object.prototype.hasOwnProperty.call(known, code)) {
+    const [message, retry] = known[code];
+    return { message, retry, ...(code === "AI_REQUEST_PROCESSING" || code === "AI_RESPONSE_MISSING" ? { retryLabel: "Kiểm tra lại" } : {}) };
+  }
+  if (error instanceof ApiError) {
+    if (operation === "send" && error.status === 404) return { message: error.message === "Chat session not found"
+      ? "Không tìm thấy cuộc trò chuyện. Hãy đổi chế độ để bắt đầu cuộc trò chuyện mới."
+      : "Không tìm thấy cuộc trò chuyện hoặc dữ liệu đã chọn. Hãy kiểm tra CV, việc làm hoặc đổi chế độ để bắt đầu cuộc trò chuyện mới.", retry: false };
+    if (error.status === 409) return /already active/i.test(error.message)
+      ? { message: "Yêu cầu vẫn đang được xử lý. Hãy chờ một lát rồi kiểm tra lại.", retry: true, retryLabel: "Kiểm tra lại" }
+      : { message: "Cuộc trò chuyện đã lưu trữ hoặc trạng thái yêu cầu đã thay đổi. Hãy đổi chế độ để bắt đầu cuộc trò chuyện mới.", retry: false };
+    if ([400, 422].includes(error.status)) return { message: "Thông tin gửi lên chưa hợp lệ. Hãy kiểm tra câu hỏi, bộ lọc và CV đã chọn; chế độ Hỏi về việc cần một mã việc làm còn hoạt động.", retry: false };
+    if (error.status === 401) return { message: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.", retry: false };
+    if (error.status === 403) return { message: "Bạn không có quyền dùng trợ lý hoặc dữ liệu đã chọn. Hãy kiểm tra quyền truy cập và CV.", retry: false };
+    if (isAssistantUnavailable(error)) return { message: "Trợ lý AI chưa được bật ở môi trường này.", retry: false };
+    if (error.status === 429) return { message: "Có quá nhiều yêu cầu. Hãy chờ ít phút rồi thử lại.", retry: true };
+    if (error.status >= 500) return { message: "Máy chủ gặp sự cố khi xử lý yêu cầu. Hãy thử lại sau.", retry: true };
+  }
+  if (error instanceof TypeError && /fetch|network|load failed/i.test(error.message)) return { message: "Không thể kết nối máy chủ. Hãy kiểm tra kết nối mạng rồi thử lại.", retry: true };
+  return { message: "Không thể hoàn tất yêu cầu trợ lý. Hãy thử lại sau.", retry: true };
 }
 
 export function getAssistantErrorCode(error: unknown): string | null {

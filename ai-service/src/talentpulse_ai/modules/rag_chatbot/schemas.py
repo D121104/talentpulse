@@ -351,8 +351,11 @@ class AgentAnswer(BaseModel):
     answer_blocks: list[AnswerBlock] = Field(min_length=1, max_length=20)
 
 
+JobSearchDisposition = Literal["GREETING", "OUT_OF_SCOPE", "CLARIFY"]
+
+
 class JobSearchAgentAnswer(AgentAnswer):
-    disposition: Literal["GREETING", "OUT_OF_SCOPE"] | None = None
+    disposition: JobSearchDisposition | None = None
 
 
 class AgentCvAnswer(AgentAnswer):

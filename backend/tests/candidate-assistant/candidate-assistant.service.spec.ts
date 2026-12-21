@@ -696,7 +696,7 @@ describe('CandidateAssistantService', () => {
   });
 
   it('requires one selected active job and an owned CV for comparison', async () => {
-    const { service, quotaService } = setup({
+    const { service, quotaService, aiClient } = setup({
       _id: 'session-1',
       userId: user._id,
       archivedAt: null,
@@ -712,7 +712,34 @@ describe('CandidateAssistantService', () => {
         user,
       ),
     ).rejects.toThrow('requires exactly one active job');
-    expect(quotaService.release).toHaveBeenCalled();
+    expect(quotaService.reserve).not.toHaveBeenCalled();
+    expect(aiClient.generate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { minSalary: 20_000_000, maxSalary: 10_000_000 },
+    { minSalary: -1 },
+    { maxSalary: 10 ** 12 + 1 },
+  ])('rejects invalid salary filters before reserving quota', async (filters) => {
+    const { service, quotaService, aiClient } = setup({
+      _id: 'session-1',
+      userId: user._id,
+      archivedAt: null,
+      mode: AiChatSessionMode.JOB_SEARCH,
+    });
+    await expect(
+      service.sendMessage(
+        'session-1',
+        {
+          content: 'Find jobs',
+          clientMessageId: '33333333-3333-4333-8333-333333333333',
+          filters,
+        },
+        user,
+      ),
+    ).rejects.toMatchObject({ response: { code: 'ASSISTANT_INVALID_SALARY' } });
+    expect(quotaService.reserve).not.toHaveBeenCalled();
+    expect(aiClient.generate).not.toHaveBeenCalled();
   });
 
   it('records CV readiness failures separately from AI provider failures', async () => {

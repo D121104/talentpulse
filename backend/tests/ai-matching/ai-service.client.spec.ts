@@ -426,6 +426,19 @@ describe('AiServiceClient', () => {
     });
   });
 
+  it.each([
+    [502, 'generation_invalid_output', 'AI_INVALID_RESPONSE'],
+    [504, 'generation_timeout', 'AI_SERVICE_TIMEOUT'],
+    [422, 'invalid_request', 'AI_SERVICE_REJECTED'],
+  ])('classifies RAG HTTP %s (%s)', async (status, code, expected) => {
+    const client = new AiServiceClient(config(auth));
+    request.mockResolvedValueOnce({ status, data: { code } });
+
+    await expect(
+      client.generateRag({ intent: 'JOB_SEARCH' }),
+    ).rejects.toMatchObject({ code: expected });
+  });
+
   it('gives RAG generation a longer deadline without extending retrieval', async () => {
     const client = new AiServiceClient(config(auth));
     const signal = new AbortController().signal;

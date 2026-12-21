@@ -141,7 +141,7 @@ def test_final_output_and_repair_validation_log_safe_field_paths(caplog) -> None
     with caplog.at_level(logging.WARNING), pytest.raises(ServiceError) as error:
         CareerChatAgent(AgentModelAdapter(provider)).generate(make_request())
 
-    assert error.value.status_code == 503
+    assert error.value.status_code == 502
     events = [
         record.getMessage()
         for record in caplog.records

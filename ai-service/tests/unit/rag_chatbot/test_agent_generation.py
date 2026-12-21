@@ -126,6 +126,8 @@ def test_empty_evidence_is_no_evidence_not_provider_success(agent_module, filter
     [
         ("hello", "GREETING", "ADVICE", "Chào bạn!"),
         ("ma trận là gì", "OUT_OF_SCOPE", "REFUSAL", "ngoài phạm vi"),
+        ("FE là gì", "CLARIFY", "ADVICE", "Bạn muốn tìm việc"),
+        ("trong hệ thống công việc như nào", "CLARIFY", "ADVICE", "Bạn muốn tìm việc"),
     ],
 )
 def test_job_search_scope_reply_does_not_require_job_evidence(
@@ -365,8 +367,8 @@ def test_structured_provider_failed_repair_never_makes_a_third_call(
     else:
         with pytest.raises(ServiceError) as error:
             agent.generate(request)
-        assert error.value.code == "generation_unavailable"
-        assert error.value.status_code == 503
+        assert error.value.code == "generation_invalid_output"
+        assert error.value.status_code == 502
     assert_structured_calls(provider, 2)
     assert len(provider.outputs) == 1
 

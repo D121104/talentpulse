@@ -379,6 +379,12 @@ class CareerChatAgent:
             error_code = result.error.code if result.error is not None else None
             if error_code is AgentErrorCode.PROVIDER_ERROR:
                 return GenerationService._fallback(request, degraded=True, reason="provider_error")
+            if error_code is AgentErrorCode.OUTPUT_INVALID:
+                raise ServiceError(
+                    "generation_invalid_output",
+                    "Career assistant could not produce a valid answer.",
+                    502,
+                )
             if error_code is AgentErrorCode.EXECUTION_LIMIT_EXCEEDED:
                 raise ServiceError(
                     "generation_timeout",

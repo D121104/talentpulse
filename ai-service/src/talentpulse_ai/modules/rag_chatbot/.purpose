@@ -14,7 +14,7 @@ components:
     components: ["#llm-provider-adapters", "#career-chat-agent", "#rag-chat-endpoints"]
     flows: [$candidate-assistant]
   career-chat-agent:
-    description: CareerChatAgent uses bounded read-only tools over host-authorized evidence and a packaged O*NET catalog for occupation advice. In job-search mode, greetings and out-of-scope questions get a normal reply without job citations.
+    description: CareerChatAgent uses bounded read-only tools over host-authorized evidence and a packaged O*NET catalog for occupation advice. In job-search mode, greetings, out-of-scope replies and clarification questions do not cite jobs.
     paths: [agent.py, agent_tools.py, onet_catalog.py]
     components: ["#agent-execution-engine", "#agent-model-adapter", "#rag-generation-service"]
   job-indexing-service:

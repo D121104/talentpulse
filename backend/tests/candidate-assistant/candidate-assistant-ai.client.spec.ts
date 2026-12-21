@@ -176,11 +176,11 @@ describe('CandidateAssistantAiServiceClient', () => {
     });
 
     expect(aiServiceClient.retrieveRag).toHaveBeenCalledWith(
-      expect.objectContaining({ locale: 'en' }),
+      expect.objectContaining({ locale: 'vi' }),
       undefined,
     );
     expect(aiServiceClient.generateRag).toHaveBeenCalledWith(
-      expect.objectContaining({ locale: 'en' }),
+      expect.objectContaining({ locale: 'vi' }),
       undefined,
     );
   });

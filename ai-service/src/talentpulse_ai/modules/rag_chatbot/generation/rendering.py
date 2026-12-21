@@ -8,6 +8,7 @@ from talentpulse_ai.modules.rag_chatbot.schemas import (
     AnswerBlock,
     CanonicalJobContext,
     FallbackReason,
+    JobSearchDisposition,
     MatchingEvidence,
     ProviderGeneration,
     RagGenerateRequest,
@@ -20,7 +21,7 @@ _CV_SKILL_DISPLAY_LIMIT: Final = 100
 
 
 def _job_search_scope_reply(
-    request: RagGenerateRequest, disposition: Literal["GREETING", "OUT_OF_SCOPE"]
+    request: RagGenerateRequest, disposition: JobSearchDisposition
 ) -> ProviderGeneration:
     if disposition == "GREETING":
         block = AnswerBlock(
@@ -31,6 +32,17 @@ def _job_search_scope_reply(
                 if _effective_locale(request) == "vi"
                 else "Hello! What kind of job are you looking for? "
                 "Share a location or a skill if you like."
+            ),
+        )
+    elif disposition == "CLARIFY":
+        block = AnswerBlock(
+            kind="ADVICE",
+            text=(
+                "Bạn muốn tìm việc hay tìm hiểu về một vai trò? "
+                "Bạn cho mình biết tên vị trí hoặc thuật ngữ bạn đang hỏi nhé."
+                if _effective_locale(request) == "vi"
+                else "Are you looking for a job or asking about a role? "
+                "Please share the job title or term you mean."
             ),
         )
     else:

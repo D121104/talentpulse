@@ -130,7 +130,11 @@ def run(monkeypatch):
     def assert_stopped(code, *, model_calls, handler_calls=0, status=AgentStatus.FAILED):
         with pytest.raises(ServiceError) as caught:
             agent.generate(request)
-        assert caught.value.status_code in {400, 403, 422, 429, 503, 504}
+        if code is AgentErrorCode.OUTPUT_INVALID:
+            assert caught.value.status_code == 502
+            assert caught.value.code == "generation_invalid_output"
+        else:
+            assert caught.value.status_code in {400, 403, 422, 429, 503, 504}
         assert PRIVATE_MARKER not in str(caught.value)
         assert PRIVATE_MARKER not in caught.value.code
         executor.assert_called_once()

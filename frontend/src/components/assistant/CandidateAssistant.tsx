@@ -13,11 +13,12 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../../auth/AuthContext";
+import { ApiError } from "../../lib/api";
 import {
   assistantApi,
+  assistantErrorFeedback,
   assistantLocaleForUi,
   getAssistantErrorCode,
-  isAssistantUnavailable,
   type AssistantFilterInput,
   type AssistantMessage,
   type AssistantMode,
@@ -217,6 +218,7 @@ export default function CandidateAssistant() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [retryFeedback, setRetryFeedback] = useState<{ retry: boolean; retryLabel?: string }>({ retry: false });
   const [cvOptions, setCvOptions] = useState<AssistantCvOption[]>([]);
   const [selectedCvId, setSelectedCvId] = useState("");
   const [selectedJobId, setSelectedJobId] = useState("");
@@ -303,6 +305,7 @@ export default function CandidateAssistant() {
     if (!isOpen || !accessToken || !isCandidate) return;
     let active = true;
     setError("");
+    setRetryFeedback({ retry: false });
     void Promise.all([
       isAdmin ? Promise.resolve(null) : assistantApi.currentConsent(accessToken),
       assistantApi.listCvOptions(accessToken),
@@ -325,12 +328,8 @@ export default function CandidateAssistant() {
       })
       .catch((requestError: unknown) => {
         if (!active) return;
-        setHasConsent(false);
-        setError(
-          getAssistantErrorCode(requestError) === "AI_CONSENT_REQUIRED"
-            ? "Bạn cần cấp đồng ý trợ lý AI trong phần quản lý CV trước khi sử dụng."
-            : "Trợ lý AI chưa sẵn sàng ở môi trường này.",
-        );
+        if (getAssistantErrorCode(requestError) === "AI_CONSENT_REQUIRED") setHasConsent(false);
+        setError(assistantErrorFeedback(requestError, "setup").message);
       });
     return () => { active = false; };
   }, [accessToken, isAdmin, isCandidate, isOpen, mode, session]);
@@ -346,6 +345,7 @@ export default function CandidateAssistant() {
     const selectedCv = cvAllowed ? cvOptions.find((cv) => cv.key === selectedCvId && !cv.disabled) : undefined;
     if (cvAllowed && selectedCvId && !selectedCv) {
       setSelectedCvId("");
+      setRetryFeedback({ retry: false });
       setError("CV đã chọn không còn khả dụng. Hãy chọn lại CV.");
       return;
     }
@@ -366,6 +366,7 @@ export default function CandidateAssistant() {
     );
     setMessage("");
     setError("");
+    setRetryFeedback({ retry: false });
     setIsLoading(true);
     try {
       const response = await assistantApi.sendMessage(
@@ -385,9 +386,12 @@ export default function CandidateAssistant() {
       if (identityRef.current !== requestIdentity) return;
       const assistant = response.assistantMessage;
       if (!assistant)
-        throw new Error("AI response did not include an assistant message");
+        throw new ApiError("Missing assistant response", 502, "AI_RESPONSE_MISSING");
+      if (assistant.status === "FAILED")
+        throw new ApiError("Assistant response failed", 502, assistant.errorCode || "AI_PROVIDER_ERROR");
+      if (assistant.status === "PROCESSING")
+        throw new ApiError("Assistant response processing", 409, "AI_REQUEST_PROCESSING");
       const state: ChatMessage["state"] =
-        assistant.status === "FAILED" ||
         !assistant.content ||
         assistant.blocks?.some((block) => block.type === "NO_EVIDENCE")
           ? "NO_EVIDENCE"
@@ -418,20 +422,12 @@ export default function CandidateAssistant() {
           if (identityRef.current === requestIdentity) setCvOptions([]);
         });
       }
-      if (errorCode !== "AI_CONSENT_REQUIRED" && !isAssistantUnavailable(requestError)) {
+      if (errorCode !== "AI_CONSENT_REQUIRED") {
         void refreshQuota(accessToken, requestIdentity);
       }
-      setError(
-        errorCode === "AI_CONSENT_REQUIRED"
-          ? "Đồng ý trợ lý AI không còn hiệu lực. Hãy kiểm tra lại phần quản lý CV."
-          : errorCode === "AI_DAILY_QUOTA_EXCEEDED"
-            ? "Bạn đã dùng hết hạn mức trợ lý AI hôm nay. Hãy quay lại vào ngày mai hoặc nâng cấp gói."
-            : errorCode === "CV_NOT_READY"
-              ? "CV chưa có nội dung đọc được để phân tích. Với CV online, hãy bổ sung nội dung; với tệp tải lên, hãy kiểm tra trạng thái xử lý tại Quản lý CV."
-              : isAssistantUnavailable(requestError)
-                ? "Trợ lý AI chưa được bật ở môi trường này."
-                : "Không thể kết nối trợ lý AI. Bạn có thể thử lại.",
-      );
+      const feedback = assistantErrorFeedback(requestError);
+      setError(feedback.message);
+      setRetryFeedback(feedback);
     } finally {
       if (identityRef.current === requestIdentity) setIsLoading(false);
     }
@@ -542,8 +538,8 @@ export default function CandidateAssistant() {
               <input
                 value={selectedJobId}
                 onChange={(event) => setSelectedJobId(event.target.value)}
-                placeholder="Job ID (tuỳ chọn)"
-                aria-label="Mã việc làm (tùy chọn)"
+                placeholder={mode === "CV_JOB_COMPARISON" ? "Job ID cần so sánh" : "Job ID (tuỳ chọn)"}
+                aria-label={mode === "CV_JOB_COMPARISON" ? "Mã việc làm cần so sánh" : "Mã việc làm (tùy chọn)"}
                 className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -679,13 +675,13 @@ export default function CandidateAssistant() {
             {error && (
               <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">
                 <p>{error}</p>
-                {visibleMessages[visibleMessages.length - 1]?.role === "USER" && <button
+                {retryFeedback.retry && visibleMessages[visibleMessages.length - 1]?.role === "USER" && <button
                   type="button"
                   disabled={isLoading}
                   onClick={retry}
                   className="mt-1 inline-flex items-center gap-1 font-bold"
                 >
-                  <RefreshCw className="h-3 w-3" /> Thử lại
+                  <RefreshCw className="h-3 w-3" /> {retryFeedback.retryLabel || "Thử lại"}
                 </button>}
               </div>
             )}

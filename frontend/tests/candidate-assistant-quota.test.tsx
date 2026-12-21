@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidateAssistant from '../src/components/assistant/CandidateAssistant';
 import { ApiError } from '../src/lib/api';
-import { assistantApi } from '../src/lib/assistantApi';
+import { assistantApi, type AssistantMessage } from '../src/lib/assistantApi';
 
 vi.mock('../src/auth/AuthContext', () => ({
   useAuth: () => ({
@@ -144,5 +144,99 @@ describe('CandidateAssistant live quota refresh', () => {
       expect(screen.getByRole('alert').textContent).toContain('hết hạn mức trợ lý AI hôm nay');
       expect(screen.getByText(/0\/10 lượt còn lại/i)).toBeTruthy();
     });
+  });
+});
+
+describe('CandidateAssistant error feedback and retry', () => {
+  const completed: AssistantMessage = {
+    _id: 'answer', role: 'ASSISTANT', status: 'COMPLETED', content: 'Câu trả lời mới',
+    clientMessageId: null, blocks: null, citations: null, generationMetadata: null, createdAt: '',
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.spyOn(assistantApi, 'quota').mockResolvedValue({ usedToday: 0, limit: 10, remaining: 10, isUnlimited: false, timezone: 'Asia/Ho_Chi_Minh' });
+    vi.spyOn(assistantApi, 'currentConsent').mockResolvedValue({ _id: 'consent', consentVersion: 'v1', policyHash: 'hash', status: 'GRANTED' });
+    vi.spyOn(assistantApi, 'listCvOptions').mockResolvedValue([]);
+    vi.spyOn(assistantApi, 'createSession').mockResolvedValue({ _id: 'session', mode: 'JOB_SEARCH' });
+  });
+
+  async function send() {
+    render(<MemoryRouter><CandidateAssistant /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý' }));
+    const input = screen.getByLabelText('Câu hỏi cho trợ lý');
+    await waitFor(() => expect((input as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(input, { target: { value: 'Tìm việc Backend' } });
+    fireEvent.submit(input.closest('form')!);
+    return screen.findByRole('alert');
+  }
+
+  it.each([
+    ['AI_INVALID_RESPONSE', 502, 'câu trả lời không hợp lệ', true],
+    ['AI_PROVIDER_ERROR', 502, 'Dịch vụ AI gặp lỗi', true],
+    ['AI_TIMEOUT', 504, 'quá thời gian chờ', true],
+    ['AI_RATE_LIMITED', 429, 'quá nhiều yêu cầu', true],
+    ['AI_UNAVAILABLE', 503, 'tạm thời không khả dụng', true],
+    ['AI_REQUEST_INTERRUPTED', 409, 'bị gián đoạn', true],
+    ['AI_CONSENT_REQUIRED', 403, 'không còn hiệu lực', false],
+    ['AI_DAILY_QUOTA_EXCEEDED', 429, 'hết hạn mức', false],
+    ['CV_NOT_READY', 409, 'CV chưa có nội dung đọc được', false],
+    ['ASSISTANT_CV_REQUIRED', 400, 'Hãy chọn CV', false],
+    ['ASSISTANT_JOB_REQUIRED', 400, 'Hãy chọn một việc làm', false],
+    ['ASSISTANT_INVALID_SALARY', 400, 'Bộ lọc mức lương chưa hợp lệ', false],
+    ['AI_SESSION_ARCHIVED', 409, 'đã được lưu trữ', false],
+    [null, 400, 'Thông tin gửi lên chưa hợp lệ', false],
+    [null, 422, 'Thông tin gửi lên chưa hợp lệ', false],
+    [null, 404, 'Không tìm thấy cuộc trò chuyện hoặc dữ liệu', false],
+    [null, 409, 'đã lưu trữ', false],
+    [null, 401, 'đăng nhập lại', false],
+    [null, 403, 'không có quyền', false],
+    [null, 500, 'Máy chủ gặp sự cố', true],
+  ] as const)('classifies %s/%s without a misleading retry', async (code, status, copy, retry) => {
+    vi.spyOn(assistantApi, 'sendMessage').mockRejectedValue(new ApiError('Server detail must not leak', status, code));
+    const alert = await send();
+    expect(alert.textContent).toContain(copy);
+    expect(alert.textContent).not.toContain('Server detail');
+    expect(Boolean(screen.queryByRole('button', { name: 'Thử lại' }))).toBe(retry);
+    if (code === 'AI_CONSENT_REQUIRED') expect((screen.getByLabelText('Câu hỏi cho trợ lý') as HTMLTextAreaElement).disabled).toBe(true);
+  });
+
+  it('retries a genuine network failure with the same id and explicit UI locale, then refreshes quota', async () => {
+    const api = vi.spyOn(assistantApi, 'sendMessage')
+      .mockRejectedValueOnce(new TypeError('Failed to fetch'))
+      .mockResolvedValue({ userMessage: { ...completed, role: 'USER' }, assistantMessage: completed });
+    expect((await send()).textContent).toContain('kiểm tra kết nối mạng');
+    const quotaCalls = vi.mocked(assistantApi.quota).mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await screen.findByText('Câu trả lời mới');
+    expect(api.mock.calls[1]).toEqual(api.mock.calls[0]);
+    expect(api.mock.calls[1][1].locale).toBe('vi');
+    expect(screen.getAllByText('Tìm việc Backend')).toHaveLength(1);
+    await waitFor(() => expect(vi.mocked(assistantApi.quota).mock.calls.length).toBeGreaterThan(quotaCalls));
+  });
+
+  it.each(['missing', 'processing', 'failed', 'interrupted'] as const)('handles a persisted %s response without mislabeling it as no evidence', async (kind) => {
+    const api = vi.spyOn(assistantApi, 'sendMessage').mockResolvedValue({
+      userMessage: { ...completed, role: 'USER' },
+      ...(kind === 'missing' ? {} : { assistantMessage: { ...completed, content: null,
+        status: kind === 'processing' ? 'PROCESSING' : 'FAILED',
+        errorCode: kind === 'interrupted' ? 'REQUEST_INTERRUPTED' : 'AI_INVALID_RESPONSE',
+      } as AssistantMessage }),
+    });
+    const alert = await send();
+    expect(alert.textContent).toContain(kind === 'missing' ? 'chưa trả về câu trả lời' : kind === 'processing' ? 'vẫn đang được xử lý' : kind === 'interrupted' ? 'bị gián đoạn' : 'câu trả lời không hợp lệ');
+    expect(screen.queryByText('Chưa đủ dữ liệu để kết luận.')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: kind === 'missing' || kind === 'processing' ? 'Kiểm tra lại' : 'Thử lại' }));
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+    expect(api.mock.calls[1][1].clientMessageId).toBe(api.mock.calls[0][1].clientMessageId);
+  });
+
+  it('does not claim consent was revoked when setup fails after consent loads', async () => {
+    vi.spyOn(assistantApi, 'quota').mockRejectedValue(new ApiError('provider unavailable', 503, 'AI_UNAVAILABLE'));
+    render(<MemoryRouter><CandidateAssistant /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('tạm thời không khả dụng');
+    expect(screen.queryByText(/Bạn cần đồng ý cho trợ lý AI/)).toBeNull();
   });
 });

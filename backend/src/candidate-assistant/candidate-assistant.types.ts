@@ -1,4 +1,4 @@
-export const DEFAULT_AI_LOCALE = 'en';
+export const DEFAULT_AI_LOCALE = 'vi';
 export const AI_LOCALE_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{2,8})?$/;
 
 export enum AiChatSessionMode {

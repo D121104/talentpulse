@@ -177,7 +177,10 @@ export class CandidateAssistantService
     const session = await this.getOwnedSession(id, user);
     const locale = this.resolveLocale(dto.locale, acceptLanguage);
     if (session.archivedAt)
-      throw new ConflictException('Chat session is archived');
+      throw new ConflictException({
+        code: 'AI_SESSION_ARCHIVED',
+        message: 'Chat session is archived',
+      });
     if (
       user.role !== Role.ADMIN &&
       !(await this.consentService.hasValidConsent(user._id))
@@ -186,6 +189,44 @@ export class CandidateAssistantService
         code: 'AI_CONSENT_REQUIRED',
         message: 'Candidate assistant consent is required',
       });
+    if (
+      session.mode === AiChatSessionMode.CV_JOB_COMPARISON &&
+      dto.jobIds?.length !== 1
+    ) {
+      throw new BadRequestException({
+        code: 'ASSISTANT_JOB_REQUIRED',
+        message: 'CV comparison requires exactly one active job',
+      });
+    }
+    if (
+      (session.mode === AiChatSessionMode.CV_ANALYSIS ||
+        session.mode === AiChatSessionMode.CV_JOB_COMPARISON) &&
+      !dto.cvId
+    ) {
+      throw new BadRequestException({
+        code: 'ASSISTANT_CV_REQUIRED',
+        message: 'A CV is required for this assistant mode',
+      });
+    }
+    const filters = this.boundFilters(dto.filters);
+    const min = filters.salary_min;
+    const max = filters.salary_max;
+    if (
+      [min, max].some(
+        (value) =>
+          value !== undefined &&
+          (typeof value !== 'number' ||
+            !Number.isFinite(value) ||
+            value < 0 ||
+            value > 10 ** 12),
+      ) ||
+      (typeof min === 'number' && typeof max === 'number' && min > max)
+    ) {
+      throw new BadRequestException({
+        code: 'ASSISTANT_INVALID_SALARY',
+        message: 'Invalid salary range',
+      });
+    }
     const existing = await this.messageRepo.findOne({
       where: { sessionId: id, clientMessageId: dto.clientMessageId },
     });
@@ -238,7 +279,7 @@ export class CandidateAssistantService
             clientMessageId: dto.clientMessageId,
             blocks: null,
             citations: null,
-            filterState: this.boundFilters(dto.filters),
+            filterState: filters,
           }),
         ));
     } catch (error) {
@@ -328,14 +369,6 @@ export class CandidateAssistantService
           'CV_JOB_COMPARISON requires exactly one active job',
         );
       if (
-        (session.mode === AiChatSessionMode.CV_ANALYSIS ||
-          session.mode === AiChatSessionMode.CV_JOB_COMPARISON) &&
-        !dto.cvId
-      )
-        throw new BadRequestException(
-          'A CV is required for this assistant mode',
-        );
-      if (
         ![
           AiChatSessionMode.CV_ANALYSIS,
           AiChatSessionMode.CV_JOB_COMPARISON,
@@ -375,7 +408,7 @@ export class CandidateAssistantService
             history: this.normalizeHistory(history),
             jobs,
             cv,
-            filters: this.boundFilters(dto.filters),
+            filters,
             consentVersion: dto.cvId
               ? this.consentService.getActivePolicy().consentVersion
               : undefined,
