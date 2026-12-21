@@ -491,13 +491,13 @@ export default function EmployerDashboardPage() {
         {/* ========================================================================= */}
         <aside className="hidden lg:flex w-72 flex-col border-r border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900 z-20 shrink-0 select-none shadow-xs">
           {/* Logo Branding */}
-          <div className="flex h-20 items-center justify-between px-6 border-b border-slate-100 dark:border-slate-800">
-            <Link to="/dashboard?tab=dashboard" className="flex items-center gap-2.5">
-              <img src="/logo-lightmode.svg" alt="TalentPulse" className="h-9 w-auto block dark:hidden" />
-              <img src="/logo-darkmode.svg" alt="TalentPulse" className="h-9 w-auto hidden dark:block" />
+          <div className="flex h-20 items-center justify-between gap-2 px-5 border-b border-slate-100 dark:border-slate-800">
+            <Link to="/dashboard?tab=dashboard" className="flex items-center min-w-0">
+              <img src="/logo-lightmode.svg" alt="TalentPulse" className="h-7 w-auto block dark:hidden" />
+              <img src="/logo-darkmode.svg" alt="TalentPulse" className="h-7 w-auto hidden dark:block" />
             </Link>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-primary dark:bg-primary/20 dark:text-primary-light">
-              HR Suite
+            <span className="shrink-0 whitespace-nowrap rounded-lg border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-primary dark:border-primary/30 dark:bg-primary/20 dark:text-primary-light">
+              Cổng HR
             </span>
           </div>
 
@@ -523,15 +523,26 @@ export default function EmployerDashboardPage() {
                   <p className="truncate text-xs text-slate-500 dark:text-slate-400">
                     {user?.email}
                   </p>
-                  <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                    {statsData?.isPremium ? (
+                  <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
+                    {hasCompany ? (
+                      <span
+                        className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                          statsData?.isLead
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                            : 'bg-primary/15 text-primary dark:text-primary-light'
+                        }`}
+                      >
+                        {statsData?.isLead ? 'HR Trưởng' : 'HR Thành viên'}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-md bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                        {statsData ? 'Chưa có công ty' : 'Tài khoản HR'}
+                      </span>
+                    )}
+                    {statsData?.isPremium && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 border border-amber-400/40 px-1.5 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-300">
                         <Crown className="h-3 w-3 text-amber-500" />
                         <span>HR Premium</span>
-                      </span>
-                    ) : (
-                      <span className="rounded-md bg-primary/15 px-1.5 py-0.2 text-[10px] font-bold text-primary dark:text-primary-light">
-                        {t('employer.sidebar.verifiedBadge', 'HR Xác Thực')}
                       </span>
                     )}
                   </div>
@@ -618,10 +629,13 @@ export default function EmployerDashboardPage() {
                 transition={{ type: 'spring', damping: 25, stiffness: 200 }}
                 className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-white dark:bg-slate-900 shadow-2xl lg:hidden"
               >
-                <div className="flex h-20 items-center justify-between px-6 border-b border-slate-100 dark:border-slate-800">
-                  <Link to="/dashboard?tab=dashboard" className="flex items-center gap-2">
-                    <img src="/logo-lightmode.svg" alt="TalentPulse" className="h-8 w-auto block dark:hidden" />
-                    <img src="/logo-darkmode.svg" alt="TalentPulse" className="h-8 w-auto hidden dark:block" />
+                <div className="flex h-20 items-center justify-between gap-2 px-5 border-b border-slate-100 dark:border-slate-800">
+                  <Link to="/dashboard?tab=dashboard" className="flex items-center gap-2 min-w-0">
+                    <img src="/logo-lightmode.svg" alt="TalentPulse" className="h-7 w-auto block dark:hidden" />
+                    <img src="/logo-darkmode.svg" alt="TalentPulse" className="h-7 w-auto hidden dark:block" />
+                    <span className="shrink-0 whitespace-nowrap rounded-lg border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-primary dark:border-primary/30 dark:bg-primary/20 dark:text-primary-light">
+                      Cổng HR
+                    </span>
                   </Link>
                   <button
                     onClick={() => setIsMobileSidebarOpen(false)}
@@ -693,9 +707,9 @@ export default function EmployerDashboardPage() {
               </button>
 
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                <span className="hidden sm:inline">Portal Nhà Tuyển Dụng</span>
+                <span className="hidden sm:inline">Cổng Nhà tuyển dụng</span>
                 <ChevronRight className="h-3.5 w-3.5 hidden sm:inline" />
-                <span className="font-bold text-slate-900 dark:text-white capitalize">
+                <span className="font-bold text-slate-900 dark:text-white">
                   {isJobEditorRoute
                     ? (isEditJobRoute ? 'Chỉnh sửa tin tuyển dụng' : 'Đăng tin tuyển dụng mới')
                     : navItems.find((n) => n.id === activeTab)?.label || 'Dashboard'}
