@@ -126,7 +126,6 @@ def test_empty_evidence_is_no_evidence_not_provider_success(agent_module, filter
     [
         ("hello", "GREETING", "ADVICE", "Chào bạn!"),
         ("ma trận là gì", "OUT_OF_SCOPE", "REFUSAL", "ngoài phạm vi"),
-        ("FE là gì", "CLARIFY", "ADVICE", "Bạn muốn tìm việc"),
         ("trong hệ thống công việc như nào", "CLARIFY", "ADVICE", "Bạn muốn tìm việc"),
     ],
 )
@@ -151,6 +150,44 @@ def test_job_search_scope_reply_does_not_require_job_evidence(
     assert response.answer_blocks[0].kind == kind
     assert expected_text in response.answer_blocks[0].text
     assert len(model.prompts) == 1
+
+
+@pytest.mark.parametrize("message", ["FE là gì", "  fe LA GI ?  ", "Frontend là gì?"])
+@pytest.mark.parametrize("implementation", ["agent", "legacy"])
+def test_frontend_definition_is_out_of_scope_without_calling_provider(
+    agent_module, grounded, message, implementation
+):
+    request, _ = grounded
+    request.normalized_user_message = message
+    request.locale = "vi-VN"
+    model = ScriptedModel()
+
+    class UnexpectedProvider:
+        def generate(self, prompt):
+            pytest.fail("Standalone definition should not invoke the provider")
+
+    if implementation == "agent":
+        response = agent_module.CareerChatAgent(model=model).generate(request)
+    else:
+        response = GenerationService(UnexpectedProvider()).generate(request)
+
+    assert not model.prompts
+    assert response.answer_status == "COMPLETE"
+    assert not response.degraded
+    assert response.claims == response.citation_keys == response.referenced_job_ids == []
+    assert response.answer_blocks[0].kind == "REFUSAL"
+    assert "ngoài phạm vi" in response.answer_blocks[0].text
+
+
+def test_frontend_job_query_still_uses_the_model(agent_module, grounded):
+    request, output = grounded
+    request.normalized_user_message = "FE là gì và có việc Frontend ở Hà Nội không?"
+    model = ScriptedModel(output)
+
+    response = agent_module.CareerChatAgent(model=model).generate(request)
+
+    assert len(model.prompts) == 1
+    assert response.referenced_job_ids == [request.canonical_active_job_context[0].job_id]
 
 
 @pytest.mark.parametrize("stage", ["retrieval", "canonical_hydration"])

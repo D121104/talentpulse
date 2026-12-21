@@ -349,6 +349,8 @@ class CareerChatAgent:
         )
 
     def generate(self, request: RagGenerateRequest) -> RagGenerateResponse:
+        if scope_reply := GenerationService.job_search_scope_reply(request):
+            return scope_reply
         agent_request = build_agent_request(request)
         model = _GroundingModel(self._model, request)
         definition = self._definition_for(request)

@@ -204,6 +204,8 @@ class GenerationService:
     def generate(self, request: RagGenerateRequest) -> RagGenerateResponse:
         if request.policy.data_scope != "PUBLIC_ACTIVE_JOBS":
             raise ServiceError("invalid_policy", "Only public active jobs are supported.", 422)
+        if scope_reply := self.job_search_scope_reply(request):
+            return scope_reply
         selection_contract = request.intent == "JOB_SEARCH" and callable(
             getattr(self._provider, "generate_structured", None)
         )
@@ -599,6 +601,18 @@ class GenerationService:
                 }
             )
         return generated
+
+    @staticmethod
+    def job_search_scope_reply(request: RagGenerateRequest) -> RagGenerateResponse | None:
+        if request.intent != "JOB_SEARCH":
+            return None
+        message = " ".join(request.normalized_user_message.casefold().split())
+        role = r"(?:fe|front[ -]?end)"
+        if not re.fullmatch(rf"(?:{role} (?:là gì|la gi)|what is {role})\s*[?.!]*", message):
+            return None
+        return GenerationService._response(
+            request, rendering._job_search_scope_reply(request, "OUT_OF_SCOPE"), degraded=False
+        )
 
     @staticmethod
     def _response(
