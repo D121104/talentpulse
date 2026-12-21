@@ -162,8 +162,10 @@ describe('Admin Portal & Unlimited Applicant View Backend Logic', () => {
     ).resolves.toBe(0);
   });
 
-  it('queues HR into existingCompany.pendingHrs instead of overwriting or ignoring when approving duplicate company HR', async () => {
+  it('approves HR account without auto-creating or auto-assigning a company so HR can choose onboarding', async () => {
     const userUpdate = jest.fn(async () => undefined);
+    const companyCreate = jest.fn();
+    const companySave = jest.fn();
     const companyUpdate = jest.fn(async () => undefined);
     const userRepo = {
       findOne: jest.fn(async () => ({
@@ -183,6 +185,8 @@ describe('Admin Portal & Unlimited Applicant View Backend Logic', () => {
         name: 'Acme Corp',
         pendingHrs: [],
       })),
+      create: companyCreate,
+      save: companySave,
       update: companyUpdate,
     };
     const usersService = new UsersService(
@@ -193,15 +197,18 @@ describe('Admin Portal & Unlimited Applicant View Backend Logic', () => {
       null as any,
     );
 
-    await usersService.approveHr('hr-2', admin);
-    expect(companyUpdate).toHaveBeenCalledWith(
-      'comp-1',
+    const result = await usersService.approveHr('hr-2', admin);
+    expect(result).toEqual({ message: 'Duyệt tài khoản HR thành công' });
+    expect(userUpdate).toHaveBeenCalledTimes(1);
+    expect(userUpdate).toHaveBeenCalledWith(
+      'hr-2',
       expect.objectContaining({
-        pendingHrs: expect.arrayContaining([
-          expect.objectContaining({ userId: 'hr-2', email: 'hr2@acme.vn' }),
-        ]),
+        isApproved: true,
       }),
     );
+    expect(companyCreate).not.toHaveBeenCalled();
+    expect(companySave).not.toHaveBeenCalled();
+    expect(companyUpdate).not.toHaveBeenCalled();
   });
 
   it('returns both active and inactive non-deleted jobs in AdminService.getJobs', async () => {

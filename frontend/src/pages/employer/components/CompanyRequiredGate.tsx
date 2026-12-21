@@ -47,7 +47,7 @@ export function CompanyRequiredGate({
       {/* 2 Options Preview */}
       <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-4 text-left">
         <div
-          onClick={() => onNavigateTab('company')}
+          onClick={() => onNavigateTab('company', { companySubTab: 'create' })}
           className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/80 p-5 transition-all hover:border-primary/50 hover:bg-primary/5 dark:border-slate-800 dark:bg-slate-800/40 cursor-pointer"
         >
           <div>
@@ -66,7 +66,7 @@ export function CompanyRequiredGate({
         </div>
 
         <div
-          onClick={() => onNavigateTab('company')}
+          onClick={() => onNavigateTab('company', { companySubTab: 'join' })}
           className="group flex flex-col justify-between rounded-2xl border border-slate-200 bg-slate-50/80 p-5 transition-all hover:border-primary/50 hover:bg-primary/5 dark:border-slate-800 dark:bg-slate-800/40 cursor-pointer"
         >
           <div>
@@ -89,11 +89,11 @@ export function CompanyRequiredGate({
       <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800">
         <button
           type="button"
-          onClick={() => onNavigateTab('company')}
+          onClick={() => onNavigateTab('company', { companySubTab: 'join' })}
           className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-primary to-primary-dark px-8 py-3.5 text-sm font-bold text-white shadow-xl shadow-primary/25 hover:from-primary-dark hover:to-primary active:scale-95 transition-all cursor-pointer"
         >
           <Building2 className="h-4.5 w-4.5" />
-          <span>Đi đến Thiết lập & Quản lý Doanh nghiệp</span>
+          <span>Tìm & Gia nhập Doanh nghiệp</span>
           <ArrowRight className="h-4.5 w-4.5" />
         </button>
       </div>

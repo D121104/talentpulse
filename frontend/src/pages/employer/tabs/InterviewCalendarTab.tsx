@@ -50,6 +50,7 @@ import {
   InterviewerPicker,
   OnlineChannelType,
 } from '../../../components/interviews/InterviewScheduleFields';
+import { CompanyRequiredGate } from '../components/CompanyRequiredGate';
 
 interface InterviewCalendarTabProps {
   company: any;
@@ -1081,6 +1082,16 @@ export function InterviewCalendarTab({
     () => rounds.filter((r) => r.status === 'COMPLETED').length,
     [rounds],
   );
+
+  if (!hasCompany) {
+    return (
+      <CompanyRequiredGate
+        title="Lịch phỏng vấn tuyển dụng"
+        description="Lịch phỏng vấn tuần và phòng phỏng vấn trực tuyến chỉ khả dụng khi bạn đã tham gia hoặc khởi tạo doanh nghiệp."
+        onNavigateTab={_onNavigateTab || (() => {})}
+      />
+    );
+  }
 
   return (
     <div className="space-y-6">

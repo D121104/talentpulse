@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Building2,
@@ -15,15 +15,17 @@ import {
   Trash2,
   Crown,
   UserRound,
-  Info,
   PlusCircle,
   MapPin,
   Globe,
+  ArrowRightLeft,
+  MessageSquareText,
 } from 'lucide-react';
 
 import {
   employerApi,
   type CompanyInfo,
+  type HrDashboardStats,
   type HrMember,
   type PendingHrRequest,
 } from '../../../lib/employerApi';
@@ -32,10 +34,36 @@ import { formatDate } from '../../../lib/dateUtils';
 import { useAuth } from '../../../auth/AuthContext';
 import { RichTextEditor } from '../../../components/common/RichTextEditor';
 import LocationMapPicker from '../../../components/maps/LocationMapPicker';
+import { CompanyJoinDirectory } from '../components/CompanyJoinDirectory';
+
+const SCALE_FORM_OPTIONS = [
+  '1-50 nhân sự',
+  '50-200 nhân sự',
+  '200-500 nhân sự',
+  '500-1000 nhân sự',
+  '1000+ nhân sự',
+] as const;
+
+function resolveScaleFormValue(rawScale?: string): string {
+  if (!rawScale) return '50-200 nhân sự';
+  const s = rawScale.toLowerCase();
+  if (s.includes('1000')) return '1000+ nhân sự';
+  if (s.includes('500')) return '500-1000 nhân sự';
+  if (s.includes('200') || s.includes('100')) return '200-500 nhân sự';
+  if (s.includes('1-50') || s.includes('10-50') || s.includes('dưới 50')) {
+    return '1-50 nhân sự';
+  }
+  return SCALE_FORM_OPTIONS.includes(rawScale as any)
+    ? rawScale
+    : '50-200 nhân sự';
+}
 
 interface CompanyProfileTabProps {
   company: CompanyInfo | null;
   hasCompany: boolean;
+  isLead?: boolean;
+  registrationCompany?: HrDashboardStats['registrationCompany'];
+  initialSubTab?: 'profile' | 'team' | 'join' | 'create';
   accessToken: string | null;
   onRefreshData: () => Promise<void>;
 }
@@ -43,6 +71,9 @@ interface CompanyProfileTabProps {
 export function CompanyProfileTab({
   company,
   hasCompany,
+  isLead: isLeadProp,
+  registrationCompany,
+  initialSubTab,
   accessToken,
   onRefreshData,
 }: CompanyProfileTabProps) {
@@ -51,16 +82,19 @@ export function CompanyProfileTab({
   const { user } = useAuth();
 
   // Navigation Sub-tab
-  const [subTab, setSubTab] = useState<'profile' | 'team' | 'join' | 'create'>('profile');
+  const [subTab, setSubTab] = useState<'profile' | 'team' | 'join' | 'create'>(
+    hasCompany ? 'profile' : initialSubTab === 'create' ? 'create' : 'join',
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const prevHasCompanyRef = useRef<boolean>(hasCompany);
 
   // Form State
   const [formData, setFormData] = useState({
-    name: company?.name || '',
-    taxCode: company?.taxCode || '',
-    scale: company?.scale || '50-200',
+    name: company?.name || registrationCompany?.name || '',
+    taxCode: company?.taxCode || registrationCompany?.taxCode || '',
+    scale: resolveScaleFormValue(company?.scale || registrationCompany?.scale),
     address: company?.address || '',
     lat: company?.lat ?? null,
     lon: company?.lon ?? null,
@@ -72,24 +106,18 @@ export function CompanyProfileTab({
   // HR Team State
   const [teamMembers, setTeamMembers] = useState<HrMember[]>([]);
   const [pendingRequests, setPendingRequests] = useState<PendingHrRequest[]>([]);
-  const [isCreator, setIsCreator] = useState(false);
+  const [isCreator, setIsCreator] = useState(Boolean(isLeadProp));
   const [isLoadingTeam, setIsLoadingTeam] = useState(false);
-
-  // Debounce Company Search & Join State
-  const [searchQuery, setSearchQuery] = useState('');
-  const [companyResults, setCompanyResults] = useState<CompanyInfo[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [joiningCompanyId, setJoiningCompanyId] = useState<string | null>(null);
-  const [requestedCompanyIds, setRequestedCompanyIds] = useState<string[]>([]);
-  const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [transferTarget, setTransferTarget] = useState<HrMember | null>(null);
+  const [isTransferringLead, setIsTransferringLead] = useState(false);
 
   useEffect(() => {
     if (hasCompany && company) {
-      setSubTab('profile');
+      setSubTab((prev) => (prev === 'team' ? 'team' : 'profile'));
       setFormData({
         name: company.name || '',
         taxCode: company.taxCode || '',
-        scale: company.scale || '50-200',
+        scale: resolveScaleFormValue(company.scale),
         address: company.address || '',
         lat: company.lat ?? null,
         lon: company.lon ?? null,
@@ -97,13 +125,37 @@ export function CompanyProfileTab({
         description: company.description || '',
         logo: company.logo || '',
       });
+      if (isLeadProp !== undefined) {
+        setIsCreator(Boolean(isLeadProp));
+      }
       if (accessToken && company._id) {
         void fetchTeamData(company._id);
       }
     } else {
-      setSubTab('join');
+      const leftCompany = prevHasCompanyRef.current && !hasCompany;
+      setSubTab(initialSubTab === 'create' ? 'create' : 'join');
+      setFormData((prev) => ({
+        name: leftCompany
+          ? registrationCompany?.name || ''
+          : prev.name || registrationCompany?.name || '',
+        taxCode: leftCompany
+          ? registrationCompany?.taxCode || ''
+          : prev.taxCode || registrationCompany?.taxCode || '',
+        scale: leftCompany
+          ? resolveScaleFormValue(registrationCompany?.scale)
+          : prev.name
+            ? prev.scale
+            : resolveScaleFormValue(registrationCompany?.scale),
+        address: leftCompany ? '' : prev.address,
+        lat: leftCompany ? null : prev.lat,
+        lon: leftCompany ? null : prev.lon,
+        website: leftCompany ? '' : prev.website,
+        description: leftCompany ? '' : prev.description,
+        logo: leftCompany ? '' : prev.logo,
+      }));
     }
-  }, [hasCompany, company, accessToken]);
+    prevHasCompanyRef.current = hasCompany;
+  }, [hasCompany, company, isLeadProp, registrationCompany, initialSubTab, accessToken]);
 
   const fetchTeamData = async (companyId: string) => {
     if (!accessToken) return;
@@ -122,50 +174,6 @@ export function CompanyProfileTab({
     } finally {
       setIsLoadingTeam(false);
     }
-  };
-
-  // Debounce Search Handler for Companies
-  const executeSearch = useCallback(
-    async (query: string) => {
-      if (!query.trim() || !accessToken) {
-        setCompanyResults([]);
-        setIsSearching(false);
-        return;
-      }
-      setIsSearching(true);
-      try {
-        const res = await employerApi.getAllCompanies(
-          `name=${encodeURIComponent(query.trim())}&pageSize=8`,
-          accessToken,
-        );
-        setCompanyResults(res.result || []);
-      } catch (err) {
-        console.error('Search failed', err);
-      } finally {
-        setIsSearching(false);
-      }
-    },
-    [accessToken],
-  );
-
-  const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    setSearchQuery(val);
-
-    if (searchTimeoutRef.current) {
-      clearTimeout(searchTimeoutRef.current);
-    }
-
-    if (!val.trim()) {
-      setCompanyResults([]);
-      setIsSearching(false);
-      return;
-    }
-
-    setIsSearching(true);
-    searchTimeoutRef.current = setTimeout(() => {
-      void executeSearch(val);
-    }, 300);
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -250,21 +258,6 @@ export function CompanyProfileTab({
     }
   };
 
-  const handleRequestJoin = async (targetCompanyId: string) => {
-    if (!accessToken) return;
-    setJoiningCompanyId(targetCompanyId);
-    try {
-      const res = await employerApi.requestJoinCompany(targetCompanyId, accessToken);
-      success(res.message || 'Đã gửi yêu cầu tham gia công ty!');
-      setRequestedCompanyIds((prev) => [...prev, targetCompanyId]);
-      await onRefreshData();
-    } catch (err: any) {
-      error(err.message || 'Gửi yêu cầu tham gia thất bại');
-    } finally {
-      setJoiningCompanyId(null);
-    }
-  };
-
   const handleApproveHr = async (userId: string) => {
     if (!accessToken || !company?._id) return;
     try {
@@ -301,6 +294,25 @@ export function CompanyProfileTab({
     }
   };
 
+  const handleConfirmTransferLead = async () => {
+    if (!accessToken || !company?._id || !transferTarget || isTransferringLead) return;
+    setIsTransferringLead(true);
+    try {
+      const res = await employerApi.transferCompanyLead(
+        company._id,
+        transferTarget._id,
+        accessToken,
+      );
+      success(res.message || 'Đã chuyển quyền HR Trưởng');
+      setTransferTarget(null);
+      await Promise.all([fetchTeamData(company._id), onRefreshData()]);
+    } catch (err: any) {
+      error(err.message || 'Chuyển quyền HR Trưởng thất bại');
+    } finally {
+      setIsTransferringLead(false);
+    }
+  };
+
   const handleLeaveCompany = async () => {
     if (!accessToken) return;
     if (!window.confirm('Bạn có chắc chắn muốn rời khỏi công ty hiện tại? Bạn sẽ mất quyền quản lý tin tuyển dụng của công ty này.')) return;
@@ -319,9 +331,11 @@ export function CompanyProfileTab({
       {/* 1. Header & Navigation Tabs */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200 pb-4 dark:border-slate-800">
         <div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-              {t('employer.companyTab.title', 'Quản lý Doanh nghiệp & Đội ngũ HR')}
+              {hasCompany
+                ? t('employer.companyTab.title', 'Quản lý Doanh nghiệp & Đội ngũ HR')
+                : 'Gia nhập hoặc Thiết lập Doanh nghiệp'}
             </h2>
             {hasCompany && (
               <span
@@ -332,12 +346,14 @@ export function CompanyProfileTab({
                 }`}
               >
                 {isCreator ? <Crown className="h-3 w-3" /> : <UserRound className="h-3 w-3" />}
-                <span>{isCreator ? '👑 HR Trưởng' : '👤 HR Thành viên'}</span>
+                <span>{isCreator ? 'HR Trưởng' : 'HR Thành viên'}</span>
               </span>
             )}
           </div>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {t('employer.companyTab.subtitle', 'Quản lý thông tin công ty, phân quyền HR và duyệt đơn xin gia nhập')}
+            {hasCompany
+              ? t('employer.companyTab.subtitle', 'Quản lý thông tin công ty, phân quyền HR và duyệt đơn xin gia nhập')
+              : 'Chọn tham gia công ty hiện có để làm HR Thành viên hoặc cập nhật tạo công ty mới với vai trò HR Trưởng.'}
           </p>
         </div>
 
@@ -411,129 +427,16 @@ export function CompanyProfileTab({
       </div>
 
       {/* ========================================================================= */}
-      {/* 2. KHỞI TẠO HOẶC GIA NHẬP CÔNG TY (KHI CHƯA CÓ CÔNG TY)                   */}
+      {/* 2. TÌM KIẾM & XIN GIA NHẬP CÔNG TY (KHI CHƯA CÓ CÔNG TY)                  */}
       {/* ========================================================================= */}
 
       {!hasCompany && subTab === 'join' && (
-        <div className="space-y-6">
-          <div className="rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-6">
-              <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary mb-2">
-                <Search className="h-3.5 w-3.5" />
-                <span>Tìm kiếm & Gia nhập Đội ngũ HR</span>
-              </div>
-              <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
-                Gia nhập Doanh nghiệp có sẵn trên TalentPulse
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                Tìm kiếm tên công ty của bạn. Sau khi gửi yêu cầu, <strong>HR Trưởng</strong> của công ty sẽ xét duyệt để bạn trở thành HR Thành viên.
-              </p>
-            </div>
-
-            {/* Debounce Search Box */}
-            <div className="relative mb-4">
-              <div className="relative">
-                <Search className="absolute left-4 top-3.5 h-4.5 w-4.5 text-slate-400" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={handleSearchChange}
-                  placeholder="Gõ tên doanh nghiệp để tìm kiếm ngay (VD: TalentPulse, Vingroup, FPT...)"
-                  className="w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-11 py-3 text-sm font-medium text-slate-900 shadow-xs focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/10 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-                {isSearching && (
-                  <div className="absolute right-4 top-3.5">
-                    <Loader2 className="h-4.5 w-4.5 animate-spin text-primary" />
-                  </div>
-                )}
-              </div>
-
-              {/* Real-time Debounce Search Dropdown Menu */}
-              {searchQuery.trim().length > 0 && (
-                <div className="mt-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-800 dark:bg-slate-900 max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {isSearching ? (
-                    <div className="py-8 text-center text-xs font-bold text-slate-400 flex items-center justify-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                      <span>Đang tìm kiếm doanh nghiệp...</span>
-                    </div>
-                  ) : companyResults.length > 0 ? (
-                    companyResults.map((c) => {
-                      const isPending =
-                        requestedCompanyIds.includes(c._id) ||
-                        Boolean((c as any).pendingHrs?.some((p: any) => p.userId === user?._id));
-
-                      return (
-                        <div
-                          key={c._id}
-                          className="flex items-center justify-between gap-4 p-3.5 rounded-xl hover:bg-slate-50 transition dark:hover:bg-slate-800/60"
-                        >
-                          <div className="flex items-center gap-3.5 min-w-0">
-                            <div className="h-12 w-12 rounded-xl border border-slate-200 bg-white flex items-center justify-center shrink-0 p-1.5 shadow-xs dark:border-slate-700 dark:bg-slate-800 overflow-hidden">
-                              {c.logo ? (
-                                <img src={c.logo} alt={c.name} className="h-full w-full object-contain" />
-                              ) : (
-                                <Building2 className="h-6 w-6 text-slate-400" />
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-2">
-                                <h4 className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                                  {c.name}
-                                </h4>
-                                {c.isActive && (
-                                  <span className="rounded-md bg-emerald-100 px-1.5 py-0.2 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                                    Active
-                                  </span>
-                                )}
-                              </div>
-                              <p className="truncate text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                                {c.address || 'Chưa cập nhật địa chỉ'} &bull; {c.scale || 'Doanh nghiệp'}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="shrink-0">
-                            {isPending ? (
-                              <span className="inline-flex items-center gap-1 rounded-xl bg-amber-100 px-3.5 py-2 text-xs font-bold text-amber-800 dark:bg-amber-950/80 dark:text-amber-300">
-                                <Clock className="h-3.5 w-3.5" />
-                                <span>Đang chờ duyệt</span>
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleRequestJoin(c._id)}
-                                disabled={joiningCompanyId === c._id}
-                                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition active:scale-95 disabled:opacity-50 cursor-pointer"
-                              >
-                                {joiningCompanyId === c._id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <UserCheck className="h-3.5 w-3.5" />
-                                )}
-                                <span>Xin gia nhập</span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className="py-8 text-center text-xs text-slate-400">
-                      Không tìm thấy công ty nào có tên "{searchQuery}". Bạn có thể chuyển sang tab <strong>Tạo công ty mới</strong> để tự thiết lập.
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="rounded-2xl bg-blue-50/80 p-4 border border-blue-100 text-xs text-blue-800 dark:bg-blue-950/30 dark:border-blue-900/40 dark:text-blue-300 flex items-start gap-3">
-              <Info className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400 mt-0.5" />
-              <div>
-                <strong>Lưu ý về quyền hạn:</strong> Khi gia nhập công ty có sẵn, bạn sẽ là <strong>HR Thành viên</strong> (có quyền đăng tin, quản lý CV và được phép rời công ty khi cần).
-              </div>
-            </div>
-          </div>
-        </div>
+        <CompanyJoinDirectory
+          accessToken={accessToken}
+          defaultKeyword=""
+          onRefreshData={onRefreshData}
+          onSwitchToCreate={() => setSubTab('create')}
+        />
       )}
 
       {/* ========================================================================= */}
@@ -805,6 +708,12 @@ export function CompanyProfileTab({
                         <p className="text-xs text-slate-500 dark:text-slate-400">
                           {req.email} &bull; Ngày gửi: {formatDate(req.requestedAt)}
                         </p>
+                        {req.note && (
+                          <p className="mt-1.5 inline-flex items-start gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <MessageSquareText className="h-3.5 w-3.5 shrink-0 text-primary mt-0.5" />
+                            <span>{req.note}</span>
+                          </p>
+                        )}
                       </div>
                     </div>
 
@@ -903,13 +812,18 @@ export function CompanyProfileTab({
                               </span>
                             )}
                             <span
-                              className={`rounded-full px-2 py-0.2 text-[10px] font-bold ${
+                              className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                                 memberIsLead
                                   ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-300/40'
                                   : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                               }`}
                             >
-                              {memberIsLead ? '👑 HR Trưởng' : '👤 HR Thành viên'}
+                              {memberIsLead ? (
+                                <Crown className="h-3 w-3" />
+                              ) : (
+                                <UserRound className="h-3 w-3" />
+                              )}
+                              <span>{memberIsLead ? 'HR Trưởng' : 'HR Thành viên'}</span>
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
@@ -918,23 +832,95 @@ export function CompanyProfileTab({
                         </div>
                       </div>
 
-                      {/* Delete button: Only available to HR Trưởng to remove OTHER members */}
+                      {/* Lead HR actions on OTHER members */}
                       {isCreator && !isCurrentUser && !memberIsLead && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveHr(member._id, member.name)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition dark:border-rose-900/40 dark:hover:bg-rose-950/40 cursor-pointer"
-                          title="Xóa HR này khỏi công ty"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          <span className="hidden sm:inline">Xóa khỏi công ty</span>
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setTransferTarget(member)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50/70 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-300 cursor-pointer"
+                            title="Chuyển quyền HR Trưởng cho thành viên này"
+                          >
+                            <ArrowRightLeft className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Chuyển quyền Trưởng</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveHr(member._id, member.name)}
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition dark:border-rose-900/40 dark:hover:bg-rose-950/40 cursor-pointer"
+                            title="Xóa HR này khỏi công ty"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Xóa khỏi công ty</span>
+                          </button>
+                        </div>
                       )}
                     </div>
                   );
                 })}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Transfer Lead Confirmation Modal */}
+      {transferTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          onClick={() => !isTransferringLead && setTransferTarget(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="flex items-center gap-3 mb-3">
+              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                <Crown className="h-5 w-5" />
+              </span>
+              <div>
+                <h4 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Chuyển quyền HR Trưởng
+                </h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Nhường quyền quản trị đội ngũ HR cho thành viên khác
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              Bạn chắc chắn muốn chuyển quyền <strong>HR Trưởng</strong> cho{' '}
+              <strong>{transferTarget.name}</strong> ({transferTarget.email})? Sau khi xác nhận, bạn sẽ chuyển thành <strong>HR Thành viên</strong> và có thể rời công ty nếu cần.
+            </p>
+
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isTransferringLead}
+                onClick={() => setTransferTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={isTransferringLead}
+                onClick={() => void handleConfirmTransferLead()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-amber-700 transition cursor-pointer disabled:opacity-60"
+              >
+                {isTransferringLead ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Đang chuyển quyền...</span>
+                  </>
+                ) : (
+                  <>
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    <span>Xác nhận chuyển quyền</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -7,7 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, ILike } from 'typeorm';
+import { Repository } from 'typeorm';
 import { RegisterUserDto } from './dto/create-user.dto';
 import { UpdateUserDto, UpdateUserPasswordDto } from './dto/update-user.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
@@ -474,53 +474,6 @@ export class UsersService {
         email: adminUser.email,
       },
     });
-
-    // If HR registered with company information and has no company yet, create new or enqueue into existing company's pendingHrs
-    if (user.registrationCompany?.name && !user.company) {
-      const regName = user.registrationCompany.name.trim();
-      const existingCompany = await this.companyRepo.findOne({
-        where: { name: ILike(regName), isDeleted: false },
-      });
-
-      if (!existingCompany) {
-        const newCompany = this.companyRepo.create({
-          name: regName,
-          taxCode: user.registrationCompany.taxCode || '',
-          scale: user.registrationCompany.scale || '',
-          isActive: true,
-          createdBy: {
-            _id: user._id,
-            email: user.email,
-          },
-        });
-        const savedCompany = await this.companyRepo.save(newCompany);
-
-        await this.userRepo.update(userId, {
-          company: {
-            _id: savedCompany._id.toString(),
-            name: savedCompany.name,
-            isActive: true,
-          },
-        });
-      } else {
-        const pending = existingCompany.pendingHrs || [];
-        const alreadyPending = pending.some(
-          (p) => p.userId === user._id.toString(),
-        );
-        if (!alreadyPending) {
-          pending.push({
-            userId: user._id.toString(),
-            name: user.name || '',
-            email: user.email,
-            avatar: user.avatar || '',
-            requestedAt: new Date(),
-          });
-          await this.companyRepo.update(existingCompany._id, {
-            pendingHrs: pending,
-          });
-        }
-      }
-    }
 
     return { message: 'Duyệt tài khoản HR thành công' };
   }

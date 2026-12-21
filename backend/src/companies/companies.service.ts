@@ -13,6 +13,8 @@ import { Queue } from 'bull';
 import { Repository } from 'typeorm';
 import { CreateCompanyDto } from './dto/create-company.dto';
 import { UpdateCompanyDto } from './dto/update-company.dto';
+import { FollowCompanyDto } from './dto/follow-company.dto';
+import { RequestJoinCompanyDto } from './dto/request-join-company.dto';
 import { Company } from './entities/company.entity';
 import { Job } from 'src/jobs/entities/job.entity';
 import {
@@ -21,7 +23,6 @@ import {
 } from 'src/applications/entities/application.entity';
 import { IUser } from 'src/users/users.interface';
 import aqp from 'api-query-params';
-import { FollowCompanyDto } from './dto/follow-company.dto';
 import { RedisService } from 'src/redis/redis.service';
 import { UsersService } from 'src/users/users.service';
 import { Role } from 'src/decorator/customize';
@@ -238,58 +239,7 @@ export class CompaniesService {
     }
 
     const rawScale = (filter.scale || qs.scale) as string | undefined;
-    if (rawScale && typeof rawScale === 'string' && rawScale.trim()) {
-      const scaleStr = rawScale.trim().toLowerCase();
-      if (scaleStr.includes('10-50') || scaleStr.includes('10 - 50')) {
-        queryBuilder.andWhere(
-          '(company.scale ILIKE :s1 OR company.scale ILIKE :s2 OR company.scale ILIKE :s3)',
-          { s1: '%10-50%', s2: '%10 - 50%', s3: '%dưới 50%' },
-        );
-      } else if (scaleStr.includes('50-100') || scaleStr.includes('50 - 100')) {
-        queryBuilder.andWhere(
-          '(company.scale ILIKE :s1 OR company.scale ILIKE :s2 OR company.scale ILIKE :s3)',
-          { s1: '%50-100%', s2: '%50 - 100%', s3: '%50-200%' },
-        );
-      } else if (
-        scaleStr.includes('100-500') ||
-        scaleStr.includes('100 - 500')
-      ) {
-        queryBuilder.andWhere(
-          '(company.scale ILIKE :s1 OR company.scale ILIKE :s2 OR company.scale ILIKE :s3)',
-          { s1: '%100-500%', s2: '%100 - 500%', s3: '%50-200%' },
-        );
-      } else if (
-        scaleStr.includes('500+') ||
-        scaleStr.includes('500-1000') ||
-        scaleStr.includes('trên 500') ||
-        scaleStr.includes('tren 500') ||
-        scaleStr === '500+' ||
-        scaleStr === '500'
-      ) {
-        queryBuilder.andWhere(
-          '(company.scale ILIKE :s1 OR company.scale ILIKE :s2 OR company.scale ILIKE :s3 OR company.scale ILIKE :s4 OR company.scale ILIKE :s5)',
-          {
-            s1: '%500+%',
-            s2: '%500-1000%',
-            s3: '%1000+%',
-            s4: '%trên 500%',
-            s5: '%500%',
-          },
-        );
-      } else {
-        const clean = scaleStr.replace(/nhân viên|nhân sự|người/gi, '').trim();
-        if (clean) {
-          queryBuilder.andWhere(
-            '(company.scale ILIKE :cleanPattern OR company.scale = :rawScale)',
-            { cleanPattern: `%${clean}%`, rawScale: rawScale.trim() },
-          );
-        } else {
-          queryBuilder.andWhere('company.scale = :rawScale', {
-            rawScale: rawScale.trim(),
-          });
-        }
-      }
-    }
+    this.applyScaleFilter(queryBuilder, rawScale);
 
     // Priority Ordering: Companies with active HR Premium come first, then createdAt DESC
     queryBuilder.addOrderBy(
@@ -314,16 +264,121 @@ export class CompaniesService {
       .getManyAndCount();
 
     const totalPage = Math.ceil(totalRecord / limit);
+    const companiesWithDetails = await this.enrichPublicCompanies(companies, {
+      userId,
+    });
 
-    // Fetch top 2 most recent active jobs (createdAt DESC) & jobCount & isFollowed & isPremium for each company
-    const companiesWithDetails = await Promise.all(
+    return {
+      meta: {
+        current: current,
+        pageSize: limit,
+        pages: totalPage,
+        total: totalRecord,
+      },
+      result: companiesWithDetails,
+    };
+  }
+
+  private sanitizePublicCompany(company: Company) {
+    const {
+      pendingHrs: _pending,
+      createdBy: _createdBy,
+      updatedBy: _updatedBy,
+      deletedBy: _deletedBy,
+      ...publicFields
+    } = company as any;
+    return publicFields;
+  }
+
+  private applyScaleFilter(queryBuilder: any, rawScale?: string) {
+    if (!rawScale || typeof rawScale !== 'string' || !rawScale.trim()) return;
+    const scaleStr = rawScale.trim().toLowerCase();
+    if (
+      scaleStr.includes('1-50') ||
+      scaleStr.includes('1 - 50') ||
+      scaleStr.includes('10-50') ||
+      scaleStr.includes('10 - 50')
+    ) {
+      queryBuilder.andWhere(
+        '(company.scale ILIKE :sc1 OR company.scale ILIKE :sc2 OR company.scale ILIKE :sc3 OR company.scale ILIKE :sc4 OR company.scale ILIKE :sc5)',
+        {
+          sc1: '%1-50%',
+          sc2: '%1 - 50%',
+          sc3: '%10-50%',
+          sc4: '%10 - 50%',
+          sc5: '%dưới 50%',
+        },
+      );
+    } else if (scaleStr.includes('50-100') || scaleStr.includes('50 - 100')) {
+      queryBuilder.andWhere(
+        '(company.scale ILIKE :sc1 OR company.scale ILIKE :sc2 OR company.scale ILIKE :sc3)',
+        { sc1: '%50-100%', sc2: '%50 - 100%', sc3: '%50-200%' },
+      );
+    } else if (scaleStr.includes('50-200') || scaleStr.includes('50 - 200')) {
+      queryBuilder.andWhere(
+        '(company.scale ILIKE :sc1 OR company.scale ILIKE :sc2 OR company.scale ILIKE :sc3 OR company.scale ILIKE :sc4)',
+        {
+          sc1: '%50-200%',
+          sc2: '%50 - 200%',
+          sc3: '%50-100%',
+          sc4: '%50 - 100%',
+        },
+      );
+    } else if (
+      scaleStr.includes('100-500') ||
+      scaleStr.includes('100 - 500') ||
+      scaleStr.includes('200-500') ||
+      scaleStr.includes('200 - 500')
+    ) {
+      queryBuilder.andWhere(
+        '(company.scale ILIKE :sc1 OR company.scale ILIKE :sc2 OR company.scale ILIKE :sc3 OR company.scale ILIKE :sc4)',
+        {
+          sc1: '%100-500%',
+          sc2: '%100 - 500%',
+          sc3: '%200-500%',
+          sc4: '%200 - 500%',
+        },
+      );
+    } else if (
+      scaleStr.includes('500+') ||
+      scaleStr.includes('500-1000') ||
+      scaleStr.includes('trên 500') ||
+      scaleStr.includes('tren 500') ||
+      scaleStr === '500+' ||
+      scaleStr === '500'
+    ) {
+      queryBuilder.andWhere(
+        '(company.scale ILIKE :sc1 OR company.scale ILIKE :sc2 OR company.scale ILIKE :sc3 OR company.scale ILIKE :sc4 OR company.scale ILIKE :sc5)',
+        {
+          sc1: '%500+%',
+          sc2: '%500-1000%',
+          sc3: '%1000+%',
+          sc4: '%trên 500%',
+          sc5: '%500%',
+        },
+      );
+    } else {
+      const clean = scaleStr.replace(/nhân viên|nhân sự|người/gi, '').trim();
+      if (clean) {
+        queryBuilder.andWhere(
+          '(company.scale ILIKE :scClean OR company.scale = :scRaw)',
+          { scClean: `%${clean}%`, scRaw: rawScale.trim() },
+        );
+      } else {
+        queryBuilder.andWhere('company.scale = :scRaw', {
+          scRaw: rawScale.trim(),
+        });
+      }
+    }
+  }
+
+  private async enrichPublicCompanies(
+    companies: Company[],
+    options: { userId?: string; hrApplicantId?: string; includeFollowers?: boolean } = {},
+  ) {
+    const { userId, hrApplicantId, includeFollowers = true } = options;
+    return Promise.all(
       companies.map(async (company) => {
-        const isFollowed = userId
-          ? (company.usersFollow || []).some(
-              (followerId) => followerId === userId,
-            )
-          : false;
-
         const isPremium = Boolean(
           company.isPremium &&
             (!company.premiumExpiresAt ||
@@ -360,8 +415,33 @@ export class CompaniesService {
             .getCount(),
         ]);
 
+        const basePublic = this.sanitizePublicCompany(company);
+        if (!includeFollowers) {
+          delete basePublic.usersFollow;
+        }
+
+        if (hrApplicantId) {
+          const ownReq = Array.isArray(company.pendingHrs)
+            ? company.pendingHrs.find((p) => p.userId === hrApplicantId)
+            : undefined;
+          return {
+            ...basePublic,
+            isPremium,
+            jobCount,
+            topJobs,
+            hasPendingRequest: Boolean(ownReq),
+            myPendingNote: ownReq?.note || null,
+          };
+        }
+
+        const isFollowed = userId
+          ? (company.usersFollow || []).some(
+              (followerId) => followerId === userId,
+            )
+          : false;
+
         return {
-          ...company,
+          ...basePublic,
           isPremium,
           isFollowed,
           jobCount,
@@ -369,16 +449,101 @@ export class CompaniesService {
         };
       }),
     );
+  }
+
+  // Private HR onboarding directory: searches strictly by company name & taxCode, location, and scale
+  async getJoinDirectory(qs: any, user: IUser) {
+    const limit = Math.min(Math.max(parseInt(qs?.pageSize, 10) || 9, 1), 30);
+    const current = Math.max(parseInt(qs?.current, 10) || 1, 1);
+    const skip = (current - 1) * limit;
+
+    const keyword =
+      typeof (qs?.keyword ?? qs?.search) === 'string'
+        ? (qs?.keyword ?? qs?.search).trim()
+        : '';
+    const location =
+      typeof qs?.location === 'string' ? qs.location.trim() : '';
+    const scale = typeof qs?.scale === 'string' ? qs.scale.trim() : '';
+
+    const queryBuilder = this.companyRepo
+      .createQueryBuilder('company')
+      .where('company.isActive = :isActive', { isActive: true })
+      .andWhere('company.isDeleted = :isDeleted', { isDeleted: false });
+
+    if (keyword) {
+      queryBuilder.andWhere(
+        '(company.name ILIKE :kw OR company.taxCode ILIKE :kw)',
+        { kw: `%${keyword}%` },
+      );
+    }
+
+    if (location) {
+      queryBuilder.andWhere('company.address ILIKE :loc', {
+        loc: `%${location}%`,
+      });
+    }
+
+    this.applyScaleFilter(queryBuilder, scale);
+
+    queryBuilder.addOrderBy(
+      `CASE WHEN (company.isPremium = true AND (company.premiumExpiresAt IS NULL OR company.premiumExpiresAt > NOW())) THEN 1 ELSE 0 END`,
+      'DESC',
+    );
+    queryBuilder.addOrderBy('company.createdAt', 'DESC');
+
+    const [companies, totalRecord] = await queryBuilder
+      .skip(skip)
+      .take(limit)
+      .getManyAndCount();
+
+    const result = await this.enrichPublicCompanies(companies, {
+      hrApplicantId: user._id.toString(),
+      includeFollowers: false,
+    });
 
     return {
       meta: {
-        current: current,
+        current,
         pageSize: limit,
-        pages: totalPage,
+        pages: Math.ceil(totalRecord / limit),
         total: totalRecord,
       },
-      result: companiesWithDetails,
+      result,
     };
+  }
+
+  async getMyJoinRequests(user: IUser) {
+    const userId = user._id.toString();
+    const companies = await this.companyRepo
+      .createQueryBuilder('company')
+      .where('company.isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere('company.pendingHrs @> (:matcher)::jsonb', {
+        matcher: JSON.stringify([{ userId }]),
+      })
+      .orderBy('company.updatedAt', 'DESC')
+      .getMany();
+
+    return companies
+      .map((company) => {
+        const req = (company.pendingHrs || []).find((p) => p.userId === userId);
+        if (!req) return null;
+        return {
+          companyId: company._id,
+          companyName: company.name,
+          logo: company.logo || null,
+          taxCode: company.taxCode || null,
+          scale: company.scale || null,
+          address: company.address || null,
+          isPremium: Boolean(
+            company.isPremium &&
+              (!company.premiumExpiresAt ||
+                new Date(company.premiumExpiresAt) > new Date()),
+          ),
+          requestedAt: req.requestedAt,
+          note: req.note || null,
+        };
+      })
+      .filter(Boolean);
   }
 
   // User follows a company. Adds userId to usersFollow array.
@@ -519,8 +684,6 @@ export class CompaniesService {
 
     if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
-    const hrsInCompany = await this.getCompanyHrs(id);
-
     const jobCount = await this.jobRepo
       .createQueryBuilder('job')
       .where("job.company->>'_id' = :companyId", { companyId: company._id })
@@ -528,26 +691,39 @@ export class CompaniesService {
       .getCount();
 
     return {
-      ...company,
-      hrs: hrsInCompany,
-      hr: hrsInCompany && hrsInCompany.length > 0 ? hrsInCompany[0] : null,
+      ...this.sanitizePublicCompany(company),
       jobCount,
     };
   }
 
-  async getCompanyHrs(companyId: string) {
+  async getCompanyHrs(companyId: string, user?: IUser) {
     const company = await this.companyRepo.findOne({
       where: { _id: companyId },
     });
     if (!company) throw new NotFoundException('Không tìm thấy công ty');
 
+    if (user && user.role !== Role.ADMIN) {
+      const userInDb = await this.usersService.findOneByEmail(user.email);
+      if (userInDb?.company?._id?.toString() !== companyId) {
+        throw new ForbiddenException(
+          'Bạn không có quyền xem danh sách HR của công ty khác',
+        );
+      }
+    }
+
     const hrs = await this.usersService.findAllByCompanyId(companyId);
     const creatorId = company.createdBy?._id?.toString();
 
     return hrs.map((hr) => {
+      const {
+        password: _password,
+        refreshToken: _refreshToken,
+        verificationToken: _verificationToken,
+        ...safeHr
+      } = hr as any;
       const isLead = Boolean(creatorId && hr._id?.toString() === creatorId);
       return {
-        ...hr,
+        ...safeHr,
         isLead,
         hrRole: isLead ? 'LEAD' : 'MEMBER',
       };
@@ -718,12 +894,54 @@ export class CompaniesService {
     return await this.companyRepo.count({ where: { isDeleted: false } });
   }
 
+  private async clearUserPendingJoinRequests(
+    userId: string,
+    excludeCompanyId?: string,
+  ) {
+    if (typeof this.companyRepo.createQueryBuilder !== 'function') return;
+    const qb = this.companyRepo
+      .createQueryBuilder('company')
+      .where('company.isDeleted = :isDeleted', { isDeleted: false })
+      .andWhere('company.pendingHrs @> (:matcher)::jsonb', {
+        matcher: JSON.stringify([{ userId }]),
+      });
+    if (excludeCompanyId) {
+      qb.andWhere('company._id != :excludeCompanyId', { excludeCompanyId });
+    }
+    const otherCompanies = await qb.getMany();
+    for (const comp of otherCompanies) {
+      const nextPending = (comp.pendingHrs || []).filter(
+        (p) => p.userId !== userId,
+      );
+      await this.companyRepo.update(comp._id, { pendingHrs: nextPending });
+    }
+  }
+
   // HR requests to join a company
-  async requestJoinCompany(companyId: string, user: IUser) {
+  async requestJoinCompany(
+    companyId: string,
+    user: IUser,
+    dto?: RequestJoinCompanyDto,
+  ) {
+    const userInDb = await this.usersService.findOneByEmail(user.email);
+    if (userInDb?.company?._id) {
+      if (userInDb.company._id.toString() === companyId) {
+        throw new BadRequestException('Bạn đã là thành viên của công ty này');
+      }
+      throw new BadRequestException(
+        'Bạn đang thuộc một công ty khác. Vui lòng rời công ty hiện tại trước khi xin gia nhập công ty mới',
+      );
+    }
+
     const company = await this.companyRepo.findOne({
-      where: { _id: companyId },
+      where: { _id: companyId, isDeleted: false },
     });
     if (!company) throw new NotFoundException('Không tìm thấy công ty');
+    if (!company.isActive) {
+      throw new BadRequestException(
+        'Công ty hiện chưa được kích hoạt hoặc đang bị tạm khóa',
+      );
+    }
 
     // Check if already a member
     const hrsInCompany = await this.usersService.findAllByCompanyId(companyId);
@@ -732,25 +950,29 @@ export class CompaniesService {
     }
 
     // Check if already pending
-    const pending = company.pendingHrs || [];
+    const pending = [...(company.pendingHrs || [])];
     if (pending.some((p) => p.userId === user._id.toString())) {
       throw new BadRequestException('Bạn đã gửi yêu cầu tham gia trước đó');
     }
 
+    const note = dto?.note?.trim() || undefined;
     pending.push({
       userId: user._id.toString(),
       name: user.name,
       email: user.email,
       avatar: user.avatar || '',
+      ...(note ? { note } : {}),
       requestedAt: new Date(),
     });
 
     await this.companyRepo.update(companyId, { pendingHrs: pending });
 
-    // Notify company creator
+    // Notify company Lead HR
     const hrId = company.createdBy?._id?.toString();
     if (hrId) {
-      const content = `${user.name} (${user.email}) muốn tham gia công ty ${company.name}. Hãy duyệt yêu cầu!`;
+      const content = note
+        ? `${user.name} (${user.email}) muốn tham gia công ty ${company.name}: "${note}"`
+        : `${user.name} (${user.email}) muốn tham gia công ty ${company.name}. Hãy duyệt yêu cầu!`;
       await this.notificationService.create({
         userId: hrId,
         title: 'Yêu cầu tham gia công ty',
@@ -763,6 +985,26 @@ export class CompaniesService {
     }
 
     return { message: 'Đã gửi yêu cầu tham gia công ty. Vui lòng chờ duyệt!' };
+  }
+
+  async cancelJoinRequest(companyId: string, user: IUser) {
+    const company = await this.companyRepo.findOne({
+      where: { _id: companyId, isDeleted: false },
+    });
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
+
+    const pending = company.pendingHrs || [];
+    const userId = user._id.toString();
+    if (!pending.some((p) => p.userId === userId)) {
+      throw new BadRequestException(
+        'Bạn chưa gửi yêu cầu tham gia công ty này',
+      );
+    }
+
+    const updatedPending = pending.filter((p) => p.userId !== userId);
+    await this.companyRepo.update(companyId, { pendingHrs: updatedPending });
+
+    return { message: 'Đã hủy yêu cầu gia nhập công ty' };
   }
 
   // Approve HR join request
@@ -784,6 +1026,22 @@ export class CompaniesService {
       throw new BadRequestException('Không tìm thấy yêu cầu tham gia');
     }
 
+    if (this.userRepo && typeof this.userRepo.findOne === 'function') {
+      const targetUser = await this.userRepo.findOne({
+        where: { _id: userId, role: Role.HR, isDeleted: false },
+      });
+      if (!targetUser) {
+        const cleaned = pending.filter((p) => p.userId !== userId);
+        await this.companyRepo.update(companyId, { pendingHrs: cleaned });
+        throw new NotFoundException('Tài khoản HR không còn tồn tại');
+      }
+      if (targetUser.company?._id && targetUser.company._id.toString() !== companyId) {
+        const cleaned = pending.filter((p) => p.userId !== userId);
+        await this.companyRepo.update(companyId, { pendingHrs: cleaned });
+        throw new BadRequestException('HR này đã gia nhập một công ty khác');
+      }
+    }
+
     const updatedPending = pending.filter((p) => p.userId !== userId);
     await this.companyRepo.update(companyId, { pendingHrs: updatedPending });
 
@@ -791,8 +1049,11 @@ export class CompaniesService {
     await this.usersService.updateUserCompany(userId, {
       _id: companyId,
       name: company.name,
-      isActive: true,
+      isActive: company.isActive ?? true,
     });
+
+    // Clear pending requests for this HR across all other companies
+    await this.clearUserPendingJoinRequests(userId, companyId);
 
     // Notify the requesting user
     const content = `Bạn đã được duyệt tham gia công ty ${company.name}!`;
@@ -808,6 +1069,61 @@ export class CompaniesService {
     await this.notificationService.create(notiObj as CreateNotificationDto);
 
     return { message: `Đã duyệt ${request.name} vào công ty` };
+  }
+
+  async transferLead(
+    companyId: string,
+    targetHrId: string,
+    requester: IUser,
+  ) {
+    const company = await this.companyRepo.findOne({
+      where: { _id: companyId, isDeleted: false },
+    });
+    if (!company) throw new NotFoundException('Không tìm thấy công ty');
+
+    if (company.createdBy?._id?.toString() !== requester._id.toString()) {
+      throw new ForbiddenException(
+        'Chỉ HR Trưởng hiện tại mới có quyền chuyển quyền HR Trưởng',
+      );
+    }
+
+    if (targetHrId === requester._id.toString()) {
+      throw new BadRequestException('Bạn hiện đã là HR Trưởng của công ty này');
+    }
+
+    const targetHr = await this.userRepo.findOne({
+      where: { _id: targetHrId, role: Role.HR, isDeleted: false },
+    });
+    if (!targetHr || targetHr.company?._id?.toString() !== companyId) {
+      throw new BadRequestException(
+        'Chỉ có thể chuyển quyền cho HR đang là thành viên của công ty',
+      );
+    }
+
+    await this.companyRepo.update(companyId, {
+      createdBy: {
+        _id: targetHr._id.toString(),
+        email: targetHr.email,
+      },
+      updatedBy: {
+        _id: requester._id,
+        email: requester.email,
+      },
+    });
+
+    await this.notificationService?.create({
+      userId: targetHr._id.toString(),
+      title: 'Bạn được chuyển quyền HR Trưởng',
+      content: `${requester.name} đã chuyển quyền HR Trưởng công ty ${company.name} cho bạn.`,
+      type: NotificationType.COMPANY,
+      targetType: NotificationTargetType.COMPANY,
+      targetId: companyId,
+      data: { companyId, transferredBy: requester._id.toString() },
+    } as CreateNotificationDto);
+
+    return {
+      message: `Đã chuyển quyền HR Trưởng cho ${targetHr.name || targetHr.email}`,
+    };
   }
 
   // Reject HR join request
@@ -881,8 +1197,15 @@ export class CompaniesService {
 
   // Create company by HR (separate from registration)
   async createCompanyByHr(createCompanyDto: CreateCompanyDto, user: IUser) {
+    const userInDb = await this.usersService.findOneByEmail(user.email);
+    if (userInDb?.company?._id) {
+      throw new BadRequestException(
+        'Bạn đang thuộc một công ty khác. Vui lòng rời công ty hiện tại trước khi tạo công ty mới',
+      );
+    }
+
     const companyExist = await this.companyRepo.findOne({
-      where: { name: createCompanyDto.name },
+      where: { name: createCompanyDto.name, isDeleted: false },
     });
 
     if (companyExist) throw new BadRequestException('Tên công ty đã tồn tại');
@@ -898,12 +1221,13 @@ export class CompaniesService {
 
     const savedCompany = await this.companyRepo.save(newCompany);
 
-    // Assign company to the HR user
+    // Assign company to the HR user and remove pending join requests elsewhere
     await this.usersService.updateUserCompany(user._id.toString(), {
       _id: savedCompany._id.toString(),
       name: savedCompany.name,
       isActive: true,
     });
+    await this.clearUserPendingJoinRequests(user._id.toString());
 
     await this.redisService.invalidateCompaniesCache();
 
@@ -935,9 +1259,11 @@ export class CompaniesService {
       return {
         hasCompany: false,
         isProfileComplete: false,
+        isLead: false,
         isPremium: isPrem,
         premiumPlan: userInDb?.premiumPlan || 'FREE',
         premiumExpiresAt: userInDb?.premiumExpiresAt || null,
+        registrationCompany: userInDb?.registrationCompany || null,
         company: null,
         stats: {
           totalJobs: 0,
@@ -968,9 +1294,11 @@ export class CompaniesService {
       return {
         hasCompany: false,
         isProfileComplete: false,
+        isLead: false,
         isPremium: isPrem,
         premiumPlan: userInDb.premiumPlan || 'FREE',
         premiumExpiresAt: userInDb.premiumExpiresAt || null,
+        registrationCompany: userInDb.registrationCompany || null,
         company: null,
         stats: {
           totalJobs: 0,
@@ -1163,9 +1491,12 @@ export class CompaniesService {
     return {
       hasCompany: true,
       isProfileComplete,
+      isLead:
+        company.createdBy?._id?.toString() === userInDb._id.toString(),
       isPremium,
       premiumPlan: userInDb.premiumPlan || 'FREE',
       premiumExpiresAt: userInDb.premiumExpiresAt || null,
+      registrationCompany: null,
       company: {
         _id: company._id,
         name: company.name,

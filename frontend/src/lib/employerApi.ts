@@ -41,9 +41,15 @@ export interface CompanyInfo {
 export interface HrDashboardStats {
   hasCompany: boolean;
   isProfileComplete: boolean;
+  isLead?: boolean;
   isPremium?: boolean;
   premiumPlan?: string;
   premiumExpiresAt?: string | null;
+  registrationCompany?: {
+    name?: string;
+    taxCode?: string;
+    scale?: string;
+  } | null;
   company: CompanyInfo | null;
   stats: {
     totalJobs: number;
@@ -116,7 +122,44 @@ export interface PendingHrRequest {
   name: string;
   email: string;
   avatar?: string;
+  note?: string;
   requestedAt: string;
+}
+
+export interface CompanyJoinDirectoryItem {
+  _id: string;
+  name: string;
+  description?: string;
+  address?: string;
+  website?: string | null;
+  logo?: string;
+  taxCode?: string;
+  scale?: string;
+  isActive?: boolean;
+  isPremium?: boolean;
+  jobCount?: number;
+  topJobs?: {
+    _id: string;
+    name: string;
+    salary?: number;
+    level?: string;
+    location?: string;
+    workingModel?: string;
+  }[];
+  hasPendingRequest: boolean;
+  myPendingNote?: string | null;
+}
+
+export interface MyJoinRequestItem {
+  companyId: string;
+  companyName: string;
+  logo?: string | null;
+  taxCode?: string | null;
+  scale?: string | null;
+  address?: string | null;
+  isPremium?: boolean;
+  requestedAt: string;
+  note?: string | null;
 }
 
 export interface HrJobItem {
@@ -528,11 +571,59 @@ export const employerApi = {
   createCompanyByHr: (data: Partial<CompanyInfo> & { name: string }, accessToken: string) =>
     apiRequest<CompanyInfo>('/companies/hr/create', { method: 'POST', body: data, accessToken }),
 
-  requestJoinCompany: (companyId: string, accessToken: string) =>
+  requestJoinCompany: (
+    companyId: string,
+    accessToken: string,
+    note?: string,
+  ) =>
     apiRequest<{ message: string }>(`/companies/${companyId}/request-join`, {
       method: "POST",
+      body: note?.trim() ? { note: note.trim() } : {},
       accessToken,
     }),
+
+  cancelJoinRequest: (companyId: string, accessToken: string) =>
+    apiRequest<{ message: string }>(`/companies/${companyId}/request-join`, {
+      method: "DELETE",
+      accessToken,
+    }),
+
+  getJoinCompanyDirectory: (
+    params: {
+      keyword?: string;
+      location?: string;
+      scale?: string;
+      current?: number;
+      pageSize?: number;
+    },
+    accessToken: string,
+  ) => {
+    const qs = new URLSearchParams();
+    if (params.keyword?.trim()) qs.append("keyword", params.keyword.trim());
+    if (params.location?.trim()) qs.append("location", params.location.trim());
+    if (params.scale?.trim()) qs.append("scale", params.scale.trim());
+    if (params.current) qs.append("current", String(params.current));
+    if (params.pageSize) qs.append("pageSize", String(params.pageSize));
+    return apiRequest<{
+      meta: { current: number; pageSize: number; pages: number; total: number };
+      result: CompanyJoinDirectoryItem[];
+    }>(`/companies/hr/join-directory?${qs.toString()}`, { accessToken });
+  },
+
+  getMyJoinRequests: (accessToken: string) =>
+    apiRequest<MyJoinRequestItem[]>("/companies/hr/my-join-requests", {
+      accessToken,
+    }),
+
+  transferCompanyLead: (
+    companyId: string,
+    targetHrId: string,
+    accessToken: string,
+  ) =>
+    apiRequest<{ message: string }>(
+      `/companies/${companyId}/transfer-lead/${targetHrId}`,
+      { method: "POST", accessToken },
+    ),
 
   getAllCompanies: (query = "", accessToken?: string) =>
     apiRequest<{ meta: any; result: CompanyInfo[] }>(`/companies?${query}`, {

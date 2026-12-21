@@ -78,6 +78,7 @@ export class Company {
     name: string;
     email: string;
     avatar?: string;
+    note?: string;
     requestedAt: Date;
   }[];
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams, useLocation, useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -28,6 +28,7 @@ import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
 import { useToast } from '../../context/ToastContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useChat } from '../../context/ChatContext';
+import { getNotificationSocket } from '../../lib/socket';
 import {
   employerApi,
   type HrDashboardStats,
@@ -61,7 +62,7 @@ export type EmployerTabType =
 export default function EmployerDashboardPage() {
   const { t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
-  const { user, accessToken, logout } = useAuth();
+  const { user, accessToken, logout, updateUser } = useAuth();
   const { info, success, error } = useToast();
   const { unreadCount: unreadNotificationsCount, fetchUnreadCount: fetchUnreadNotifications } = useNotification();
   const { unreadCount: chatUnreadCount } = useChat();
@@ -110,7 +111,10 @@ export default function EmployerDashboardPage() {
     selectedApplicationId?: string | null;
     scheduleApplicationId?: string | null;
     openScheduleModal?: boolean;
+    companySubTab?: 'join' | 'create' | 'profile' | 'team';
   }>({});
+  const hasAutoDirectedOnboardingRef = useRef(false);
+  const prevHasCompanyRef = useRef<boolean | null>(null);
 
   // Sync active tab when URL changes
   useEffect(() => {
@@ -169,6 +173,76 @@ export default function EmployerDashboardPage() {
     }, 25000);
     return () => clearInterval(interval);
   }, [refreshAll, fetchUnreadNotifications]);
+
+  // Sync AuthContext user.company whenever HR joins, creates, or leaves a company
+  useEffect(() => {
+    if (!statsData || !user) return;
+    const nextCompany =
+      statsData.hasCompany && statsData.company
+        ? {
+            _id: statsData.company._id,
+            name: statsData.company.name,
+            isActive: statsData.company.isActive,
+          }
+        : undefined;
+    if ((user.company?._id ?? null) !== (nextCompany?._id ?? null)) {
+      updateUser({ company: nextCompany });
+    }
+  }, [statsData, user, updateUser]);
+
+  // Automatically direct newly approved HR (without company) to Onboarding hub
+  useEffect(() => {
+    if (isLoadingStats || !statsData || isJobEditorRoute || isHrPremiumRoute) return;
+
+    const currentHasCompany = Boolean(statsData.hasCompany);
+    const justLostCompany =
+      prevHasCompanyRef.current === true && !currentHasCompany;
+    prevHasCompanyRef.current = currentHasCompany;
+
+    if (!currentHasCompany) {
+      const requestedTab = searchParams.get('tab');
+      const allowWithoutRedirect = [
+        'company',
+        'account',
+        'notifications',
+        'premium',
+        'payments',
+      ].includes(requestedTab || '');
+
+      if (
+        justLostCompany ||
+        (!hasAutoDirectedOnboardingRef.current && !allowWithoutRedirect)
+      ) {
+        hasAutoDirectedOnboardingRef.current = true;
+        setActiveTab('company');
+        setSearchParams({ tab: 'company' }, { replace: true });
+      }
+    } else {
+      hasAutoDirectedOnboardingRef.current = false;
+    }
+  }, [
+    isLoadingStats,
+    statsData,
+    isJobEditorRoute,
+    isHrPremiumRoute,
+    searchParams,
+    setSearchParams,
+  ]);
+
+  // Refresh stats automatically when Lead HR approves or transfers lead via WebSocket notification
+  useEffect(() => {
+    if (!user?._id) return;
+    const socket = getNotificationSocket(user._id);
+    const handleCompanyNotif = (notif: any) => {
+      if (notif?.type === 'COMPANY' || notif?.targetType === 'COMPANY') {
+        void fetchDashboardData();
+      }
+    };
+    socket.on('notification', handleCompanyNotif);
+    return () => {
+      socket.off('notification', handleCompanyNotif);
+    };
+  }, [user?._id, fetchDashboardData]);
 
   const handleNavigateTab = (tab: string, extraData?: any) => {
     if (tab === 'messages') {
@@ -311,7 +385,27 @@ export default function EmployerDashboardPage() {
     }
   };
 
-  const navItems = [
+  const hasCompany = Boolean(statsData?.hasCompany);
+
+  const companyNavItem = {
+    id: 'company',
+    label: !hasCompany && statsData
+      ? 'Gia nhập / Tạo công ty'
+      : t('employer.sidebar.menuCompany', 'Thông tin công ty'),
+    icon: Building2,
+    badge: !hasCompany && statsData
+      ? 'Bắt đầu'
+      : !statsData?.isProfileComplete
+        ? t('employer.sidebar.needUpdate', 'Cần cập nhật')
+        : null,
+    badgeColor: !hasCompany && statsData
+      ? 'bg-emerald-600 text-white'
+      : !statsData?.isProfileComplete
+        ? 'bg-amber-500 text-white'
+        : undefined,
+  };
+
+  const operationalNavItems = [
     {
       id: 'dashboard',
       label: t('employer.sidebar.menuDashboard', 'Dashboard Thống kê'),
@@ -349,13 +443,9 @@ export default function EmployerDashboardPage() {
       icon: Search,
       badge: null,
     },
-    {
-      id: 'company',
-      label: t('employer.sidebar.menuCompany', 'Thông tin công ty'),
-      icon: Building2,
-      badge: !statsData?.isProfileComplete ? t('employer.sidebar.needUpdate', 'Cần cập nhật') : null,
-      badgeColor: !statsData?.isProfileComplete ? 'bg-amber-500 text-white' : undefined,
-    },
+  ];
+
+  const billingNavItems = [
     {
       id: 'premium',
       label: 'Gói HR Premium',
@@ -372,6 +462,10 @@ export default function EmployerDashboardPage() {
       badge: null,
     },
   ];
+
+  const navItems = !hasCompany && statsData
+    ? [companyNavItem, ...operationalNavItems, ...billingNavItems]
+    : [...operationalNavItems, companyNavItem, ...billingNavItems];
 
   return (
     <div className="min-h-screen bg-slate-50 font-sans text-slate-900 antialiased dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200">
@@ -692,6 +786,9 @@ export default function EmployerDashboardPage() {
                   <CompanyProfileTab
                     company={statsData?.company ?? null}
                     hasCompany={statsData?.hasCompany ?? false}
+                    isLead={statsData?.isLead}
+                    registrationCompany={statsData?.registrationCompany}
+                    initialSubTab={tabExtraData.companySubTab}
                     accessToken={accessToken}
                     onRefreshData={refreshAll}
                   />

@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -43,9 +44,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('guest');
   };
 
-  const updateUser = (updatedFields: Partial<AuthUser>) => {
+  const updateUser = useCallback((updatedFields: Partial<AuthUser>) => {
     setUser((prev) => (prev ? { ...prev, ...updatedFields } : null));
-  };
+  }, []);
 
   const refreshSession = async () => {
     if (refreshPromise.current) return refreshPromise.current;

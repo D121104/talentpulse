@@ -21,6 +21,7 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { IUser } from 'src/users/users.interface';
 import { User, Roles, Role, ResponseMessage } from 'src/decorator/customize';
 import { FollowCompanyDto } from './dto/follow-company.dto';
+import { RequestJoinCompanyDto } from './dto/request-join-company.dto';
 import { ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { ModerationService } from 'src/moderation/moderation.service';
@@ -55,10 +56,10 @@ export class CompaniesController {
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN, Role.HR)
+  @Roles(Role.HR)
   @Post()
   create(@Body() createCompanyDto: CreateCompanyDto, @User() user: IUser) {
-    return this.companiesService.create(createCompanyDto, user);
+    return this.companiesService.createCompanyByHr(createCompanyDto, user);
   }
 
   @CacheTTL(60)
@@ -72,6 +73,20 @@ export class CompaniesController {
   @Roles(Role.HR, Role.ADMIN)
   getHrDashboardStats(@User() user: IUser) {
     return this.companiesService.getHrDashboardStats(user);
+  }
+
+  @Get('hr/join-directory')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.HR)
+  getJoinDirectory(@Query() query: Record<string, any>, @User() user: IUser) {
+    return this.companiesService.getJoinDirectory(query, user);
+  }
+
+  @Get('hr/my-join-requests')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.HR)
+  getMyJoinRequests(@User() user: IUser) {
+    return this.companiesService.getMyJoinRequests(user);
   }
 
   @Get('top-hiring')
@@ -160,8 +175,8 @@ export class CompaniesController {
   @Get(':id/hrs')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN, Role.HR)
-  getCompanyHrs(@Param('id') id: string) {
-    return this.companiesService.getCompanyHrs(id);
+  getCompanyHrs(@Param('id') id: string, @User() user: IUser) {
+    return this.companiesService.getCompanyHrs(id, user);
   }
 
   @Post('hr/create')
@@ -177,8 +192,19 @@ export class CompaniesController {
   @Post(':id/request-join')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.HR)
-  requestJoinCompany(@Param('id') id: string, @User() user: IUser) {
-    return this.companiesService.requestJoinCompany(id, user);
+  requestJoinCompany(
+    @Param('id') id: string,
+    @Body() dto: RequestJoinCompanyDto,
+    @User() user: IUser,
+  ) {
+    return this.companiesService.requestJoinCompany(id, user, dto);
+  }
+
+  @Delete(':id/request-join')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.HR)
+  cancelJoinRequest(@Param('id') id: string, @User() user: IUser) {
+    return this.companiesService.cancelJoinRequest(id, user);
   }
 
   @Post(':id/approve-hr/:userId')
@@ -201,6 +227,17 @@ export class CompaniesController {
     @User() user: IUser,
   ) {
     return this.companiesService.rejectHrRequest(id, userId, user);
+  }
+
+  @Post(':id/transfer-lead/:targetHrId')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.HR)
+  transferLead(
+    @Param('id') id: string,
+    @Param('targetHrId') targetHrId: string,
+    @User() user: IUser,
+  ) {
+    return this.companiesService.transferLead(id, targetHrId, user);
   }
 
   @Get(':id/pending-hrs')

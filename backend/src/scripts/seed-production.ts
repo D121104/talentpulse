@@ -274,6 +274,15 @@ export async function seedProductionDatabase(
     }
   }
 
+  // Assign primary seeded HR as HR Truong (createdBy) on freshly seeded system-owned companies
+  for (const [companySeedId, hrOwner] of hrByCompanySeedId.entries()) {
+    const company = companiesById.get(companySeedId);
+    if (company && company.createdBy?._id === 'system') {
+      company.createdBy = { _id: hrOwner._id, email: hrOwner.email };
+      await companyRepo.save(company);
+    }
+  }
+
   // 3b. Master Skills dictionary: match case-insensitively (incl. soft-deleted) to stay consistent with all job skills.
   for (const rawSkill of SEED_SKILLS) {
     const normalizedName = rawSkill.trim().toUpperCase();
