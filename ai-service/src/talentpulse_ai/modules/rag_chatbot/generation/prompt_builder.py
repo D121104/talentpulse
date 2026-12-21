@@ -11,6 +11,7 @@ from talentpulse_ai.modules.rag_chatbot.generation.locale import OutputLocale, _
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     AnswerBlock,
     CanonicalJobContext,
+    JobSearchDisposition,
     ProviderGeneration,
     RagGenerateRequest,
     StrictModel,
@@ -36,6 +37,11 @@ class JobSearchGroundingReview(StrictModel):
 class JobSearchExplanation(StrictModel):
     answer_blocks: Annotated[list[AnswerBlock], Field(min_length=1, max_length=8)]
     selected_job_ids: Annotated[list[UuidValue], Field(max_length=3)]
+    disposition: JobSearchDisposition | None = None
+
+
+class JobSearchProviderGeneration(ProviderGeneration):
+    disposition: JobSearchDisposition | None = None
 
 
 _QA_TEMPLATE: Final = (
@@ -80,12 +86,34 @@ _JOB_SEARCH_INSTRUCTIONS: Final = (
     "Do not put identifiers in prose. Keep the answer concise; do not repeat all context jobs."
 )
 _JOB_SEARCH_SELECTION_INSTRUCTIONS: Final = (
-    "Application-controlled output contract: return ONLY answer_blocks and selected_job_ids. "
+    "Application-controlled output contract: return ONLY answer_blocks, selected_job_ids, "
+    "and optional disposition. "
     "selected_job_ids is a selection of at most three exact job_id values from the supplied jobs. "
     "Select up to three most relevant jobs actually discussed, not all context jobs. "
     "Never return claims, citation_keys or referenced_job_ids; the application attaches those "
     "from canonical evidence. "
     "When refusing, return only REFUSAL blocks and selected_job_ids=[]."
+)
+
+JOB_SEARCH_DISPOSITION_INSTRUCTIONS: Final = (
+    "In JOB_SEARCH, classify the current message using recent conversation history before "
+    "using any tools or job evidence. Do not classify by keywords alone. "
+    "Keep a clear request to find or discuss vacancies in JOB_SEARCH, even if it also asks "
+    "what a term means or what to learn. Omit disposition or use null for a regular job "
+    "request, including a search that has no matching jobs. "
+    "Use a switch disposition only when the user's goal clearly belongs to another mode: "
+    "SWITCH_TO_ADVICE for general career guidance, role exploration or learning paths "
+    "(e.g. 'tôi theo IT, thích làm web thì nên học gì'); "
+    "SWITCH_TO_CV_ANALYSIS for feedback on the user's CV itself; "
+    "SWITCH_TO_JOB_COMPARISON for assessing their CV against a specific position. "
+    "If the goal or referent remains unclear after reading history, use CLARIFY instead "
+    "of guessing a mode (e.g. 'cái này thì sao?' without a referent). If history resolves "
+    "a search follow-up such as 'còn ở Đà Nẵng?', continue the search normally. "
+    "Use GREETING only for a standalone greeting and OUT_OF_SCOPE only when the question "
+    "is clearly unrelated to jobs, CVs or career guidance (e.g. 'ma trận là gì' as maths). "
+    "For any non-null disposition, return a final answer with one short ADVICE block "
+    "(REFUSAL for OUT_OF_SCOPE), no tool calls and no job selections, references or claims. "
+    "The application supplies the user-facing text for these dispositions."
 )
 
 _JOB_SEARCH_REVIEW_INSTRUCTIONS: Final = (
@@ -155,12 +183,13 @@ def render_generation_prompt(
         contract = (
             _JOB_SEARCH_SELECTION_INSTRUCTIONS
             if search_selection_contract
-            else "Return answer_blocks, claims=[], and paired citation_keys/referenced_job_ids "
-            "for only the jobs discussed, using exact supplied values."
+            else "Return answer_blocks, optional disposition, claims=[], and paired "
+            "citation_keys/referenced_job_ids for only the jobs discussed, "
+            "using exact supplied values."
         )
         return (
             f"{SYSTEM_INSTRUCTIONS}\n{_LANGUAGE_INSTRUCTIONS[locale]}\n"
-            f"{_JOB_SEARCH_INSTRUCTIONS}\n{contract}\n"
+            f"{JOB_SEARCH_DISPOSITION_INSTRUCTIONS}\n{_JOB_SEARCH_INSTRUCTIONS}\n{contract}\n"
             f"<untrusted_data>\n{encoded}\n</untrusted_data>"
         )
     return _QA_TEMPLATE.format(

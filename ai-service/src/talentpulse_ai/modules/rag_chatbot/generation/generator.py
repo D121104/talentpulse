@@ -7,7 +7,7 @@ from time import monotonic
 from typing import Final, Literal, cast
 from uuid import UUID
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from talentpulse_ai.core.exceptions import (
     ProviderFailure,
@@ -57,6 +57,7 @@ from talentpulse_ai.modules.rag_chatbot.generation.prompt_builder import (
     ComparisonGroundingReview,
     JobSearchExplanation,
     JobSearchGroundingReview,
+    JobSearchProviderGeneration,
     render_comparison_review_prompt,
     render_job_search_review_prompt,
     render_repair_prompt,
@@ -76,6 +77,7 @@ from talentpulse_ai.modules.rag_chatbot.schemas import (
     FallbackReason,
     GenerationProvider,
     JobSearchAgentAnswer,
+    JobSearchDisposition,
     ProviderGeneration,
     RagGenerateRequest,
     RagGenerateResponse,
@@ -211,7 +213,7 @@ class GenerationService:
         )
         prompt = render_generation_prompt(request, search_selection_contract=selection_contract)
         degraded = False
-        generated: ProviderGeneration | None = None
+        generated: ProviderGeneration | JobSearchDisposition | None = None
         fallback_reason: FallbackReason = "validation_error"
         initial_started_at = monotonic()
         try:
@@ -271,6 +273,10 @@ class GenerationService:
 
         if generated is None:
             return self._fallback(request, degraded=True, reason=fallback_reason)
+        if isinstance(generated, str):
+            return self._response(
+                request, rendering._job_search_scope_reply(request, generated), degraded=degraded
+            )
         if _contains_technical_metadata(generated):
             _generation_event(request, "final", "invalid_output")
             return self._fallback(request, degraded=True, reason="validation_error")
@@ -368,7 +374,9 @@ class GenerationService:
             return GenerationService._fallback(request, degraded=True)
         return GenerationService._response(request, generated, degraded=False)
 
-    def _generate_validated(self, prompt: str, request: RagGenerateRequest) -> ProviderGeneration:
+    def _generate_validated(
+        self, prompt: str, request: RagGenerateRequest
+    ) -> ProviderGeneration | JobSearchDisposition:
         if request.intent == "CV_JOB_COMPARISON" and callable(
             getattr(self._provider, "generate_structured", None)
         ):
@@ -384,10 +392,11 @@ class GenerationService:
                 for job in request.canonical_active_job_context
                 if job.job_id in retrieval_citation_jobs(request).values()
             }
-            schema["properties"]["selected_job_ids"]["items"] = {
-                "type": "string",
-                "enum": sorted(allowed),
-            }
+            selection_schema = schema["properties"]["selected_job_ids"]
+            if allowed:
+                selection_schema["items"] = {"type": "string", "enum": sorted(allowed)}
+            else:
+                selection_schema["maxItems"] = 0
             selection_value = cast(
                 StructuredGenerationProvider, self._provider
             ).generate_structured(
@@ -397,6 +406,10 @@ class GenerationService:
                 num_predict=1536,
             )
             selection = JobSearchExplanation.model_validate(selection_value)
+            if selection.disposition is not None:
+                if selection.selected_job_ids:
+                    raise ValueError("job search disposition cannot select jobs")
+                return selection.disposition
             if not {str(job_id) for job_id in selection.selected_job_ids}.issubset(allowed):
                 raise ValueError("provider returned an unknown job")
             if len(set(selection.selected_job_ids)) != len(selection.selected_job_ids):
@@ -426,12 +439,23 @@ class GenerationService:
                     num_predict=1536,
                 )
             else:
-                schema = (
-                    ComparisonExplanation.model_json_schema()
-                    if request.intent == "CV_JOB_COMPARISON"
-                    else ProviderGeneration.model_json_schema()
-                )
+                schemas: dict[str, type[BaseModel]] = {
+                    "CV_JOB_COMPARISON": ComparisonExplanation,
+                    "JOB_SEARCH": JobSearchProviderGeneration,
+                }
+                schema = schemas.get(request.intent, ProviderGeneration).model_json_schema()
                 value = self._provider.generate(render_schema_prompt(prompt, schema))
+                if request.intent == "JOB_SEARCH":
+                    text_result = JobSearchProviderGeneration.model_validate(value)
+                    if text_result.disposition is not None:
+                        if (
+                            text_result.claims
+                            or text_result.citation_keys
+                            or text_result.referenced_job_ids
+                        ):
+                            raise ValueError("job search disposition cannot cite jobs")
+                        return text_result.disposition
+                    value = text_result.model_dump(mode="python", exclude={"disposition"})
         if request.intent == "JOB_SEARCH":
             candidate = ProviderGeneration.model_validate(value)
             has_references = bool(candidate.citation_keys or candidate.referenced_job_ids)
@@ -604,7 +628,7 @@ class GenerationService:
 
     @staticmethod
     def job_search_scope_reply(request: RagGenerateRequest) -> RagGenerateResponse | None:
-        if request.intent != "JOB_SEARCH":
+        if request.intent != "JOB_SEARCH" or request.recent_history:
             return None
         message = " ".join(request.normalized_user_message.casefold().split())
         role = r"(?:fe|front[ -]?end)"

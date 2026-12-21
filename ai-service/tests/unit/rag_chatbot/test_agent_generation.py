@@ -127,6 +127,24 @@ def test_empty_evidence_is_no_evidence_not_provider_success(agent_module, filter
         ("hello", "GREETING", "ADVICE", "Chào bạn!"),
         ("ma trận là gì", "OUT_OF_SCOPE", "REFUSAL", "ngoài phạm vi"),
         ("trong hệ thống công việc như nào", "CLARIFY", "ADVICE", "Bạn muốn tìm việc"),
+        (
+            "tôi theo IT, thích làm web thì nên học gì",
+            "SWITCH_TO_ADVICE",
+            "ADVICE",
+            "Tư vấn nghề nghiệp",
+        ),
+        (
+            "Bạn góp ý cách trình bày hồ sơ giúp mình?",
+            "SWITCH_TO_CV_ANALYSIS",
+            "ADVICE",
+            "Rà soát CV",
+        ),
+        (
+            "Hồ sơ này có phù hợp vị trí đã chọn không?",
+            "SWITCH_TO_JOB_COMPARISON",
+            "ADVICE",
+            "Hỏi về việc",
+        ),
     ],
 )
 def test_job_search_scope_reply_does_not_require_job_evidence(
@@ -188,6 +206,61 @@ def test_frontend_job_query_still_uses_the_model(agent_module, grounded):
 
     assert len(model.prompts) == 1
     assert response.referenced_job_ids == [request.canonical_active_job_context[0].job_id]
+
+
+@pytest.mark.parametrize("implementation", ["agent", "legacy", "legacy_structured"])
+@pytest.mark.parametrize(
+    ("message", "history", "disposition", "locale", "expected_text"),
+    [
+        ("thich lam web thi nen hoc gi?", [], "SWITCH_TO_ADVICE", "en-US", "Career Advice"),
+        ("cái này thì sao?", [], "CLARIFY", "vi-VN", "Bạn muốn tìm việc"),
+        (
+            "FE là gì?",
+            ["Tôi muốn biết nên học gì để làm frontend."],
+            "SWITCH_TO_ADVICE",
+            "vi-VN",
+            "Tư vấn nghề nghiệp",
+        ),
+    ],
+)
+def test_job_search_uses_model_for_mode_guidance_and_ambiguous_followups(
+    agent_module, grounded, implementation, message, history, disposition, locale, expected_text
+):
+    request, _ = grounded
+    request.normalized_user_message = message
+    request.recent_history = history
+    request.locale = locale
+    output = {
+        "disposition": disposition,
+        "answer_blocks": [{"kind": "ADVICE", "text": "Untrusted model prose"}],
+    }
+    model = ScriptedModel(output)
+    provider_prompts = []
+
+    class TextProvider:
+        def generate(self, prompt):
+            provider_prompts.append(prompt)
+            return {**output, "claims": []}
+
+    class StructuredProvider:
+        def generate_structured(self, prompt, schema, **kwargs):
+            assert "disposition" in schema["properties"]
+            provider_prompts.append(prompt)
+            return {**output, "selected_job_ids": []}
+
+    if implementation == "agent":
+        response = agent_module.CareerChatAgent(model=model).generate(request)
+    else:
+        provider = StructuredProvider() if implementation == "legacy_structured" else TextProvider()
+        response = GenerationService(provider).generate(request)
+
+    prompts = model.prompts or provider_prompts
+    assert len(prompts) == 1
+    assert all(turn in prompts[0] for turn in history)
+    assert response.answer_status == "COMPLETE"
+    assert not response.degraded
+    assert response.claims == response.citation_keys == response.referenced_job_ids == []
+    assert expected_text in response.answer_blocks[0].text
 
 
 @pytest.mark.parametrize("stage", ["retrieval", "canonical_hydration"])

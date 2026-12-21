@@ -42,6 +42,7 @@ from talentpulse_ai.modules.rag_chatbot.generation.generator import (
 )
 from talentpulse_ai.modules.rag_chatbot.generation.locale import _effective_locale
 from talentpulse_ai.modules.rag_chatbot.generation.prompt_builder import (
+    JOB_SEARCH_DISPOSITION_INSTRUCTIONS,
     ComparisonExplanation,
     render_repair_prompt,
 )
@@ -286,6 +287,9 @@ def build_agent_request(request: RagGenerateRequest) -> AgentRequest:
     prompt = _PROMPT_TEMPLATE.substitute(
         locale=_effective_locale(request),
         mode=request.intent,
+        job_search_disposition_instructions=(
+            JOB_SEARCH_DISPOSITION_INSTRUCTIONS if request.intent == "JOB_SEARCH" else ""
+        ),
         context=encoded_context,
     )
     return AgentRequest(

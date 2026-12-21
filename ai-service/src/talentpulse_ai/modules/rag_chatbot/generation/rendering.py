@@ -23,13 +23,44 @@ _CV_SKILL_DISPLAY_LIMIT: Final = 100
 def _job_search_scope_reply(
     request: RagGenerateRequest, disposition: JobSearchDisposition
 ) -> ProviderGeneration:
-    if disposition == "GREETING":
+    locale = _effective_locale(request)
+    if disposition == "SWITCH_TO_ADVICE":
+        block = AnswerBlock(
+            kind="ADVICE",
+            text=(
+                "Bạn hãy chuyển sang chế độ Tư vấn nghề nghiệp để hỏi về kỹ năng, "
+                "lộ trình học hoặc định hướng nghề nhé."
+                if locale == "vi"
+                else "Switch to Career Advice to ask about skills, learning paths, "
+                "or career options."
+            ),
+        )
+    elif disposition == "SWITCH_TO_CV_ANALYSIS":
+        block = AnswerBlock(
+            kind="ADVICE",
+            text=(
+                "Bạn hãy chuyển sang chế độ Rà soát CV và chọn CV bạn muốn được góp ý nhé."
+                if locale == "vi"
+                else "Switch to CV Review and select the CV you'd like feedback on."
+            ),
+        )
+    elif disposition == "SWITCH_TO_JOB_COMPARISON":
+        block = AnswerBlock(
+            kind="ADVICE",
+            text=(
+                "Bạn hãy chuyển sang chế độ Hỏi về việc, "
+                "rồi chọn CV và vị trí bạn muốn đối chiếu nhé."
+                if locale == "vi"
+                else "Switch to Ask About a Job, then select the CV and job you'd like to compare."
+            ),
+        )
+    elif disposition == "GREETING":
         block = AnswerBlock(
             kind="ADVICE",
             text=(
                 "Chào bạn! Bạn đang tìm vị trí nào? "
                 "Bạn có thể cho mình biết khu vực hoặc kỹ năng muốn dùng."
-                if _effective_locale(request) == "vi"
+                if locale == "vi"
                 else "Hello! What kind of job are you looking for? "
                 "Share a location or a skill if you like."
             ),
@@ -38,11 +69,11 @@ def _job_search_scope_reply(
         block = AnswerBlock(
             kind="ADVICE",
             text=(
-                "Bạn muốn tìm việc hay tìm hiểu về một vai trò? "
-                "Bạn cho mình biết tên vị trí hoặc thuật ngữ bạn đang hỏi nhé."
-                if _effective_locale(request) == "vi"
-                else "Are you looking for a job or asking about a role? "
-                "Please share the job title or term you mean."
+                "Bạn muốn tìm việc, hỏi về nghề hay góp ý CV? "
+                "Bạn nói rõ hơn điều bạn muốn mình giúp nhé."
+                if locale == "vi"
+                else "Are you looking for a job, career advice, or feedback on your CV? "
+                "Tell me a bit more about what you'd like help with."
             ),
         )
     else:
@@ -51,7 +82,7 @@ def _job_search_scope_reply(
             text=(
                 "Câu hỏi này nằm ngoài phạm vi hỗ trợ của TalentPulse. "
                 "Bạn có thể hỏi về việc làm, CV hoặc định hướng nghề nghiệp."
-                if _effective_locale(request) == "vi"
+                if locale == "vi"
                 else "This question is outside TalentPulse's scope. "
                 "You can ask about jobs, CVs, or career guidance."
             ),
