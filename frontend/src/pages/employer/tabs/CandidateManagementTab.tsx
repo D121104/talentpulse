@@ -628,22 +628,22 @@ export function CandidateManagementTab({
   const handleOpenRankedCandidateDetail = async (
     candidate: Pick<NoConsentCandidateItem, 'applicationId'> & { matchScore?: number | null; scoreKind?: 'requirement-evidence-v1' | 'legacy' },
   ) => {
-    const existing = applications.find((item) => item._id === candidate.applicationId);
-    if (existing) {
-      closeRanking();
-      void handleViewCv(existing);
-      return;
-    }
     if (!accessToken || !candidate.applicationId) return;
     try {
       const fetched = await employerApi.getApplicationDetail(candidate.applicationId, accessToken);
-      const hydrated: ApplicationItem =
-        typeof candidate.matchScore === 'number' && !fetched.aiScore
-          ? {
-              ...fetched,
-              aiScore: { status: 'COMPLETED', overallScore: candidate.matchScore, scoreKind: candidate.scoreKind },
-            }
-          : fetched;
+      const hydrated: ApplicationItem = candidate.scoreKind
+        ? {
+            ...fetched,
+            aiScore: {
+              status: 'COMPLETED',
+              overallScore: candidate.matchScore ?? null,
+              scoreKind: candidate.scoreKind,
+            },
+          }
+        : fetched;
+      setApplications((prev) =>
+        prev.map((item) => (item._id === hydrated._id ? hydrated : item)),
+      );
       closeRanking();
       void handleViewCv(hydrated);
     } catch (err: any) {

@@ -373,4 +373,80 @@ describe('Application AI consent checkbox & HR displays', () => {
     fireEvent.click(toggleBtn);
     expect(screen.getAllByText('Nguyen Khong AI').length).toBeGreaterThanOrEqual(2);
   });
+
+  it('uses the completed ranking result instead of a stale application-list score in candidate details', async () => {
+    const application = {
+      _id: 'app-scored',
+      status: 'REVIEWING',
+      aiRankingConsentGranted: true,
+      aiScore: { status: 'PROCESSING', overallScore: null },
+      createdAt: '2026-10-01T00:00:00Z',
+      userId: { _id: 'candidate-1', name: 'Scored Candidate', email: 'scored@test.vn' },
+      jobId: { _id: 'job-1', name: 'Backend Dev' },
+      cvId: { _id: 'cv-1', title: 'Backend CV', url: 'https://cdn.test/cv.pdf' },
+    };
+    vi.mocked(employerApi.getHrJobs).mockResolvedValue({
+      meta: {},
+      result: [{ _id: 'job-1', name: 'Backend Dev' } as any],
+    });
+    vi.mocked(employerApi.getApplications).mockResolvedValue({
+      meta: {},
+      result: [application as any],
+    });
+    vi.mocked(employerApi.getApplicationDetail).mockResolvedValue({
+      ...application,
+      aiScore: { status: 'PROCESSING', overallScore: null },
+    } as any);
+    vi.mocked(employerApi.getAIRankedCandidates).mockResolvedValue({
+      jobId: 'job-1',
+      jobName: 'Backend Dev',
+      totalApplications: 1,
+      rankedCandidates: [{
+        applicationId: 'app-scored',
+        candidateId: 'candidate-1',
+        candidateName: 'Scored Candidate',
+        candidateEmail: 'scored@test.vn',
+        cvId: 'cv-1',
+        cvTitle: 'Backend CV',
+        cvUrl: 'https://cdn.test/cv.pdf',
+        matchScore: 0.75,
+        scoreKind: 'requirement-evidence-v1',
+        analysisAvailable: true,
+        matchedSkills: [],
+        missingSkills: [],
+        shortExplanation: '',
+        applicationStatus: 'REVIEWING',
+        appliedAt: '2026-10-01T00:00:00Z',
+      }],
+      processingStatus: {
+        total: 1,
+        completed: 1,
+        processing: 0,
+        pending: 0,
+        failed: 0,
+        stale: 0,
+      },
+      processedAt: '2026-10-01T00:00:00Z',
+    } as any);
+
+    render(
+      <MemoryRouter>
+        <CandidateManagementTab
+          company={{ _id: 'comp-1', name: 'TalentPulse' }}
+          hasCompany={true}
+          accessToken="token-123"
+          onRefreshStats={vi.fn(async () => undefined)}
+        />
+      </MemoryRouter>,
+    );
+
+    expect((await screen.findAllByText('Đang chấm AI')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /AI Xếp hạng ứng viên/i }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Đang chấm AI')).toBeNull();
+      expect(screen.getAllByText(/AI 75%/i).length).toBeGreaterThan(0);
+    });
+  });
 });
