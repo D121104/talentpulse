@@ -17,8 +17,6 @@ import {
   RotateCcw,
   Compass,
   ExternalLink,
-  Bike,
-  Car,
   Clock,
   Route,
 } from 'lucide-react';
@@ -389,7 +387,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
   const locationDropdownRef = useRef<HTMLDivElement>(null);
 
   const [radiusKm, setRadiusKm] = useState<number>(10);
-  const [travelMode, setTravelMode] = useState<MapTravelMode>('bike');
+  const travelMode: MapTravelMode = 'car';
   const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [debouncedKeyword, setDebouncedKeyword] = useState<string>('');
   const [filterLevel, setFilterLevel] = useState<string>('');
@@ -428,7 +426,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
   const jobsRef = useRef<JobItem[]>(jobs);
   jobsRef.current = jobs;
   const loadRouteForJobRef = useRef<
-    ((job: JobItem, modeOverride?: MapTravelMode) => Promise<void>) | null
+    ((job: JobItem) => Promise<void>) | null
   >(null);
   const jobMarkersRef = useRef<
     Map<
@@ -812,11 +810,11 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
   }, []);
 
   const loadRouteForJob = useCallback(
-    async (job: JobItem, modeOverride?: MapTravelMode) => {
+    async (job: JobItem) => {
       const origin = currentCoordsRef.current;
       if (!origin || job.lat == null || job.lon == null) return;
 
-      const effectiveMode = modeOverride ?? travelMode;
+      const effectiveMode: MapTravelMode = travelMode;
       const cacheKey = `${effectiveMode}:${origin.lat.toFixed(4)},${origin.lon.toFixed(4)}:${job.lat.toFixed(4)},${job.lon.toFixed(4)}`;
 
       routeAbortRef.current?.abort();
@@ -895,14 +893,6 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
   useEffect(() => {
     clearActiveRoute();
   }, [currentCoords?.lat, currentCoords?.lon, clearActiveRoute]);
-
-  const handleTravelModeChange = (nextMode: MapTravelMode) => {
-    if (nextMode === travelMode) return;
-    setTravelMode(nextMode);
-    if (routeTargetJob) {
-      void loadRouteForJob(routeTargetJob, nextMode);
-    }
-  };
 
   // Fetch page 1 + full mapClusters when coordinates or filters change
   const fetchJobs = useCallback(async () => {
@@ -1738,38 +1728,6 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
               ))}
             </div>
 
-            {/* Travel Mode Switcher (Xe máy / Ô tô) */}
-            <div
-              role="group"
-              aria-label="Phương tiện di chuyển"
-              className="flex items-center gap-1 bg-white dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700"
-            >
-              <button
-                type="button"
-                onClick={() => handleTravelModeChange('bike')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  travelMode === 'bike'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                }`}
-              >
-                <Bike className="w-3.5 h-3.5" />
-                <span>Xe máy</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => handleTravelModeChange('car')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  travelMode === 'car'
-                    ? 'bg-blue-600 text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
-                }`}
-              >
-                <Car className="w-3.5 h-3.5" />
-                <span>Ô tô</span>
-              </button>
-            </div>
-
             {hasActiveMapFilters && (
               <button
                 type="button"
@@ -1915,7 +1873,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                 <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                   {routingMeta?.provider === 'straight_line'
                     ? 'Đường chim bay'
-                    : `Đường bộ ngắn nhất (${travelMode === 'car' ? 'Ô tô' : 'Xe máy'})`}
+                    : 'Đường bộ ngắn nhất'}
                 </span>
               </div>
 
@@ -1975,33 +1933,6 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                             </span>
                           )}
                         </div>
-
-                        <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                          <button
-                            type="button"
-                            onClick={() => handleTravelModeChange('bike')}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                              travelMode === 'bike'
-                                ? 'bg-blue-600 text-white'
-                                : 'text-slate-600 dark:text-slate-300'
-                            }`}
-                          >
-                            <Bike className="w-3 h-3" />
-                            <span>Xe máy</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleTravelModeChange('car')}
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                              travelMode === 'car'
-                                ? 'bg-blue-600 text-white'
-                                : 'text-slate-600 dark:text-slate-300'
-                            }`}
-                          >
-                            <Car className="w-3 h-3" />
-                            <span>Ô tô</span>
-                          </button>
-                        </div>
                       </div>
 
                       {(routeErrorNotice || selectedRoute.fallbackReason) && (
@@ -2012,10 +1943,10 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
 
                       <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-blue-200/60 dark:border-slate-700">
                         <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                          {selectedRoute.provider === 'goong'
-                            ? 'Nguồn lộ trình: Goong Maps'
+                          {selectedRoute.provider === 'openrouteservice'
+                            ? 'Nguồn lộ trình: OpenRouteService (OSM)'
                             : selectedRoute.provider === 'osrm'
-                              ? 'Nguồn lộ trình: OSRM'
+                              ? 'Nguồn lộ trình: OSRM (Dự phòng)'
                               : 'Đường nối trực tiếp'}
                         </span>
                         {routeTargetJob?.lat != null && routeTargetJob?.lon != null && (
@@ -2123,7 +2054,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                             const tooltipText = distMeta.isStraightLine
                               ? 'Khoảng cách đường chim bay tính theo tọa độ địa lý'
                               : job.distanceKm != null
-                                ? `Đường bộ thực tế (~${travelMode === 'car' ? 'ô tô' : 'xe máy'}). Đường chim bay: ${job.distanceKm} km`
+                                ? `Đường bộ thực tế. Đường chim bay: ${job.distanceKm} km`
                                 : 'Khoảng cách đường bộ thực tế';
                             return (
                               <div className="flex items-center flex-wrap gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">

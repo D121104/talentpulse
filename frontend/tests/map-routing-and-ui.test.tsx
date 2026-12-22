@@ -344,8 +344,8 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
           pages: 2,
           total: 2,
           routing: {
-            mode: 'bike',
-            provider: 'goong',
+            mode: 'car',
+            provider: 'openrouteservice',
             isFallback: false,
           },
           mapClusters: [
@@ -393,8 +393,8 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
             distanceKm: 2.4,
             roadDistanceKm: 3.6,
             durationMinutes: 11,
-            travelMode: 'bike',
-            routingProvider: 'goong',
+            travelMode: 'car',
+            routingProvider: 'openrouteservice',
           },
         ],
       })
@@ -405,8 +405,8 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
           pages: 2,
           total: 2,
           routing: {
-            mode: 'bike',
-            provider: 'goong',
+            mode: 'car',
+            provider: 'openrouteservice',
             isFallback: false,
           },
         },
@@ -422,8 +422,8 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
             distanceKm: 4.8,
             roadDistanceKm: 5.4,
             durationMinutes: 13,
-            travelMode: 'bike',
-            routingProvider: 'goong',
+            travelMode: 'car',
+            routingProvider: 'openrouteservice',
           },
         ],
       });
@@ -431,8 +431,8 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
     const routeSpy = vi.spyOn(jobApi, 'getMapRouteApi').mockResolvedValue({
       origin: { lat: 21.0285, lon: 105.8542 },
       destination: { lat: 21.0173, lon: 105.7838 },
-      mode: 'bike',
-      provider: 'goong',
+      mode: 'car',
+      provider: 'openrouteservice',
       distanceKm: 3.6,
       roadDistanceKm: 3.6,
       durationMinutes: 11,
@@ -457,7 +457,7 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
     await waitFor(() => {
       expect(searchSpy).toHaveBeenCalledWith(
         expect.objectContaining({
-          mode: 'bike',
+          mode: 'car',
           includeClusters: true,
           page: 1,
           limit: 30,
@@ -466,6 +466,9 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
       );
       expect(screen.getByText('3.6 km · ~11 phút')).toBeTruthy();
     });
+
+    expect(screen.queryByRole('button', { name: 'Xe máy' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ô tô' })).toBeNull();
 
     // Empty map clicks must NOT register a coordinate-move handler; only user marker drag moves origin
     expect(
@@ -489,14 +492,14 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
           originLon: 105.8542,
           destLat: 21.0173,
           destLon: 105.7838,
-          mode: 'bike',
+          mode: 'car',
         },
         'token-cand',
         expect.any(AbortSignal),
       );
       expect(leafletMock.polylineSpy).toHaveBeenCalled();
       expect(screen.getByText('Lộ trình đi làm dự kiến')).toBeTruthy();
-      expect(screen.getByText('Nguồn lộ trình: Goong Maps')).toBeTruthy();
+      expect(screen.getByText('Nguồn lộ trình: OpenRouteService (OSM)')).toBeTruthy();
     });
 
     // Pagination / infinite scroll button loads page 2 without re-requesting mapClusters

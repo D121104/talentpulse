@@ -46,7 +46,7 @@ export interface JobItem {
 }
 
 export type MapTravelMode = 'bike' | 'car';
-export type MapRoutingProvider = 'goong' | 'osrm' | 'straight_line';
+export type MapRoutingProvider = 'openrouteservice' | 'osrm' | 'straight_line';
 
 export interface MapRoutingMeta {
   mode: MapTravelMode;
@@ -700,7 +700,7 @@ export async function getMapRouteApi(
     originLon: String(params.originLon),
     destLat: String(params.destLat),
     destLon: String(params.destLon),
-    mode: params.mode || 'bike',
+    mode: params.mode || 'car',
   });
 
   return apiRequest<MapRouteResponse>(`/jobs/map-route?${query.toString()}`, {

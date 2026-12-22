@@ -263,12 +263,17 @@ export function validateEnvironment(
     }
   }
 
-  const goongApiKey = String(config.GOONG_API_KEY ?? '').trim();
+  const orsApiKey = String(config.ORS_API_KEY ?? '').trim();
   if (
-    goongApiKey &&
-    (goongApiKey.length > 512 || /[\s\r\n\0]/.test(goongApiKey))
+    orsApiKey &&
+    (orsApiKey.length > 512 || /[\s\r\n\0]/.test(orsApiKey))
   ) {
-    throw new Error('GOONG_API_KEY must be a bounded token without whitespace');
+    throw new Error('ORS_API_KEY must be a bounded token without whitespace');
+  }
+
+  const orsBaseUrl = String(config.ORS_BASE_URL ?? '').trim();
+  if (orsBaseUrl && !/^https?:\/\/[^\s]+$/.test(orsBaseUrl)) {
+    throw new Error('ORS_BASE_URL must be a valid HTTP or HTTPS URL');
   }
 
   const osrmBaseUrl = String(config.OSRM_BASE_URL ?? '').trim();
@@ -287,7 +292,8 @@ export function validateEnvironment(
     LOG_FILE_ENABLED: String(logFileEnabled),
     ...(logDir ? { LOG_DIR: logDir } : {}),
     ...(metricsBearerToken ? { METRICS_BEARER_TOKEN: metricsBearerToken } : {}),
-    ...(goongApiKey ? { GOONG_API_KEY: goongApiKey } : {}),
+    ...(orsApiKey ? { ORS_API_KEY: orsApiKey } : {}),
+    ...(orsBaseUrl ? { ORS_BASE_URL: orsBaseUrl } : {}),
     ...(osrmBaseUrl ? { OSRM_BASE_URL: osrmBaseUrl } : {}),
     AI_CV_CONSENT_VERSION: consentVersion,
     AI_CV_GENERATION_CONSENT_VERSION: generationConsentVersion,

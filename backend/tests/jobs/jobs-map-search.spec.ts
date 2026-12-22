@@ -257,7 +257,7 @@ describe('JobsService map search & coordinate sync', () => {
           key: 'job-near-straight',
           roadDistanceKm: 5.4,
           durationMinutes: 18,
-          provider: 'goong',
+          provider: 'openrouteservice',
         },
       ],
       [
@@ -266,16 +266,16 @@ describe('JobsService map search & coordinate sync', () => {
           key: 'job-shorter-road',
           roadDistanceKm: 2.1,
           durationMinutes: 7,
-          provider: 'goong',
+          provider: 'openrouteservice',
         },
       ],
     ]);
 
     const mapRoutingService = {
-      getDefaultProvider: jest.fn().mockReturnValue('goong'),
+      getDefaultProvider: jest.fn().mockReturnValue('openrouteservice'),
       getDistanceMatrix: jest.fn().mockResolvedValue({
         items: matrixItems,
-        meta: { mode: 'bike', provider: 'goong', isFallback: false },
+        meta: { mode: 'car', provider: 'openrouteservice', isFallback: false },
       }),
     };
 
@@ -290,7 +290,7 @@ describe('JobsService map search & coordinate sync', () => {
         lat: 21.0285,
         lon: 105.8542,
         radiusKm: 10,
-        mode: 'bike',
+        mode: 'car',
         page: 1,
         limit: 20,
       },
@@ -299,8 +299,8 @@ describe('JobsService map search & coordinate sync', () => {
 
     expect(mapRoutingService.getDistanceMatrix).toHaveBeenCalledTimes(1);
     expect(response.meta.routing).toEqual({
-      mode: 'bike',
-      provider: 'goong',
+      mode: 'car',
+      provider: 'openrouteservice',
       isFallback: false,
     });
     expect(response.result.map((j: any) => j._id)).toEqual([
@@ -311,8 +311,8 @@ describe('JobsService map search & coordinate sync', () => {
       _id: 'job-shorter-road',
       roadDistanceKm: 2.1,
       durationMinutes: 7,
-      travelMode: 'bike',
-      routingProvider: 'goong',
+      travelMode: 'car',
+      routingProvider: 'openrouteservice',
     });
   });
 
@@ -322,7 +322,7 @@ describe('JobsService map search & coordinate sync', () => {
         origin: { lat: 21.0285, lon: 105.8542 },
         destination: { lat: 21.0173, lon: 105.7838 },
         mode: 'car',
-        provider: 'goong',
+        provider: 'openrouteservice',
         distanceKm: 4.3,
         roadDistanceKm: 4.3,
         durationMinutes: 13,
@@ -418,7 +418,7 @@ describe('JobsService map search & coordinate sync', () => {
           key: 'cluster:21.0200,105.8000',
           roadDistanceKm: 2.8,
           durationMinutes: 9,
-          provider: 'goong',
+          provider: 'openrouteservice',
         },
       ],
       [
@@ -427,16 +427,16 @@ describe('JobsService map search & coordinate sync', () => {
           key: 'cluster:21.0450,105.9150',
           roadDistanceKm: 6.1,
           durationMinutes: 14,
-          provider: 'goong',
+          provider: 'openrouteservice',
         },
       ],
     ]);
 
     const mapRoutingService = {
-      getDefaultProvider: jest.fn().mockReturnValue('goong'),
+      getDefaultProvider: jest.fn().mockReturnValue('openrouteservice'),
       getDistanceMatrix: jest.fn().mockResolvedValue({
         items: matrixItems,
-        meta: { mode: 'bike', provider: 'goong', isFallback: false },
+        meta: { mode: 'car', provider: 'openrouteservice', isFallback: false },
       }),
     };
 

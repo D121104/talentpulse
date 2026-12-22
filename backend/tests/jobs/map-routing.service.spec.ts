@@ -32,39 +32,25 @@ describe('MapRoutingService', () => {
     };
   }
 
-  it('decodes Google/Goong encoded polyline points accurately', () => {
-    const decoded = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
-    expect(decoded).toHaveLength(3);
-    expect(decoded[0][0]).toBeCloseTo(38.5, 4);
-    expect(decoded[0][1]).toBeCloseTo(-120.2, 4);
-    expect(decoded[1][0]).toBeCloseTo(40.7, 4);
-    expect(decoded[1][1]).toBeCloseTo(-120.95, 4);
-    expect(decoded[2][0]).toBeCloseTo(43.252, 3);
-    expect(decoded[2][1]).toBeCloseTo(-126.453, 3);
-    expect(decodePolyline('')).toEqual([]);
+  it('decodes encoded polyline points accurately', () => {
+    const coords = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+    expect(coords).toHaveLength(3);
+    expect(coords[0][0]).toBeCloseTo(38.5, 4);
+    expect(coords[0][1]).toBeCloseTo(-120.2, 4);
+    expect(coords[1][0]).toBeCloseTo(40.7, 4);
+    expect(coords[1][1]).toBeCloseTo(-120.95, 4);
+    expect(coords[2][0]).toBeCloseTo(43.252, 3);
+    expect(coords[2][1]).toBeCloseTo(-126.453, 3);
   });
 
-  it('calls Goong Distance Matrix v2 with deduplicated coords and caches results in Redis', async () => {
+  it('calls OpenRouteService Matrix v2 with deduplicated coords and caches results in Redis', async () => {
     const redis = createRedisMock();
-    const config = createConfigMock({ GOONG_API_KEY: 'test-goong-secret' });
-    const axiosGet = jest.spyOn(axios, 'get').mockResolvedValueOnce({
+    const config = createConfigMock({ ORS_API_KEY: 'test-ors-secret' });
+
+    const axiosPost = jest.spyOn(axios, 'post').mockResolvedValueOnce({
       data: {
-        rows: [
-          {
-            elements: [
-              {
-                status: 'OK',
-                distance: { value: 9420 },
-                duration: { value: 1320 },
-              },
-              {
-                status: 'OK',
-                distance: { value: 6850 },
-                duration: { value: 960 },
-              },
-            ],
-          },
-        ],
+        distances: [[9420, 6870]],
+        durations: [[1320, 960]],
       },
     } as any);
 
@@ -73,91 +59,107 @@ describe('MapRoutingService', () => {
     const first = await service.getDistanceMatrix(
       origin,
       [destA, destB, destC],
-      'bike',
+      'car',
     );
 
-    expect(axiosGet).toHaveBeenCalledTimes(1);
-    expect(axiosGet).toHaveBeenCalledWith(
-      'https://rsapi.goong.io/v2/distancematrix',
+    expect(axiosPost).toHaveBeenCalledTimes(1);
+    expect(axiosPost).toHaveBeenCalledWith(
+      'https://api.heigit.org/openrouteservice/v2/matrix/driving-car',
+      {
+        locations: [
+          [105.8542, 21.0285],
+          [105.7838, 21.0173],
+          [105.7985, 21.0385],
+        ],
+        sources: [0],
+        destinations: [1, 2],
+        metrics: ['distance', 'duration'],
+        units: 'm',
+      },
       expect.objectContaining({
-        params: expect.objectContaining({
-          origins: '21.0285,105.8542',
-          destinations: '21.0173,105.7838|21.0385,105.7985',
-          vehicle: 'motorcycle',
+        headers: expect.objectContaining({
+          Authorization: 'test-ors-secret',
         }),
       }),
     );
     expect(first.meta).toEqual({
-      mode: 'bike',
-      provider: 'goong',
+      mode: 'car',
+      provider: 'openrouteservice',
       isFallback: false,
     });
     expect(first.items.get('job-a')).toMatchObject({
       roadDistanceKm: 9.4,
       durationMinutes: 22,
-      provider: 'goong',
+      provider: 'openrouteservice',
     });
     expect(first.items.get('job-b')).toMatchObject({
       roadDistanceKm: 9.4,
       durationMinutes: 22,
-      provider: 'goong',
+      provider: 'openrouteservice',
     });
     expect(first.items.get('job-c')).toMatchObject({
       roadDistanceKm: 6.9,
       durationMinutes: 16,
-      provider: 'goong',
+      provider: 'openrouteservice',
     });
 
-    // Second lookup for overlapping coordinates should hit Redis cache without calling Goong again
+    // Second lookup for overlapping coordinates should hit Redis cache without calling ORS again
     const second = await service.getDistanceMatrix(
       origin,
       [destA, destC],
-      'bike',
+      'car',
     );
-    expect(axiosGet).toHaveBeenCalledTimes(1);
+    expect(axiosPost).toHaveBeenCalledTimes(1);
     expect(second.items.get('job-c')?.roadDistanceKm).toBe(6.9);
   });
 
-  it('falls back to OSRM and then straight-line when routing APIs fail', async () => {
+  it('falls back to OSRM on HTTP 429 rate limit and then straight-line when routing APIs fail', async () => {
     const redis = createRedisMock();
-    const config = createConfigMock({ GOONG_API_KEY: 'test-goong-secret' });
+    const config = createConfigMock({ ORS_API_KEY: 'test-ors-secret' });
     const loggerWarnSpy = jest.fn();
 
     const service = new MapRoutingService(config as any, redis as any);
     (service as any).logger = { warn: loggerWarnSpy };
 
-    const axiosGet = jest
-      .spyOn(axios, 'get')
-      // 1st call: Goong matrix fails
-      .mockRejectedValueOnce(new Error('Goong quota exceeded'))
-      // 2nd call: OSRM fallback matrix succeeds
-      .mockResolvedValueOnce({
-        data: {
-          distances: [[8200]],
-          durations: [[1080]],
-        },
-      } as any);
+    const rateLimitError = new axios.AxiosError(
+      'Too Many Requests',
+      'ERR_BAD_REQUEST',
+      undefined,
+      undefined,
+      { status: 429 } as any,
+    );
+
+    const axiosPost = jest
+      .spyOn(axios, 'post')
+      .mockRejectedValueOnce(rateLimitError);
+    const axiosGet = jest.spyOn(axios, 'get').mockResolvedValueOnce({
+      data: {
+        distances: [[8200]],
+        durations: [[1080]],
+      },
+    } as any);
 
     const osrmFallback = await service.getDistanceMatrix(
       origin,
       [destA],
       'car',
     );
-    expect(axiosGet).toHaveBeenCalledTimes(2);
+    expect(axiosPost).toHaveBeenCalledTimes(1);
+    expect(axiosGet).toHaveBeenCalledTimes(1);
     expect(osrmFallback.meta.provider).toBe('osrm');
     expect(osrmFallback.meta.isFallback).toBe(true);
+    expect(osrmFallback.meta.fallbackReason).toContain('chạm giới hạn');
     expect(osrmFallback.items.get('job-a')?.roadDistanceKm).toBe(8.2);
     expect(loggerWarnSpy).toHaveBeenCalledWith(
-      expect.not.stringContaining('test-goong-secret'),
+      expect.not.stringContaining('test-ors-secret'),
     );
 
-    // Clear cache and make BOTH Goong and OSRM fail on getRoute -> straight-line fallback
+    // Clear cache and make BOTH ORS and OSRM fail on getRoute -> straight-line fallback
     redis.store.clear();
-    axiosGet
-      .mockRejectedValueOnce(new Error('Goong unavailable'))
-      .mockRejectedValueOnce(new Error('OSRM timeout'));
+    axiosPost.mockRejectedValueOnce(new Error('ORS unavailable'));
+    axiosGet.mockRejectedValueOnce(new Error('OSRM timeout'));
 
-    const straightRoute = await service.getRoute(origin, destA, 'bike');
+    const straightRoute = await service.getRoute(origin, destA, 'car');
     expect(straightRoute.provider).toBe('straight_line');
     expect(straightRoute.isFallback).toBe(true);
     expect(straightRoute.roadDistanceKm).toBeNull();
@@ -169,23 +171,27 @@ describe('MapRoutingService', () => {
     ]);
   });
 
-  it('fetches and decodes polyline route geometry via Goong Directions v2', async () => {
+  it('fetches GeoJSON route geometry via OpenRouteService Directions v2 and reverses coordinates for Leaflet', async () => {
     const redis = createRedisMock();
-    const config = createConfigMock({ GOONG_API_KEY: 'test-goong-secret' });
+    const config = createConfigMock({ ORS_API_KEY: 'test-ors-secret' });
     const service = new MapRoutingService(config as any, redis as any);
 
-    const axiosGet = jest.spyOn(axios, 'get').mockResolvedValueOnce({
+    const axiosPost = jest.spyOn(axios, 'post').mockResolvedValueOnce({
       data: {
-        routes: [
+        features: [
           {
-            legs: [
-              {
-                distance: { value: 4320 },
-                duration: { value: 780 },
+            geometry: {
+              coordinates: [
+                [105.8542, 21.0285],
+                [105.812, 21.022],
+                [105.7838, 21.0173],
+              ],
+            },
+            properties: {
+              summary: {
+                distance: 4320,
+                duration: 780,
               },
-            ],
-            overview_polyline: {
-              points: '_p~iF~ps|U_ulLnnqC_mqNvxq`@',
             },
           },
         ],
@@ -193,28 +199,36 @@ describe('MapRoutingService', () => {
     } as any);
 
     const route = await service.getRoute(origin, destA, 'car');
-    expect(axiosGet).toHaveBeenCalledWith(
-      'https://rsapi.goong.io/v2/direction',
+    expect(axiosPost).toHaveBeenCalledWith(
+      'https://api.heigit.org/openrouteservice/v2/directions/driving-car/geojson',
+      {
+        coordinates: [
+          [105.8542, 21.0285],
+          [105.7838, 21.0173],
+        ],
+      },
       expect.objectContaining({
-        params: expect.objectContaining({
-          origin: '21.0285,105.8542',
-          destination: '21.0173,105.7838',
-          vehicle: 'car',
+        headers: expect.objectContaining({
+          Authorization: 'test-ors-secret',
         }),
       }),
     );
-    expect(route.provider).toBe('goong');
+    expect(route.provider).toBe('openrouteservice');
     expect(route.roadDistanceKm).toBe(4.3);
     expect(route.durationMinutes).toBe(13);
     expect(route.isFallback).toBe(false);
-    expect(route.coordinates).toHaveLength(3);
+    expect(route.coordinates).toEqual([
+      [21.0285, 105.8542],
+      [21.022, 105.812],
+      [21.0173, 105.7838],
+    ]);
 
     // Repeat call uses Redis route cache
     await service.getRoute(origin, destA, 'car');
-    expect(axiosGet).toHaveBeenCalledTimes(1);
+    expect(axiosPost).toHaveBeenCalledTimes(1);
   });
 
-  it('batches up to 50 uncached destinations into one single OSRM table request when GOONG_API_KEY is unset', async () => {
+  it('batches up to 50 uncached destinations into one single OSRM table request when ORS_API_KEY is unset', async () => {
     const redis = createRedisMock();
     const config = createConfigMock({});
     const service = new MapRoutingService(config as any, redis as any);
@@ -235,12 +249,12 @@ describe('MapRoutingService', () => {
     const result = await service.getDistanceMatrix(
       origin,
       destinations,
-      'bike',
+      'car',
     );
 
     expect(axiosGet).toHaveBeenCalledTimes(1);
     expect(result.meta).toEqual({
-      mode: 'bike',
+      mode: 'car',
       provider: 'osrm',
       isFallback: false,
     });

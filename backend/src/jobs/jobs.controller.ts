@@ -208,7 +208,7 @@ export class JobsController {
         maxSalary: maxSalary ? Number(maxSalary) : undefined,
         negotiable:
           negotiable !== undefined ? negotiable === 'true' : undefined,
-        mode: mode === 'car' ? 'car' : 'bike',
+        mode: mode === 'bike' ? 'bike' : 'car',
         clusterLat:
           parsedClusterLat !== undefined && Number.isFinite(parsedClusterLat)
             ? parsedClusterLat
@@ -269,7 +269,7 @@ export class JobsController {
         originLon: parsedOriginLon,
         destLat: parsedDestLat,
         destLon: parsedDestLon,
-        mode: mode === 'car' ? 'car' : 'bike',
+        mode: mode === 'bike' ? 'bike' : 'car',
       },
       user,
     );

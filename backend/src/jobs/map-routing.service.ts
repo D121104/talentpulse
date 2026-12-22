@@ -4,7 +4,7 @@ import axios from 'axios';
 import { RedisService } from 'src/redis/redis.service';
 
 export type MapTravelMode = 'bike' | 'car';
-export type MapRoutingProvider = 'goong' | 'osrm' | 'straight_line';
+export type MapRoutingProvider = 'openrouteservice' | 'osrm' | 'straight_line';
 
 export interface MapCoordinate {
   lat: number;
@@ -49,15 +49,14 @@ export interface MapRouteResult {
 
 const MATRIX_CACHE_TTL_SECONDS = 60 * 60 * 6;
 const ROUTE_CACHE_TTL_SECONDS = 60 * 60 * 6;
-const MATRIX_CHUNK_SIZE = 20;
 const MAX_UNIQUE_DESTINATIONS = 50;
-const GOONG_TIMEOUT_MS = 3500;
+const ORS_TIMEOUT_MS = 3500;
 const OSRM_TIMEOUT_MS = 3500;
 const EARTH_RADIUS_KM = 6371;
 const SAME_POINT_THRESHOLD_KM = 0.03;
 
 export function normalizeTravelMode(mode?: string): MapTravelMode {
-  return mode?.trim().toLowerCase() === 'car' ? 'car' : 'bike';
+  return mode?.trim().toLowerCase() === 'bike' ? 'bike' : 'car';
 }
 
 export function roundDistanceKm(km: number): number {
@@ -82,7 +81,7 @@ export function calculateHaversineKm(
 }
 
 /**
- * Decodes Google/Goong encoded polyline strings into [lat, lon] pairs for Leaflet.
+ * Decodes Google/encoded polyline strings into [lat, lon] pairs for Leaflet.
  */
 export function decodePolyline(
   encoded: string,
@@ -148,6 +147,12 @@ function chunkItems<T>(items: T[], chunkSize: number): T[][] {
   return chunks;
 }
 
+function isQuotaOrRateLimitError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status === 429 || status === 403 || status === 402;
+}
+
 function formatSafeErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
@@ -159,6 +164,19 @@ function formatSafeErrorMessage(error: unknown): string {
   return 'Unknown routing error';
 }
 
+function convertLonLatPairs(rawCoords: unknown): [number, number][] {
+  if (!Array.isArray(rawCoords)) return [];
+  return rawCoords
+    .filter(
+      (pair: unknown): pair is [number, number] =>
+        Array.isArray(pair) &&
+        pair.length >= 2 &&
+        Number.isFinite(Number(pair[0])) &&
+        Number.isFinite(Number(pair[1])),
+    )
+    .map((pair: [number, number]) => [Number(pair[1]), Number(pair[0])]);
+}
+
 @Injectable()
 export class MapRoutingService {
   private readonly logger = new Logger(MapRoutingService.name);
@@ -168,12 +186,20 @@ export class MapRoutingService {
     @Optional() private readonly redisService?: RedisService,
   ) {}
 
-  private getGoongApiKey(): string {
+  private getOrsApiKey(): string {
     const configured =
-      this.configService?.get<string>('GOONG_API_KEY') ??
-      process.env.GOONG_API_KEY ??
+      this.configService?.get<string>('ORS_API_KEY') ??
+      process.env.ORS_API_KEY ??
       '';
     return String(configured).trim();
+  }
+
+  private getOrsBaseUrl(): string {
+    const configured =
+      this.configService?.get<string>('ORS_BASE_URL') ??
+      process.env.ORS_BASE_URL ??
+      'https://api.heigit.org/openrouteservice';
+    return String(configured).trim().replace(/\/+$/, '');
   }
 
   private getOsrmBaseUrl(): string {
@@ -184,16 +210,16 @@ export class MapRoutingService {
     return String(configured).trim().replace(/\/+$/, '');
   }
 
-  hasGoongApiKey(): boolean {
-    return Boolean(this.getGoongApiKey());
+  hasOrsApiKey(): boolean {
+    return Boolean(this.getOrsApiKey());
   }
 
   getDefaultProvider(): MapRoutingProvider {
-    return this.hasGoongApiKey() ? 'goong' : 'osrm';
+    return this.hasOrsApiKey() ? 'openrouteservice' : 'osrm';
   }
 
-  private mapGoongVehicle(mode: MapTravelMode): 'motorcycle' | 'car' {
-    return mode === 'car' ? 'car' : 'motorcycle';
+  private mapOrsProfile(mode: MapTravelMode): 'cycling-regular' | 'driving-car' {
+    return mode === 'bike' ? 'cycling-regular' : 'driving-car';
   }
 
   private async readCache<T>(key: string): Promise<T | null> {
@@ -221,7 +247,7 @@ export class MapRoutingService {
   async getDistanceMatrix(
     origin: MapCoordinate,
     destinations: MapRouteDestination[],
-    mode: MapTravelMode = 'bike',
+    mode: MapTravelMode = 'car',
   ): Promise<MapDistanceMatrixResult> {
     const normalizedMode = normalizeTravelMode(mode);
     const items = new Map<string, MapDistanceMatrixItem>();
@@ -264,7 +290,8 @@ export class MapRoutingService {
     );
     const uncachedGroups: typeof uniqueGroups = [];
     let resolvedProvider: MapRoutingProvider | null = null;
-    let goongFailed = false;
+    let orsFailed = false;
+    let orsRateLimited = false;
     let osrmFailed = false;
 
     await Promise.all(
@@ -283,7 +310,7 @@ export class MapRoutingService {
           return;
         }
 
-        const cacheKey = `map:matrix:v1:${normalizedMode}:${originGrid}:${group.gridKey}`;
+        const cacheKey = `map:matrix:v2:${normalizedMode}:${originGrid}:${group.gridKey}`;
         const cached = await this.readCache<{
           roadDistanceKm: number;
           durationMinutes: number;
@@ -312,39 +339,36 @@ export class MapRoutingService {
     );
 
     if (uncachedGroups.length > 0) {
-      const goongKey = this.getGoongApiKey();
-      const effectiveChunkSize = goongKey
-        ? MATRIX_CHUNK_SIZE
-        : MAX_UNIQUE_DESTINATIONS;
-      const chunks = chunkItems(uncachedGroups, effectiveChunkSize);
+      const orsKey = this.getOrsApiKey();
+      const chunks = chunkItems(uncachedGroups, MAX_UNIQUE_DESTINATIONS);
 
       for (const chunk of chunks) {
         let resolvedInChunk = false;
 
-        if (goongKey) {
-          const goongMatches = await this.fetchGoongMatrixChunk(
+        if (orsKey) {
+          const orsResult = await this.fetchOrsMatrixChunk(
             origin,
             chunk.map((g) => g.coord),
             normalizedMode,
-            goongKey,
+            orsKey,
           );
 
-          if (goongMatches) {
-            resolvedProvider = 'goong';
+          if (orsResult.matches) {
+            resolvedProvider = 'openrouteservice';
             resolvedInChunk = true;
             await Promise.all(
               chunk.map(async (group, idx) => {
-                const match = goongMatches[idx];
+                const match = orsResult.matches![idx];
                 if (!match) return;
                 const entry = {
                   roadDistanceKm: match.roadDistanceKm,
                   durationMinutes: match.durationMinutes,
-                  provider: 'goong' as const,
+                  provider: 'openrouteservice' as const,
                 };
                 for (const key of group.destKeys) {
                   items.set(key, { key, ...entry });
                 }
-                const cacheKey = `map:matrix:v1:${normalizedMode}:${originGrid}:${group.gridKey}`;
+                const cacheKey = `map:matrix:v2:${normalizedMode}:${originGrid}:${group.gridKey}`;
                 await this.writeCache(
                   cacheKey,
                   entry,
@@ -353,7 +377,10 @@ export class MapRoutingService {
               }),
             );
           } else {
-            goongFailed = true;
+            orsFailed = true;
+            if (orsResult.rateLimited) {
+              orsRateLimited = true;
+            }
           }
         }
 
@@ -377,7 +404,7 @@ export class MapRoutingService {
                 for (const key of group.destKeys) {
                   items.set(key, { key, ...entry });
                 }
-                const cacheKey = `map:matrix:v1:${normalizedMode}:${originGrid}:${group.gridKey}`;
+                const cacheKey = `map:matrix:v2:${normalizedMode}:${originGrid}:${group.gridKey}`;
                 await this.writeCache(
                   cacheKey,
                   entry,
@@ -392,7 +419,7 @@ export class MapRoutingService {
       }
     }
 
-    if (items.size === 0 && (osrmFailed || goongFailed)) {
+    if (items.size === 0 && (osrmFailed || orsFailed)) {
       return {
         items,
         meta: {
@@ -405,15 +432,16 @@ export class MapRoutingService {
       };
     }
 
-    if (goongFailed && resolvedProvider === 'osrm') {
+    if (orsFailed && resolvedProvider === 'osrm') {
       return {
         items,
         meta: {
           mode: normalizedMode,
           provider: 'osrm',
           isFallback: true,
-          fallbackReason:
-            'Goong Maps tạm thời gián đoạn, hệ thống đã chuyển sang định tuyến dự phòng (OSRM).',
+          fallbackReason: orsRateLimited
+            ? 'OpenRouteService đã chạm giới hạn lượt gọi, hệ thống đã chuyển sang định tuyến dự phòng (OSRM).'
+            : 'OpenRouteService tạm thời gián đoạn, hệ thống đã chuyển sang định tuyến dự phòng (OSRM).',
         },
       };
     }
@@ -431,7 +459,7 @@ export class MapRoutingService {
   async getRoute(
     origin: MapCoordinate,
     destination: MapCoordinate,
-    mode: MapTravelMode = 'bike',
+    mode: MapTravelMode = 'car',
   ): Promise<MapRouteResult> {
     const normalizedMode = normalizeTravelMode(mode);
     const straightKm = calculateHaversineKm(origin, destination);
@@ -453,7 +481,7 @@ export class MapRoutingService {
       };
     }
 
-    const cacheKey = `map:route:v1:${normalizedMode}:${formatGridCell(
+    const cacheKey = `map:route:v2:${normalizedMode}:${formatGridCell(
       origin,
     )}:${formatGridCell(destination)}`;
     const cached = await this.readCache<MapRouteResult>(cacheKey);
@@ -470,32 +498,34 @@ export class MapRoutingService {
       };
     }
 
-    const goongKey = this.getGoongApiKey();
-    let goongFailed = false;
+    const orsKey = this.getOrsApiKey();
+    let orsFailed = false;
+    let orsRateLimited = false;
 
-    if (goongKey) {
-      const goongRoute = await this.fetchGoongRoute(
+    if (orsKey) {
+      const orsResponse = await this.fetchOrsRoute(
         origin,
         destination,
         normalizedMode,
-        goongKey,
+        orsKey,
       );
-      if (goongRoute) {
+      if (orsResponse.route) {
         const result: MapRouteResult = {
           origin,
           destination,
           mode: normalizedMode,
-          provider: 'goong',
-          distanceKm: goongRoute.roadDistanceKm,
-          roadDistanceKm: goongRoute.roadDistanceKm,
-          durationMinutes: goongRoute.durationMinutes,
-          coordinates: goongRoute.coordinates,
+          provider: 'openrouteservice',
+          distanceKm: orsResponse.route.roadDistanceKm,
+          roadDistanceKm: orsResponse.route.roadDistanceKm,
+          durationMinutes: orsResponse.route.durationMinutes,
+          coordinates: orsResponse.route.coordinates,
           isFallback: false,
         };
         await this.writeCache(cacheKey, result, ROUTE_CACHE_TTL_SECONDS);
         return result;
       }
-      goongFailed = true;
+      orsFailed = true;
+      orsRateLimited = orsResponse.rateLimited;
     }
 
     const osrmRoute = await this.fetchOsrmRoute(origin, destination);
@@ -509,11 +539,12 @@ export class MapRoutingService {
         roadDistanceKm: osrmRoute.roadDistanceKm,
         durationMinutes: osrmRoute.durationMinutes,
         coordinates: osrmRoute.coordinates,
-        isFallback: goongFailed,
-        ...(goongFailed
+        isFallback: orsFailed,
+        ...(orsFailed
           ? {
-              fallbackReason:
-                'Goong Maps tạm thời gián đoạn, đang hiển thị lộ trình dự phòng (OSRM).',
+              fallbackReason: orsRateLimited
+                ? 'OpenRouteService đã chạm giới hạn lượt gọi, đang hiển thị lộ trình dự phòng (OSRM).'
+                : 'OpenRouteService tạm thời gián đoạn, đang hiển thị lộ trình dự phòng (OSRM).',
             }
           : {}),
       };
@@ -539,46 +570,59 @@ export class MapRoutingService {
     };
   }
 
-  private async fetchGoongMatrixChunk(
+  private async fetchOrsMatrixChunk(
     origin: MapCoordinate,
     coords: MapCoordinate[],
     mode: MapTravelMode,
     apiKey: string,
-  ): Promise<Array<{
-    roadDistanceKm: number;
-    durationMinutes: number;
-  } | null> | null> {
+  ): Promise<{
+    matches: Array<{
+      roadDistanceKm: number;
+      durationMinutes: number;
+    } | null> | null;
+    rateLimited: boolean;
+  }> {
     try {
-      const destinationsParam = coords
-        .map((c) => `${c.lat},${c.lon}`)
-        .join('|');
-      const response = await axios.get(
-        'https://rsapi.goong.io/v2/distancematrix',
+      const locations = [
+        [origin.lon, origin.lat],
+        ...coords.map((c) => [c.lon, c.lat]),
+      ];
+      const destinations = coords.map((_, idx) => idx + 1);
+
+      const response = await axios.post(
+        `${this.getOrsBaseUrl()}/v2/matrix/${this.mapOrsProfile(mode)}`,
         {
-          params: {
-            origins: `${origin.lat},${origin.lon}`,
-            destinations: destinationsParam,
-            vehicle: this.mapGoongVehicle(mode),
-            api_key: apiKey,
+          locations,
+          sources: [0],
+          destinations,
+          metrics: ['distance', 'duration'],
+          units: 'm',
+        },
+        {
+          headers: {
+            Authorization: apiKey,
+            'Content-Type': 'application/json; charset=utf-8',
+            Accept: 'application/json, application/geo+json',
           },
-          timeout: GOONG_TIMEOUT_MS,
+          timeout: ORS_TIMEOUT_MS,
         },
       );
 
-      const elements = response.data?.rows?.[0]?.elements;
-      if (!Array.isArray(elements) || elements.length === 0) {
-        return null;
+      const distances = response.data?.distances?.[0];
+      const durations = response.data?.durations?.[0];
+      if (!Array.isArray(distances) || !Array.isArray(durations)) {
+        return { matches: null, rateLimited: false };
       }
 
-      return coords.map((_, idx) => {
-        const el = elements[idx];
-        const distMeters = Number(el?.distance?.value);
-        const durSeconds = Number(el?.duration?.value);
-        if (
-          el?.status !== 'OK' ||
-          !Number.isFinite(distMeters) ||
-          !Number.isFinite(durSeconds)
-        ) {
+      const matches = coords.map((_, idx) => {
+        const rawDist = distances[idx];
+        const rawDur = durations[idx];
+        if (rawDist == null || rawDur == null) {
+          return null;
+        }
+        const distMeters = Number(rawDist);
+        const durSeconds = Number(rawDur);
+        if (!Number.isFinite(distMeters) || !Number.isFinite(durSeconds)) {
           return null;
         }
         return {
@@ -586,13 +630,16 @@ export class MapRoutingService {
           durationMinutes: Math.max(1, Math.round(durSeconds / 60)),
         };
       });
+
+      return { matches, rateLimited: false };
     } catch (error) {
+      const rateLimited = isQuotaOrRateLimitError(error);
       this.logger.warn(
-        `Goong Distance Matrix fallback triggered (${formatSafeErrorMessage(
+        `OpenRouteService matrix fallback triggered (${formatSafeErrorMessage(
           error,
         )})`,
       );
-      return null;
+      return { matches: null, rateLimited };
     }
   }
 
@@ -628,8 +675,13 @@ export class MapRoutingService {
       }
 
       return coords.map((_, idx) => {
-        const distMeters = Number(distances[idx]);
-        const durSeconds = Number(durations[idx]);
+        const rawDist = distances[idx];
+        const rawDur = durations[idx];
+        if (rawDist == null || rawDur == null) {
+          return null;
+        }
+        const distMeters = Number(rawDist);
+        const durSeconds = Number(rawDur);
         if (!Number.isFinite(distMeters) || !Number.isFinite(durSeconds)) {
           return null;
         }
@@ -646,60 +698,70 @@ export class MapRoutingService {
     }
   }
 
-  private async fetchGoongRoute(
+  private async fetchOrsRoute(
     origin: MapCoordinate,
     destination: MapCoordinate,
     mode: MapTravelMode,
     apiKey: string,
   ): Promise<{
-    roadDistanceKm: number;
-    durationMinutes: number;
-    coordinates: [number, number][];
-  } | null> {
+    route: {
+      roadDistanceKm: number;
+      durationMinutes: number;
+      coordinates: [number, number][];
+    } | null;
+    rateLimited: boolean;
+  }> {
     try {
-      const response = await axios.get('https://rsapi.goong.io/v2/direction', {
-        params: {
-          origin: `${origin.lat},${origin.lon}`,
-          destination: `${destination.lat},${destination.lon}`,
-          vehicle: this.mapGoongVehicle(mode),
-          api_key: apiKey,
+      const response = await axios.post(
+        `${this.getOrsBaseUrl()}/v2/directions/${this.mapOrsProfile(
+          mode,
+        )}/geojson`,
+        {
+          coordinates: [
+            [origin.lon, origin.lat],
+            [destination.lon, destination.lat],
+          ],
         },
-        timeout: GOONG_TIMEOUT_MS,
-      });
+        {
+          headers: {
+            Authorization: apiKey,
+            'Content-Type': 'application/json; charset=utf-8',
+            Accept: 'application/geo+json, application/json',
+          },
+          timeout: ORS_TIMEOUT_MS,
+        },
+      );
 
-      const route = response.data?.routes?.[0];
-      const legs = Array.isArray(route?.legs) ? route.legs : [];
-      const encoded = route?.overview_polyline?.points;
-      const coordinates = decodePolyline(encoded);
+      const feature = response.data?.features?.[0];
+      const coordinates = convertLonLatPairs(feature?.geometry?.coordinates);
+      const summary = feature?.properties?.summary;
+      const distMeters = Number(summary?.distance);
+      const durSeconds = Number(summary?.duration);
 
-      if (legs.length === 0 || coordinates.length < 2) {
-        return null;
-      }
-
-      let totalMeters = 0;
-      let totalSeconds = 0;
-      for (const leg of legs) {
-        const legDist = Number(leg?.distance?.value);
-        const legDur = Number(leg?.duration?.value);
-        if (!Number.isFinite(legDist) || !Number.isFinite(legDur)) {
-          return null;
-        }
-        totalMeters += legDist;
-        totalSeconds += legDur;
+      if (
+        coordinates.length < 2 ||
+        !Number.isFinite(distMeters) ||
+        !Number.isFinite(durSeconds)
+      ) {
+        return { route: null, rateLimited: false };
       }
 
       return {
-        roadDistanceKm: roundDistanceKm(totalMeters / 1000),
-        durationMinutes: Math.max(1, Math.round(totalSeconds / 60)),
-        coordinates,
+        route: {
+          roadDistanceKm: roundDistanceKm(distMeters / 1000),
+          durationMinutes: Math.max(1, Math.round(durSeconds / 60)),
+          coordinates,
+        },
+        rateLimited: false,
       };
     } catch (error) {
+      const rateLimited = isQuotaOrRateLimitError(error);
       this.logger.warn(
-        `Goong Directions fallback triggered (${formatSafeErrorMessage(
+        `OpenRouteService directions fallback triggered (${formatSafeErrorMessage(
           error,
         )})`,
       );
-      return null;
+      return { route: null, rateLimited };
     }
   }
 
@@ -727,28 +789,13 @@ export class MapRoutingService {
       const route = response.data?.routes?.[0];
       const distMeters = Number(route?.distance);
       const durSeconds = Number(route?.duration);
-      const rawCoords = route?.geometry?.coordinates;
+      const coordinates = convertLonLatPairs(route?.geometry?.coordinates);
 
       if (
         !Number.isFinite(distMeters) ||
         !Number.isFinite(durSeconds) ||
-        !Array.isArray(rawCoords) ||
-        rawCoords.length < 2
+        coordinates.length < 2
       ) {
-        return null;
-      }
-
-      const coordinates: [number, number][] = rawCoords
-        .filter(
-          (pair: unknown): pair is [number, number] =>
-            Array.isArray(pair) &&
-            pair.length >= 2 &&
-            Number.isFinite(Number(pair[0])) &&
-            Number.isFinite(Number(pair[1])),
-        )
-        .map((pair: [number, number]) => [Number(pair[1]), Number(pair[0])]);
-
-      if (coordinates.length < 2) {
         return null;
       }
 
