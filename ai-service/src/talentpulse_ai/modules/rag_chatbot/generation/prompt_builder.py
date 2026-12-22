@@ -89,7 +89,7 @@ _JOB_SEARCH_SELECTION_INSTRUCTIONS: Final = (
     "Application-controlled output contract: return ONLY answer_blocks, selected_job_ids, "
     "and optional disposition. "
     "selected_job_ids is a selection of at most three exact job_id values from the supplied jobs. "
-    "Select up to five most relevant jobs actually discussed, not all context jobs. "
+    "Select up to three most relevant jobs actually discussed, not all context jobs. "
     "Never return claims, citation_keys or referenced_job_ids; the application attaches those "
     "from canonical evidence. "
     "When refusing, return only REFUSAL blocks and selected_job_ids=[]."
