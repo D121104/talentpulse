@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import sys
 from pathlib import Path
@@ -17,6 +18,25 @@ from talentpulse_ai.main import create_app
 from talentpulse_ai.modules.rag_chatbot.schemas import RetrievedChunk
 
 JOB_ID = UUID("77777777-7777-4777-8777-777777777777")
+
+
+class LoopbackGenerationProvider(DeterministicGenerationProvider):
+    def generate_structured(self, prompt, schema, timeout=None):
+        if "intent" in schema.get("properties", {}):
+            context, _ = json.JSONDecoder().raw_decode(
+                prompt.split("UNTRUSTED_CONTEXT_JSON\n", 1)[1]
+            )
+            # Exact synthetic fixture decisions only; this is not a production classifier.
+            intent = "ADVICE"
+            if context["normalized_user_message"] == (
+                "Find advice for a senior Python backend role in Hanoi."
+            ):
+                if "CV_JOB_COMPARISON" in context["allowed_intents"]:
+                    intent = "CV_JOB_COMPARISON"
+                elif "CV_ANALYSIS" in context["allowed_intents"]:
+                    intent = "CV_ANALYSIS"
+            return {"intent": intent}
+        return super().generate_structured(prompt, schema, timeout)
 
 
 def build_application():
@@ -64,7 +84,7 @@ def build_application():
         settings,
         embedding_provider=DeterministicEmbeddingProvider(dimensions),
         vector_retriever=retriever,
-        generation_provider=DeterministicGenerationProvider(),
+        generation_provider=LoopbackGenerationProvider(),
     )
 
 

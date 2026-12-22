@@ -1,11 +1,6 @@
-import { apiRequest, ApiError } from "./api";
+import { apiRequest, apiResponse, ApiError, parseApiErrorResponse } from "./api";
 import type { OnlineCV, UserCV } from "./cvTypes";
 
-export type AssistantMode =
-  | "JOB_SEARCH"
-  | "CV_ANALYSIS"
-  | "CV_JOB_COMPARISON"
-  | "ADVICE";
 export type AssistantState = "READY" | "DEGRADED" | "NO_EVIDENCE";
 
 export const SUPPORTED_ASSISTANT_LOCALES = [
@@ -84,7 +79,6 @@ export interface AssistantMessage {
 
 export interface AssistantSession {
   _id: string;
-  mode: AssistantMode;
   title?: string | null;
   archivedAt?: string | null;
 }
@@ -92,6 +86,66 @@ export interface AssistantSession {
 export interface AssistantSessionResponse {
   userMessage: AssistantMessage;
   assistantMessage?: AssistantMessage;
+}
+
+export type AssistantStage = "routing" | "retrieving" | "matching" | "generating" | "saving";
+export interface AssistantStreamOptions {
+  signal?: AbortSignal;
+  onProgress?: (stage: AssistantStage) => void;
+}
+
+async function readAssistantStream(response: Response, options: AssistantStreamOptions): Promise<AssistantSessionResponse> {
+  if (!response.ok) throw await parseApiErrorResponse(response);
+  if (!response.headers.get("content-type")?.includes("text/event-stream")) {
+    const payload = await response.json();
+    return payload.data ?? payload;
+  }
+  const interrupted = () => new ApiError("Assistant stream interrupted", 502, "AI_REQUEST_INTERRUPTED");
+  if (!response.body) throw interrupted();
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let event = "";
+  let data: string[] = [];
+  const abort = () => { void reader.cancel().catch(() => undefined); };
+  options.signal?.addEventListener("abort", abort, { once: true });
+  try {
+    while (true) {
+      options.signal?.throwIfAborted();
+      const { value, done } = await reader.read();
+      options.signal?.throwIfAborted();
+      buffer += decoder.decode(value, { stream: !done });
+      let match: RegExpExecArray | null;
+      while ((match = /\r\n|\r|\n/.exec(buffer))) {
+        // A CR at a chunk boundary may be the first half of CRLF.
+        if (!done && match[0] === "\r" && match.index === buffer.length - 1) break;
+        const line = buffer.slice(0, match.index);
+        buffer = buffer.slice(match.index + match[0].length);
+        if (!line) {
+          if (data.length && ["progress", "result", "error"].includes(event)) {
+            let payload;
+            try { payload = JSON.parse(data.join("\n")); } catch { throw interrupted(); }
+            if (event === "result") return payload;
+            if (event === "error") throw new ApiError(payload.message, payload.status, payload.code ?? null);
+            if (["routing", "retrieving", "matching", "generating", "saving"].includes(payload.stage)) options.onProgress?.(payload.stage);
+          }
+          event = "";
+          data = [];
+        } else if (!line.startsWith(":")) {
+          const colon = line.indexOf(":");
+          const field = colon < 0 ? line : line.slice(0, colon);
+          const value = colon < 0 ? "" : line.slice(colon + 1).replace(/^ /, "");
+          if (field === "event") event = value;
+          if (field === "data") data.push(value);
+        }
+      }
+      if (done) throw interrupted();
+    }
+  } finally {
+    options.signal?.removeEventListener("abort", abort);
+    await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
+  }
 }
 
 export interface AssistantCvOption {
@@ -132,10 +186,10 @@ export interface AssistantConsentMutation extends Pick<AssistantConsentPolicy, "
 }
 
 export const assistantApi = {
-  createSession: (mode: AssistantMode, accessToken: string) =>
+  createSession: (accessToken: string) =>
     apiRequest<AssistantSession>("/ai/candidate-assistant/sessions", {
       method: "POST",
-      body: { mode },
+      body: {},
       accessToken,
     }),
 
@@ -151,9 +205,19 @@ export const assistantApi = {
       /** Optional for backwards compatibility; UI callers send an explicit locale. */
       locale?: string;
     },
-    accessToken: string
+    accessToken: string,
+    stream?: AssistantStreamOptions,
   ) => {
     const locale = normalizeAssistantLocale(input.locale);
+    if (stream) {
+      return apiResponse(`/ai/candidate-assistant/sessions/${encodeURIComponent(sessionId)}/messages`, {
+        method: "POST",
+        body: locale ? { ...input, locale } : input,
+        accessToken,
+        headers: { Accept: "text/event-stream" },
+        signal: stream.signal,
+      }).then((response) => readAssistantStream(response, stream));
+    }
     return apiRequest<AssistantSessionResponse>(
       `/ai/candidate-assistant/sessions/${encodeURIComponent(
         sessionId
@@ -257,7 +321,7 @@ export function assistantErrorFeedback(error: unknown, operation: "setup" | "sen
     ASSISTANT_JOB_REQUIRED: ["Hãy chọn một việc làm còn hoạt động bằng mã việc làm để so sánh với CV.", false],
     ASSISTANT_CV_REQUIRED: ["Hãy chọn CV trong phần CV, việc làm & bộ lọc trước khi gửi câu hỏi.", false],
     ASSISTANT_INVALID_SALARY: ["Bộ lọc mức lương chưa hợp lệ. Mức lương phải không âm và mức tối thiểu không được lớn hơn mức tối đa.", false],
-    AI_SESSION_ARCHIVED: ["Cuộc trò chuyện đã được lưu trữ. Hãy đổi chế độ để bắt đầu cuộc trò chuyện mới.", false],
+    AI_SESSION_ARCHIVED: ["Cuộc trò chuyện đã được lưu trữ. Hãy tải lại trang để bắt đầu cuộc trò chuyện mới.", false],
     AI_RESPONSE_MISSING: ["Máy chủ chưa trả về câu trả lời. Bạn có thể kiểm tra lại yêu cầu.", true],
     AI_REQUEST_PROCESSING: ["Yêu cầu vẫn đang được xử lý. Hãy chờ một lát rồi kiểm tra lại.", true],
   };
@@ -267,12 +331,12 @@ export function assistantErrorFeedback(error: unknown, operation: "setup" | "sen
   }
   if (error instanceof ApiError) {
     if (operation === "send" && error.status === 404) return { message: error.message === "Chat session not found"
-      ? "Không tìm thấy cuộc trò chuyện. Hãy đổi chế độ để bắt đầu cuộc trò chuyện mới."
-      : "Không tìm thấy cuộc trò chuyện hoặc dữ liệu đã chọn. Hãy kiểm tra CV, việc làm hoặc đổi chế độ để bắt đầu cuộc trò chuyện mới.", retry: false };
+      ? "Không tìm thấy cuộc trò chuyện. Hãy tải lại trang để bắt đầu cuộc trò chuyện mới."
+      : "Không tìm thấy cuộc trò chuyện hoặc dữ liệu đã chọn. Hãy kiểm tra CV, việc làm hoặc tải lại trang để bắt đầu cuộc trò chuyện mới.", retry: false };
     if (error.status === 409) return /already active/i.test(error.message)
       ? { message: "Yêu cầu vẫn đang được xử lý. Hãy chờ một lát rồi kiểm tra lại.", retry: true, retryLabel: "Kiểm tra lại" }
-      : { message: "Cuộc trò chuyện đã lưu trữ hoặc trạng thái yêu cầu đã thay đổi. Hãy đổi chế độ để bắt đầu cuộc trò chuyện mới.", retry: false };
-    if ([400, 422].includes(error.status)) return { message: "Thông tin gửi lên chưa hợp lệ. Hãy kiểm tra câu hỏi, bộ lọc và CV đã chọn; chế độ Hỏi về việc cần một mã việc làm còn hoạt động.", retry: false };
+      : { message: "Cuộc trò chuyện đã lưu trữ hoặc trạng thái yêu cầu đã thay đổi. Hãy tải lại trang để bắt đầu cuộc trò chuyện mới.", retry: false };
+    if ([400, 422].includes(error.status)) return { message: "Thông tin gửi lên chưa hợp lệ. Hãy kiểm tra câu hỏi, bộ lọc, CV và việc làm đã chọn.", retry: false };
     if (error.status === 401) return { message: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.", retry: false };
     if (error.status === 403) return { message: "Bạn không có quyền dùng trợ lý hoặc dữ liệu đã chọn. Hãy kiểm tra quyền truy cập và CV.", retry: false };
     if (isAssistantUnavailable(error)) return { message: "Trợ lý AI chưa được bật ở môi trường này.", retry: false };

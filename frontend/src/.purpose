@@ -21,7 +21,12 @@ components:
     components: ["#business-api-clients", "#business-api"]
     flows: [$cv-generation, $cv-processing, $candidate-assistant]
   business-api-clients:
-    description: Typed API clients and shared browser-side data contracts for NestJS endpoints.
+    description: >-
+      Typed NestJS API clients with shared authentication and refresh transport.
+      Candidate assistant messages optionally consume SSE progress and authoritative
+      results, retaining JSON compatibility and cancellable panel requests.
+      A single modeless session accepts optional CV and single-job context per turn;
+      job detail routes provide the current job, and CV selection can be cleared.
     paths:
       - lib/**
     components: ["#business-api", "#nest-ai-service-client"]

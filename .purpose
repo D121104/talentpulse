@@ -119,12 +119,16 @@ flows:
     gates: ["^backend-authenticated-owner", "^ai-service-jwt-scope"]
   candidate-assistant:
     description: >-
-      NestJS checks consent and quota, prepares authorized job/CV context,
-      retrieves active-job evidence from FastAPI and Qdrant, then persists the
-      grounded answer and citations in the candidate conversation.
+      NestJS checks consent and quota and bounds the allowed intents using the
+      optional job/CV attachments on a turn, without a session mode. FastAPI
+      classifies each turn with an LLM before RAG generation. NestJS looks up
+      ranked retrieval IDs in PostgreSQL and drops inactive jobs before generation. NestJS streams
+      progress to the browser via SSE and sends
+      the grounded answer and citations after persistence.
     steps:
       - "#candidate-assistant-orchestration"
       - "#nest-ai-service-client"
+      - "#rag-intent-service"
       - "#rag-retrieval-service"
       - "#embedding-provider-adapters"
       - "#qdrant-vector-store"

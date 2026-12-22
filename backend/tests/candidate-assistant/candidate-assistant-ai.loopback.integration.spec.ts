@@ -14,10 +14,8 @@ import { AiServiceClient } from 'src/ai-matching/ai-service.client';
 import { CandidateAssistantService } from 'src/candidate-assistant/candidate-assistant.service';
 import { CandidateAssistantAiServiceClient } from 'src/candidate-assistant/candidate-assistant-ai.client';
 import { Role } from 'src/decorator/customize';
-import {
-  AiChatMessageRole,
-  AiChatSessionMode,
-} from 'src/candidate-assistant/candidate-assistant.types';
+import { TransformInterceptor } from 'src/core/transform.interceptor';
+import { AiChatMessageRole } from 'src/candidate-assistant/candidate-assistant.types';
 
 jest.setTimeout(30_000);
 
@@ -248,7 +246,6 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
       findOne: jest.fn().mockResolvedValue({
         _id: ids.session,
         userId: ids.user,
-        mode: AiChatSessionMode.ADVICE,
         archivedAt: null,
       }),
       save: jest.fn(async (value) => value),
@@ -259,8 +256,7 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
         messageRepo as any,
         { hasValidConsent: jest.fn().mockResolvedValue(true) } as any,
         quota as any,
-        { getAll: jest.fn().mockResolvedValue([]) } as any,
-        {} as any,
+        { findActiveWithCompanyByIds: jest.fn().mockResolvedValue([]) } as any,
         {} as any,
         client,
       );
@@ -369,76 +365,121 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
     }
   });
 
-  it('HTTP disconnect terminalizes the accepted turn and ignores completion after socket close', async () => {
-    const f = lifecycleFixture();
-    const authentication = jest
-      .spyOn(JwtAuthGuard.prototype, 'canActivate')
-      .mockImplementation((context) => {
-        context.switchToHttp().getRequest().user = f.user;
-        return true;
+  it.each(['json-disconnect', 'sse-disconnect', 'sse-complete'])(
+    'handles the HTTP chatbot lifecycle: %s',
+    async (scenario) => {
+      const streaming = scenario.startsWith('sse');
+      const f = lifecycleFixture();
+      const authentication = jest
+        .spyOn(JwtAuthGuard.prototype, 'canActivate')
+        .mockImplementation((context) => {
+          context.switchToHttp().getRequest().user = f.user;
+          return true;
+        });
+      const authorization = jest
+        .spyOn(RolesGuard.prototype, 'canActivate')
+        .mockReturnValue(true);
+      const app = await NestFactory.create(
+        {
+          module: class LoopbackModule {},
+          controllers: [CandidateAssistantController],
+          providers: [
+            { provide: CandidateAssistantService, useValue: f.service },
+          ],
+        },
+        { logger: false },
+      );
+      app.useGlobalInterceptors(new TransformInterceptor());
+      const serverClosed = deferred<void>();
+      app.use((_req, res, next) => {
+        res.once('close', () => serverClosed.resolve());
+        next();
       });
-    const authorization = jest
-      .spyOn(RolesGuard.prototype, 'canActivate')
-      .mockReturnValue(true);
-    const app = await NestFactory.create(
-      {
-        module: class LoopbackModule {},
-        controllers: [CandidateAssistantController],
-        providers: [
-          { provide: CandidateAssistantService, useValue: f.service },
-        ],
-      },
-      { logger: false },
-    );
-    const serverClosed = deferred<void>();
-    app.use((_req, res, next) => {
-      res.once('close', () => serverClosed.resolve());
-      next();
-    });
-    await app.listen(0, '127.0.0.1');
-    const port = (app.getHttpServer().address() as AddressInfo).port;
-    const send = jest.spyOn(f.service, 'sendMessage');
-    const socket = request({
-      hostname: '127.0.0.1',
-      port,
-      method: 'POST',
-      path: `/ai/candidate-assistant/sessions/${ids.session}/messages`,
-      headers: { 'content-type': 'application/json' },
-    });
-    socket.on('error', () => undefined); // ECONNRESET is the intended client action.
-    const prematureResponse = new Promise<never>((_resolve, reject) => {
-      socket.once('response', (response) => {
-        response.resume();
-        reject(
-          new Error(
-            `HTTP turn completed before generation gate: ${response.statusCode}`,
-          ),
+      await app.listen(0, '127.0.0.1');
+      const port = (app.getHttpServer().address() as AddressInfo).port;
+      const send = jest.spyOn(f.service, 'sendMessage');
+      const socket = request({
+        hostname: '127.0.0.1',
+        port,
+        method: 'POST',
+        path: `/ai/candidate-assistant/sessions/${ids.session}/messages`,
+        headers: {
+          'content-type': 'application/json',
+          ...(streaming ? { accept: 'text/event-stream' } : {}),
+        },
+      });
+      socket.on('error', () => undefined); // ECONNRESET is the intended client action.
+      const routing = deferred<void>();
+      const ended = deferred<void>();
+      let frames = '';
+      let contentType: string | undefined;
+      const prematureResponse = new Promise<never>((_resolve, reject) => {
+        socket.once('response', (response) => {
+          if (streaming) {
+            contentType = response.headers['content-type'];
+            response.setEncoding('utf8');
+            response.on('data', (chunk) => {
+              frames += chunk;
+              if (
+                frames.includes('event: progress\ndata: {"stage":"routing"}')
+              ) {
+                routing.resolve();
+              }
+            });
+            response.once('end', () => ended.resolve());
+            return;
+          }
+          response.resume();
+          reject(
+            new Error(
+              `HTTP turn completed before generation gate: ${response.statusCode}`,
+            ),
+          );
+        });
+      });
+      const closed = new Promise<void>((resolveClose) =>
+        socket.once('close', resolveClose),
+      );
+      try {
+        socket.end(JSON.stringify(f.dto));
+        await Promise.race([f.received.promise, prematureResponse]);
+        if (streaming) {
+          await Promise.race([routing.promise, ended.promise]);
+          expect(contentType).toMatch(/^text\/event-stream/);
+          expect(frames).toContain(
+            'event: progress\ndata: {"stage":"routing"}',
+          );
+          expect(frames).not.toContain('event: result');
+        }
+        if (scenario === 'sse-complete') {
+          f.finish.resolve();
+          await ended.promise;
+          expect(frames).toContain('event: progress\ndata: {"stage":"saving"}');
+          expect(frames).toContain('event: result');
+          expect(frames).toContain('"status":"COMPLETED"');
+          expect(f.quota.commit).toHaveBeenCalledTimes(1);
+          return;
+        }
+        socket.destroy();
+        await closed;
+        await serverClosed.promise;
+        f.finish.resolve();
+        await Promise.allSettled(
+          send.mock.results.map((result) => result.value),
         );
-      });
-    });
-    const closed = new Promise<void>((resolveClose) =>
-      socket.once('close', resolveClose),
-    );
-    try {
-      socket.end(JSON.stringify(f.dto));
-      await Promise.race([f.received.promise, prematureResponse]);
-      socket.destroy();
-      await closed;
-      await serverClosed.promise;
-      f.finish.resolve();
-      await Promise.allSettled(send.mock.results.map((result) => result.value));
-      f.assertFailed();
-      const signal = (send.mock.calls[0] as unknown[])[4] as AbortSignal;
-      expect(signal).toBeDefined();
-      expect(signal.aborted).toBe(true);
-    } finally {
-      socket.destroy();
-      f.finish.resolve();
-      await app.close();
-      authentication.mockRestore();
-      authorization.mockRestore();
-    }
-  });
+        f.assertFailed();
+        const signal = (send.mock.calls[0] as unknown[])[4] as AbortSignal;
+        expect(signal).toBeDefined();
+        expect(signal.aborted).toBe(true);
+      } finally {
+        socket.destroy();
+        f.finish.resolve();
+        await app.close();
+        authentication.mockRestore();
+        authorization.mockRestore();
+      }
+    },
+  );
 
   it.each(['unexpired', 'within grace'])(
     'two recovery instances leave an %s lease untouched',
@@ -520,7 +561,7 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
     'unauthorized CV owner',
     'revoked consent',
     'stale consent version',
-    'non-CV session isolation',
+    'history isolation across sessions',
   ])(
     '%s: enforces CV boundaries before history and AI dispatch',
     async (scenario) => {
@@ -543,19 +584,17 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
       const session = {
         _id: ids.session,
         userId: ids.user,
-        mode: AiChatSessionMode.ADVICE,
         archivedAt: null,
       };
-      const cvMode = ![
+      const attachCv = ![
         'authorized advice',
-        'non-CV session isolation',
+        'history isolation across sessions',
       ].includes(scenario);
-      if (cvMode) session.mode = AiChatSessionMode.CV_ANALYSIS;
       const cvSessionId = '99999999-9999-4999-8999-999999999999';
       const cvId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
       const privateHistory = 'Synthetic private CV history must stay isolated';
       const persistedMessages: Array<Record<string, any>> =
-        scenario === 'non-CV session isolation'
+        scenario === 'history isolation across sessions'
           ? [
               {
                 _id: 'private-history',
@@ -644,23 +683,34 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
         consentService as any,
         quotaService as any,
         {
-          findOne: jest.fn().mockResolvedValue({
-            _id: ids.job,
-            name: 'Backend Engineer',
-            description: 'Build reliable backend services.',
-            skills: ['Python', 'PostgreSQL'],
-            location: 'Hanoi',
-            level: 'senior',
-            salary: 3000,
-            company: { _id: ids.company, name: 'Synthetic Systems' },
-          }),
-        } as any,
-        {
-          findOne: jest.fn().mockResolvedValue({
-            _id: ids.company,
-            name: 'Synthetic Systems',
-            updatedAt: new Date('2025-01-01T00:00:00Z'),
-          }),
+          findActiveWithCompanyByIds: jest
+            .fn()
+            .mockImplementation(async (jobIds: string[]) =>
+              jobIds.includes(ids.job)
+                ? [
+                    {
+                      job: {
+                        _id: ids.job,
+                        name: 'Backend Engineer',
+                        description: 'Build reliable backend services.',
+                        skills: ['Python', 'PostgreSQL'],
+                        location: 'Hanoi',
+                        level: 'senior',
+                        salary: 3000,
+                        company: {
+                          _id: ids.company,
+                          name: 'Synthetic Systems',
+                        },
+                      },
+                      company: {
+                        _id: ids.company,
+                        name: 'Synthetic Systems',
+                        updatedAt: new Date('2025-01-01T00:00:00Z'),
+                      },
+                    },
+                  ]
+                : [],
+            ),
         } as any,
         snapshotService as any,
         candidateClient,
@@ -675,7 +725,7 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
           clientMessageId: ids.message,
           jobIds: [ids.job],
           filters: {},
-          ...(cvMode ? { cvId, cvSource: 'upload' as const } : {}),
+          ...(attachCv ? { cvId, cvSource: 'upload' as const } : {}),
         },
         {
           _id: ids.user,
@@ -684,7 +734,7 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
         } as any,
       );
 
-      if (cvMode) {
+      if (attachCv) {
         const status = ['revoked consent', 'stale consent version'].includes(
           scenario,
         )

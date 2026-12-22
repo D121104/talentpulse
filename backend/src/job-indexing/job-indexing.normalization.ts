@@ -177,7 +177,7 @@ export function computeJobContentHash(job: Job, company: Company): string {
  */
 export function buildCanonicalJobSourceVersionProjection(
   job: Job,
-  company: Company,
+  company: Pick<Company, 'updatedAt'>,
 ): CanonicalJobSourceVersionProjection {
   return {
     job_updated_at: job.updatedAt?.toISOString() ?? '',
@@ -191,7 +191,10 @@ export function serializeCanonicalJobSourceVersion(
   return `${projection.job_updated_at}|${projection.company_updated_at}`;
 }
 
-export function getJobSourceVersion(job: Job, company: Company): string {
+export function getJobSourceVersion(
+  job: Job,
+  company: Pick<Company, 'updatedAt'>,
+): string {
   return createHash('sha256')
     .update(
       serializeCanonicalJobSourceVersion(

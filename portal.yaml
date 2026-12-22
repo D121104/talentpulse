@@ -1,3 +1,13 @@
 version: "2.0"
-gates: {}
-routes: {}
+gates:
+  backend-authenticated-owner:
+    description: Candidate assistant routes require an authenticated candidate or administrator; session access is owner-scoped.
+  candidate-assistant-consent:
+    description: Candidates need active assistant consent to create a chat session.
+  ai-service-jwt-scope:
+    description: Internal intent classification requires the configured RAG generation scope when service authentication is enabled.
+routes:
+  /api/v1/ai/candidate-assistant/sessions:
+    gates: ["^backend-authenticated-owner"]
+  /internal/v1/rag/intent:
+    gates: ["^ai-service-jwt-scope"]

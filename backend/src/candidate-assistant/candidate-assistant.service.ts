@@ -16,8 +16,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Role } from 'src/decorator/customize';
 import { IUser } from 'src/users/users.interface';
-import { JobsService } from 'src/jobs/jobs.service';
-import { Company } from 'src/companies/entities/company.entity';
+import { ActiveJobQueryService } from 'src/active-jobs/active-job-query.service';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
 import { UserCVsService } from 'src/usercvs/usercvs.service';
 import { AiChatMessage } from './entities/ai-chat-message.entity';
@@ -34,7 +33,7 @@ import {
   DEFAULT_AI_LOCALE,
   AiChatMessageRole,
   AiChatMessageStatus,
-  AiChatSessionMode,
+  AssistantProgressListener,
   CandidateAssistantAiClient,
   CandidateAssistantBlock,
   CandidateAssistantCitation,
@@ -68,9 +67,7 @@ export class CandidateAssistantService
     private readonly messageRepo: Repository<AiChatMessage>,
     private readonly consentService: CandidateAssistantConsentService,
     private readonly quotaService: CandidateAssistantQuotaService,
-    private readonly jobsService: JobsService,
-    @InjectRepository(Company)
-    private readonly companyRepo: Repository<Company>,
+    private readonly activeJobs: ActiveJobQueryService,
     private readonly userCVsService: UserCVsService,
     @Inject(CANDIDATE_ASSISTANT_AI_CLIENT)
     private readonly aiClient: CandidateAssistantAiClient,
@@ -120,8 +117,7 @@ export class CandidateAssistantService
     return this.sessionRepo.save(
       this.sessionRepo.create({
         userId: user._id,
-        mode: dto.mode,
-        title: dto.title?.trim() || null,
+        title: dto?.title?.trim() || null,
         archivedAt: null,
       }),
     );
@@ -173,6 +169,7 @@ export class CandidateAssistantService
     user: IUser,
     acceptLanguage?: string,
     callerSignal?: AbortSignal,
+    onProgress?: AssistantProgressListener,
   ) {
     const session = await this.getOwnedSession(id, user);
     const locale = this.resolveLocale(dto.locale, acceptLanguage);
@@ -189,24 +186,8 @@ export class CandidateAssistantService
         code: 'AI_CONSENT_REQUIRED',
         message: 'Candidate assistant consent is required',
       });
-    if (
-      session.mode === AiChatSessionMode.CV_JOB_COMPARISON &&
-      dto.jobIds?.length !== 1
-    ) {
-      throw new BadRequestException({
-        code: 'ASSISTANT_JOB_REQUIRED',
-        message: 'CV comparison requires exactly one active job',
-      });
-    }
-    if (
-      (session.mode === AiChatSessionMode.CV_ANALYSIS ||
-        session.mode === AiChatSessionMode.CV_JOB_COMPARISON) &&
-      !dto.cvId
-    ) {
-      throw new BadRequestException({
-        code: 'ASSISTANT_CV_REQUIRED',
-        message: 'A CV is required for this assistant mode',
-      });
+    if (dto.cvSource && !dto.cvId) {
+      throw new BadRequestException('cvSource requires cvId');
     }
     const filters = this.boundFilters(dto.filters);
     const min = filters.salary_min;
@@ -357,27 +338,10 @@ export class CandidateAssistantService
           });
       }, LEASE_RENEWAL_INTERVAL_MS);
       leaseHeartbeat.unref?.();
-      if (dto.cvSource && !dto.cvId) {
-        throw new BadRequestException('cvSource requires cvId');
-      }
-      const jobs = await this.loadJobs(dto.jobIds);
-      if (
-        session.mode === AiChatSessionMode.CV_JOB_COMPARISON &&
-        jobs.length !== 1
-      )
-        throw new BadRequestException(
-          'CV_JOB_COMPARISON requires exactly one active job',
-        );
-      if (
-        ![
-          AiChatSessionMode.CV_ANALYSIS,
-          AiChatSessionMode.CV_JOB_COMPARISON,
-        ].includes(session.mode) &&
-        dto.cvId
-      )
-        throw new BadRequestException(
-          'A CV is not allowed for this assistant mode',
-        );
+      const jobIds = [...new Set(dto.jobIds ?? [])];
+      const jobs = await this.loadJobs(jobIds);
+      if (jobs.length !== jobIds.length)
+        throw new NotFoundException('Job not found');
       const cv = dto.cvId
         ? await this.userCVsService.createCandidateAssistantSnapshot(
             user._id,
@@ -402,11 +366,12 @@ export class CandidateAssistantService
               : randomUUID(),
             userId: user._id,
             sessionId: session._id,
-            mode: session.mode,
             locale,
             message: userMessage.content,
             history: this.normalizeHistory(history),
             jobs,
+            loadJobs: (ids) => this.loadJobs(ids),
+            selectedJobId: jobIds.length === 1 ? jobIds[0] : undefined,
             cv,
             filters,
             consentVersion: dto.cvId
@@ -414,6 +379,7 @@ export class CandidateAssistantService
               : undefined,
           },
           abortController.signal,
+          onProgress,
         ),
       );
       if (abortController.signal.aborted) {
@@ -441,6 +407,7 @@ export class CandidateAssistantService
         filterState: response.filterState || null,
         errorCode: null,
       });
+      onProgress?.('saving');
       const committed = await this.quotaService.commit(
         reservation,
         completedAssistant._id,
@@ -532,6 +499,7 @@ export class CandidateAssistantService
   private async generateWithCancellation(
     request: Parameters<CandidateAssistantAiClient['generate']>[0],
     signal: AbortSignal,
+    onProgress?: AssistantProgressListener,
   ): Promise<CandidateAssistantResponse> {
     if (signal.aborted) {
       throw new ConflictException({
@@ -552,7 +520,10 @@ export class CandidateAssistantService
     });
     try {
       return await Promise.race([
-        this.aiClient.generate(request, { signal }),
+        this.aiClient.generate(
+          request,
+          onProgress ? { signal, onProgress } : { signal },
+        ),
         aborted,
       ]);
     } finally {
@@ -609,38 +580,24 @@ export class CandidateAssistantService
     }
     return `REQUEST_HTTP_${error.getStatus()}`;
   }
-  private async loadJobs(ids?: string[]) {
-    const jobs = ids?.length
-      ? await Promise.all(ids.map((id) => this.jobsService.findOne(id)))
-      : await this.jobsService.getAll();
-    return Promise.all(
-      jobs.slice(0, 20).map(async (job) => {
-        const company = job.company?._id
-          ? await this.companyRepo.findOne({
-              where: { _id: job.company._id },
-              withDeleted: true,
-            })
-          : null;
-        if (!company) throw new NotFoundException('Company not found');
-        return {
-          id: job._id,
-          title: job.name,
-          description: job.description || null,
-          skills: Array.isArray(job.skills)
-            ? job.skills
-                .filter((x): x is string => typeof x === 'string')
-                .slice(0, 50)
-            : [],
-          location: job.location || null,
-          level: job.level || null,
-          salary: job.salary == null ? null : Number(job.salary),
-          company: job.company
-            ? { id: job.company._id, name: job.company.name }
-            : null,
-          jobSourceVersion: getJobSourceVersion(job, company),
-        };
-      }),
-    );
+  private async loadJobs(ids: readonly string[]) {
+    if (!ids.length) return [];
+    const rows = await this.activeJobs.findActiveWithCompanyByIds(ids);
+    return rows.map(({ job, company }) => ({
+      id: job._id,
+      title: job.name,
+      description: job.description || null,
+      skills: Array.isArray(job.skills)
+        ? job.skills
+            .filter((x): x is string => typeof x === 'string')
+            .slice(0, 50)
+        : [],
+      location: job.location || null,
+      level: job.level || null,
+      salary: job.salary == null ? null : Number(job.salary),
+      company: { id: company._id, name: company.name },
+      jobSourceVersion: getJobSourceVersion(job, company),
+    }));
   }
   private boundFilters(filters?: Record<string, unknown>) {
     if (!filters) return {};

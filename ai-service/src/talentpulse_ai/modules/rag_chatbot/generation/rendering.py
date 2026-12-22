@@ -28,30 +28,29 @@ def _job_search_scope_reply(
         block = AnswerBlock(
             kind="ADVICE",
             text=(
-                "Bạn hãy chuyển sang chế độ Tư vấn nghề nghiệp để hỏi về kỹ năng, "
-                "lộ trình học hoặc định hướng nghề nhé."
+                "Bạn muốn được tư vấn về kỹ năng, lộ trình học hay định hướng nghề nào?"
                 if locale == "vi"
-                else "Switch to Career Advice to ask about skills, learning paths, "
-                "or career options."
+                else "Which skills, learning path, or career options would you like advice on?"
             ),
         )
     elif disposition == "SWITCH_TO_CV_ANALYSIS":
         block = AnswerBlock(
             kind="ADVICE",
             text=(
-                "Bạn hãy chuyển sang chế độ Rà soát CV và chọn CV bạn muốn được góp ý nhé."
+                "Bạn hãy đính kèm CV bạn cho phép sử dụng trong cuộc trò chuyện này "
+                "để mình góp ý nhé."
                 if locale == "vi"
-                else "Switch to CV Review and select the CV you'd like feedback on."
+                else "Attach the CV you authorize for use in this chat so I can review it."
             ),
         )
     elif disposition == "SWITCH_TO_JOB_COMPARISON":
         block = AnswerBlock(
             kind="ADVICE",
             text=(
-                "Bạn hãy chuyển sang chế độ Hỏi về việc, "
-                "rồi chọn CV và vị trí bạn muốn đối chiếu nhé."
+                "Bạn hãy chọn CV bạn cho phép sử dụng và vị trí muốn đối chiếu "
+                "ngay trong cuộc trò chuyện này nhé."
                 if locale == "vi"
-                else "Switch to Ask About a Job, then select the CV and job you'd like to compare."
+                else "Select the CV you authorize for use and the job to compare in this chat."
             ),
         )
     elif disposition == "GREETING":

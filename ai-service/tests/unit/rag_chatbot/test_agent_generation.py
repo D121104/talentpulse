@@ -131,19 +131,19 @@ def test_empty_evidence_is_no_evidence_not_provider_success(agent_module, filter
             "tôi theo IT, thích làm web thì nên học gì",
             "SWITCH_TO_ADVICE",
             "ADVICE",
-            "Tư vấn nghề nghiệp",
+            "Bạn muốn được tư vấn",
         ),
         (
             "Bạn góp ý cách trình bày hồ sơ giúp mình?",
             "SWITCH_TO_CV_ANALYSIS",
             "ADVICE",
-            "Rà soát CV",
+            "đính kèm CV",
         ),
         (
             "Hồ sơ này có phù hợp vị trí đã chọn không?",
             "SWITCH_TO_JOB_COMPARISON",
             "ADVICE",
-            "Hỏi về việc",
+            "chọn CV",
         ),
     ],
 )
@@ -167,6 +167,8 @@ def test_job_search_scope_reply_does_not_require_job_evidence(
     assert response.claims == response.citation_keys == response.referenced_job_ids == []
     assert response.answer_blocks[0].kind == kind
     assert expected_text in response.answer_blocks[0].text
+    assert "chuyển sang chế độ" not in response.answer_blocks[0].text
+    assert "Switch to" not in response.answer_blocks[0].text
     assert len(model.prompts) == 1
 
 
@@ -251,6 +253,9 @@ def test_advice_instructs_the_model_to_refuse_unrelated_questions(agent_module):
     instruction = model.prompts[0].split("<untrusted_data>", 1)[0]
     assert "return a brief REFUSAL" in instruction
     assert "technical interview preparation" in instruction
+    assert "not a fixed session mode" in instruction
+    assert "missing authorized CV" in instruction
+    assert "in this chat" in instruction
     assert response.answer_status == "COMPLETE"
     assert response.answer_blocks[0].kind == "REFUSAL"
     assert response.claims == response.citation_keys == response.referenced_job_ids == []
@@ -277,14 +282,14 @@ def test_hosted_structured_agent_leaves_time_for_the_backend_response(agent_modu
 @pytest.mark.parametrize(
     ("message", "history", "disposition", "locale", "expected_text"),
     [
-        ("thich lam web thi nen hoc gi?", [], "SWITCH_TO_ADVICE", "en-US", "Career Advice"),
+        ("thich lam web thi nen hoc gi?", [], "SWITCH_TO_ADVICE", "en-US", "Which skills"),
         ("cái này thì sao?", [], "CLARIFY", "vi-VN", "Bạn muốn tìm việc"),
         (
             "FE là gì?",
             ["Tôi muốn biết nên học gì để làm frontend."],
             "SWITCH_TO_ADVICE",
             "vi-VN",
-            "Tư vấn nghề nghiệp",
+            "Bạn muốn được tư vấn",
         ),
     ],
 )

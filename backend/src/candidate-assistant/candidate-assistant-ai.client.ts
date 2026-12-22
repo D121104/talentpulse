@@ -12,7 +12,8 @@ import {
   CandidateAssistantCitation,
   CandidateAssistantResponse,
   CandidateAssistantBlock,
-  AiChatSessionMode,
+  CandidateAssistantIntent,
+  AssistantProgressListener,
   generationMetadata,
 } from './candidate-assistant.types';
 import { CandidateAssistantProviderError } from './candidate-assistant.errors';
@@ -20,7 +21,6 @@ import type { MatchResponse } from 'src/ai-matching/ai-service.client';
 
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const RAG_INTENTS = new Set(Object.values(AiChatSessionMode));
 const CLAIM_TYPES = new Set([
   'JOB_TITLE',
   'COMPANY_NAME',
@@ -184,9 +184,8 @@ export class CandidateAssistantAiServiceClient
 
   async generate(
     request: CandidateAssistantAiRequest,
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal; onProgress?: AssistantProgressListener },
   ): Promise<CandidateAssistantResponse> {
-    if (!RAG_INTENTS.has(request.mode)) invalidResponse();
     const locale = request.locale || DEFAULT_AI_LOCALE;
     if (!AI_LOCALE_PATTERN.test(locale)) invalidResponse();
     const identity = {
@@ -214,7 +213,46 @@ export class CandidateAssistantAiServiceClient
     };
     const history = request.history.slice(-8).map((item) => item.content);
 
+    const transportOptions = options && { signal: options.signal };
     try {
+      const allowedIntents = [
+        CandidateAssistantIntent.JOB_SEARCH,
+        CandidateAssistantIntent.ADVICE,
+      ];
+      const attachedJob = request.jobs.find(
+        (job) => job.id === request.selectedJobId,
+      );
+      if (request.cv && request.consentVersion) {
+        allowedIntents.push(CandidateAssistantIntent.CV_ANALYSIS);
+        if (attachedJob)
+          allowedIntents.push(CandidateAssistantIntent.CV_JOB_COMPARISON);
+      }
+      options?.onProgress?.('routing');
+      const decision = await this.aiServiceClient.classifyRagIntent(
+        {
+          normalized_user_message: request.message,
+          recent_history: history,
+          locale,
+          allowed_intents: allowedIntents,
+        },
+        transportOptions,
+      );
+      if (!isRecord(decision)) invalidResponse();
+      assertExactKeys(decision, ['intent']);
+      const intent = allowedIntents.find(
+        (allowed) => allowed === decision.intent,
+      );
+      if (!intent) invalidResponse();
+      const useCv =
+        intent === CandidateAssistantIntent.CV_ANALYSIS ||
+        intent === CandidateAssistantIntent.CV_JOB_COMPARISON;
+      request = {
+        ...request,
+        cv: useCv ? request.cv : undefined,
+        consentVersion: useCv ? request.consentVersion : undefined,
+      };
+
+      options?.onProgress?.('retrieving');
       const retrieved = this.validateRetrievalResponse(
         await this.aiServiceClient.retrieveRag(
           {
@@ -227,31 +265,44 @@ export class CandidateAssistantAiServiceClient
             filter_provenance: {},
             policy,
           },
-          options,
+          transportOptions,
         ),
         identity.request_id,
         identity.trace_id,
       );
-      const selectedJob =
-        request.mode === AiChatSessionMode.CV_JOB_COMPARISON
-          ? request.jobs[0]
+      const comparisonJobId =
+        intent === CandidateAssistantIntent.CV_JOB_COMPARISON
+          ? attachedJob?.id
           : undefined;
-      const contextJobs = [
-        ...(selectedJob ? [selectedJob] : []),
-        ...retrieved.results
-          .map((item) => request.jobs.find((job) => job.id === item.job_id))
-          .filter((job): job is CandidateAssistantAiRequest['jobs'][number] =>
-            Boolean(job),
-          ),
-        ...request.jobs,
-      ]
-        .filter(
-          (job, index, all) =>
-            all.findIndex((candidate) => candidate.id === job.id) === index,
-        )
+      const rankedResults = [...retrieved.results].sort(
+        (a, b) => a.rank - b.rank,
+      );
+      const jobIds = [
+        ...new Set([
+          ...(comparisonJobId ? [comparisonJobId] : []),
+          ...rankedResults.map((item) => item.job_id),
+        ]),
+      ];
+      options?.signal?.throwIfAborted();
+      const jobsById = new Map(
+        (jobIds.length ? await request.loadJobs(jobIds) : []).map((job) => [
+          job.id,
+          job,
+        ]),
+      );
+      options?.signal?.throwIfAborted();
+      const selectedJob = comparisonJobId
+        ? jobsById.get(comparisonJobId)
+        : undefined;
+      if (comparisonJobId && !selectedJob) invalidResponse();
+      const contextJobs = jobIds
+        .flatMap((id) => {
+          const job = jobsById.get(id);
+          return job ? [job] : [];
+        })
         .slice(0, 8);
       const allowedJobIds = new Set(contextJobs.map((job) => job.id));
-      const retrievalEvidence = retrieved.results
+      const retrievalEvidence = rankedResults
         .filter((item) => allowedJobIds.has(item.job_id))
         .map((item) => ({
           job_id: item.job_id,
@@ -279,17 +330,9 @@ export class CandidateAssistantAiServiceClient
           invalidResponse();
         citationJobIds.set(evidence.citation_key, evidence.job_id);
       }
-      const requiresCv =
-        request.mode === AiChatSessionMode.CV_ANALYSIS ||
-        request.mode === AiChatSessionMode.CV_JOB_COMPARISON;
-      if (
-        requiresCv !== Boolean(request.cv) ||
-        (requiresCv && !request.consentVersion)
-      ) {
-        invalidResponse();
-      }
       let matchingEvidence: GenerationMatchingEvidence | null = null;
       if (selectedJob && request.cv) {
+        options?.onProgress?.('matching');
         const comparison = await this.aiServiceClient.matchCv(
           this.toMatchRequest(
             request.cv,
@@ -301,7 +344,7 @@ export class CandidateAssistantAiServiceClient
             },
             locale,
           ),
-          options,
+          transportOptions,
         );
         if (
           !comparison ||
@@ -314,11 +357,12 @@ export class CandidateAssistantAiServiceClient
         // the strict provenance contract above; no raw CV/JD data is copied.
         matchingEvidence = this.toGenerationMatchingEvidence(comparison);
       }
+      options?.onProgress?.('generating');
       const generated = await this.aiServiceClient.generateRag(
         {
           identity,
           normalized_user_message: request.message,
-          intent: request.mode,
+          intent,
           locale,
           recent_history: history,
           filter_state: filterState,
@@ -356,11 +400,12 @@ export class CandidateAssistantAiServiceClient
           policy,
           consent_version: request.cv ? request.consentVersion : null,
         },
-        options,
+        transportOptions,
       );
       const response = this.toResponse(
         generated,
         request,
+        contextJobs,
         citationJobIds,
         allowedJobIds,
         identity,
@@ -430,6 +475,7 @@ export class CandidateAssistantAiServiceClient
   private toResponse(
     value: unknown,
     request: CandidateAssistantAiRequest,
+    jobs: CandidateAssistantAiRequest['jobs'],
     citationJobIds: ReadonlyMap<string, string>,
     allowedJobIds: Set<string>,
     identity: {
@@ -569,7 +615,7 @@ export class CandidateAssistantAiServiceClient
       (key) => {
         const sourceId = citationJobIds.get(key);
         if (!sourceId) invalidResponse();
-        const job = request.jobs.find((item) => item.id === sourceId);
+        const job = jobs.find((item) => item.id === sourceId);
         return {
           sourceId,
           sourceType: 'JOB',

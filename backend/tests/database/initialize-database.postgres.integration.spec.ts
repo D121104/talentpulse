@@ -171,6 +171,57 @@ databaseSuite('explicit initialization on disposable PostGIS', () => {
     ).toBeNull();
   });
 
+  it('removes existing chat session modes without deleting sessions or messages', async () => {
+    const source = await database();
+    await initializeDatabase(source);
+    expect(
+      await source.query(`SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'ai_chat_sessions' AND column_name = 'mode'`),
+    ).toEqual([]);
+    // Simulate a database still running the legacy schema.
+    await source.undoLastMigration();
+    const userId = randomUUID();
+    const sessionId = randomUUID();
+    await source.query(
+      `INSERT INTO "users" ("_id", "email", "password") VALUES ($1, $2, $3)`,
+      [userId, 'chat-migration@example.test', 'unused'],
+    );
+    await source.query(
+      `INSERT INTO "ai_chat_sessions" ("_id", "userId", "title", "mode") VALUES ($1, $2, 'Saved session', 'CV_ANALYSIS')`,
+      [sessionId, userId],
+    );
+    await source.query(
+      `INSERT INTO "ai_chat_messages" ("sessionId", "role", "status", "content", "clientMessageId") VALUES ($1, 'USER', 'COMPLETED', 'Saved message', $2)`,
+      [sessionId, randomUUID()],
+    );
+
+    await expect(initializeDatabase(source)).resolves.toBe('migrated');
+    const [session] = await source.query(
+      `SELECT * FROM "ai_chat_sessions" WHERE "_id" = $1`,
+      [sessionId],
+    );
+    expect(session).toMatchObject({
+      _id: sessionId,
+      userId,
+      title: 'Saved session',
+    });
+    expect(session).not.toHaveProperty('mode');
+    expect(
+      await source.query(
+        `SELECT "content" FROM "ai_chat_messages" WHERE "sessionId" = $1`,
+        [sessionId],
+      ),
+    ).toEqual([{ content: 'Saved message' }]);
+
+    await source.undoLastMigration();
+    expect(
+      await source.query(
+        `SELECT "mode" FROM "ai_chat_sessions" WHERE "_id" = $1`,
+        [sessionId],
+      ),
+    ).toEqual([{ mode: 'JOB_SEARCH' }]);
+  });
+
   it('refuses partial schemas and empty migration ledgers', async () => {
     const source = await database();
     await source.query(

@@ -1,8 +1,5 @@
 import { CandidateAssistantAiServiceClient } from 'src/candidate-assistant/candidate-assistant-ai.client';
-import {
-  AiChatMessageRole,
-  AiChatSessionMode,
-} from 'src/candidate-assistant/candidate-assistant.types';
+import { AiChatMessageRole } from 'src/candidate-assistant/candidate-assistant.types';
 
 const requestIds = {
   requestId: '11111111-1111-4111-8111-111111111111',
@@ -49,11 +46,13 @@ const cv = {
 function comparisonRequest() {
   return {
     ...requestIds,
-    mode: AiChatSessionMode.CV_JOB_COMPARISON,
     locale: 'vi-VN',
     message: 'Compare my CV with this job',
     history: [] as Array<{ role: AiChatMessageRole; content: string }>,
     jobs: [selectedJob, additionalJob],
+    loadJobs: async (ids: readonly string[]) =>
+      [selectedJob, additionalJob].filter((job) => ids.includes(job.id)),
+    selectedJobId: selectedJob.id,
     cv,
     filters: {},
     consentVersion: 'v1',
@@ -61,6 +60,54 @@ function comparisonRequest() {
 }
 
 describe('CandidateAssistantAiServiceClient', () => {
+  it('rejects a model intent that would require an unauthorized CV', async () => {
+    const aiServiceClient = {
+      classifyRagIntent: jest.fn().mockResolvedValue({ intent: 'CV_ANALYSIS' }),
+      retrieveRag: jest.fn(),
+    };
+    const client = new CandidateAssistantAiServiceClient(
+      aiServiceClient as any,
+    );
+    await expect(
+      client.generate({
+        ...requestIds,
+        message: 'Review my CV',
+        history: [],
+        jobs: [],
+        loadJobs: async () => [],
+        filters: {},
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(aiServiceClient.retrieveRag).not.toHaveBeenCalled();
+  });
+
+  it('allows CV analysis but rejects a comparison when no job was explicitly attached', async () => {
+    const aiServiceClient = {
+      classifyRagIntent: jest
+        .fn()
+        .mockResolvedValue({ intent: 'CV_JOB_COMPARISON' }),
+      retrieveRag: jest.fn(),
+    };
+    const client = new CandidateAssistantAiServiceClient(
+      aiServiceClient as any,
+    );
+    const { selectedJobId: _selectedJobId, ...input } = comparisonRequest();
+    // A job from the general catalog is not an explicit comparison target.
+    await expect(
+      client.generate({ ...input, jobs: [selectedJob] }),
+    ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
+    expect(aiServiceClient.classifyRagIntent).toHaveBeenCalledWith(
+      {
+        normalized_user_message: input.message,
+        recent_history: [],
+        locale: 'vi-VN',
+        allowed_intents: ['JOB_SEARCH', 'ADVICE', 'CV_ANALYSIS'],
+      },
+      undefined,
+    );
+    expect(aiServiceClient.retrieveRag).not.toHaveBeenCalled();
+  });
+
   it.each<[Record<string, unknown>, boolean]>([
     [{ source: 'llm', fallbackReason: null }, true],
     ...[
@@ -79,6 +126,7 @@ describe('CandidateAssistantAiServiceClient', () => {
     [{ fallbackReason: 'provider_error' }, false],
   ])('validates and preserves provenance %j', async (provenance, valid) => {
     const aiServiceClient = {
+      classifyRagIntent: jest.fn().mockResolvedValue({ intent: 'ADVICE' }),
       retrieveRag: jest.fn().mockResolvedValue({
         request_id: requestIds.requestId,
         trace_id: requestIds.traceId,
@@ -113,10 +161,10 @@ describe('CandidateAssistantAiServiceClient', () => {
       aiServiceClient as any,
     ).generate({
       ...requestIds,
-      mode: AiChatSessionMode.ADVICE,
       message: 'Give advice',
       history: [],
       jobs: [],
+      loadJobs: async () => [],
       filters: {},
     });
     if (!valid) {
@@ -133,6 +181,7 @@ describe('CandidateAssistantAiServiceClient', () => {
 
   it('defaults locale for legacy requests that omit it', async () => {
     const aiServiceClient = {
+      classifyRagIntent: jest.fn().mockResolvedValue({ intent: 'ADVICE' }),
       retrieveRag: jest.fn().mockResolvedValue({
         request_id: requestIds.requestId,
         trace_id: requestIds.traceId,
@@ -168,10 +217,10 @@ describe('CandidateAssistantAiServiceClient', () => {
 
     await client.generate({
       ...requestIds,
-      mode: AiChatSessionMode.ADVICE,
       message: 'Give advice',
       history: [],
       jobs: [],
+      loadJobs: async () => [],
       filters: {},
     });
 
@@ -180,13 +229,16 @@ describe('CandidateAssistantAiServiceClient', () => {
       undefined,
     );
     expect(aiServiceClient.generateRag).toHaveBeenCalledWith(
-      expect.objectContaining({ locale: 'vi' }),
+      expect.objectContaining({ locale: 'vi', intent: 'ADVICE' }),
       undefined,
     );
   });
 
   it('explicitly matches the selected job and preserves it as retrieval evidence', async () => {
     const aiServiceClient = {
+      classifyRagIntent: jest
+        .fn()
+        .mockResolvedValue({ intent: 'CV_JOB_COMPARISON' }),
       retrieveRag: jest.fn().mockResolvedValue({
         request_id: requestIds.requestId,
         trace_id: requestIds.traceId,
@@ -256,41 +308,43 @@ describe('CandidateAssistantAiServiceClient', () => {
       type: 'ADVICE',
       text: 'CV có bằng chứng phù hợp.',
     });
-    expect(aiServiceClient.matchCv).toHaveBeenCalledWith({
-      identity: {
-        request_id: requestIds.requestId,
-        trace_id: requestIds.traceId,
-        operation_attempt_id: requestIds.operationAttemptId,
+    expect(aiServiceClient.matchCv).toHaveBeenCalledWith(
+      {
+        identity: {
+          request_id: requestIds.requestId,
+          trace_id: requestIds.traceId,
+          operation_attempt_id: requestIds.operationAttemptId,
+        },
+        cv_id: cv.cvId,
+        job_id: selectedJob.id,
+        content_hash: cv.contentHash,
+        content_version: cv.contentVersion,
+        job_source_version: selectedJob.jobSourceVersion,
+        idempotency_key: expect.stringMatching(/^cv-match:/),
+        locale: 'vi-VN',
+        candidate: {
+          skills: ['Node.js'],
+          years_experience: null,
+          level: null,
+          location: null,
+          work_modes: [],
+        },
+        job: {
+          required_skills: ['Node.js', 'PostgreSQL'],
+          preferred_skills: [],
+          min_years_experience: null,
+          max_years_experience: null,
+          level: 'senior',
+          location: 'Hanoi',
+          work_modes: [],
+        },
       },
-      cv_id: cv.cvId,
-      job_id: selectedJob.id,
-      content_hash: cv.contentHash,
-      content_version: cv.contentVersion,
-      job_source_version: selectedJob.jobSourceVersion,
-      idempotency_key: expect.stringMatching(/^cv-match:/),
-      locale: 'vi-VN',
-      candidate: {
-        skills: ['Node.js'],
-        years_experience: null,
-        level: null,
-        location: null,
-        work_modes: [],
-      },
-      job: {
-        required_skills: ['Node.js', 'PostgreSQL'],
-        preferred_skills: [],
-        min_years_experience: null,
-        max_years_experience: null,
-        level: 'senior',
-        location: 'Hanoi',
-        work_modes: [],
-      },
-    }, undefined);
+      undefined,
+    );
     expect(aiServiceClient.generateRag).toHaveBeenCalledWith(
       expect.objectContaining({
         canonical_active_job_context: [
           expect.objectContaining({ job_id: selectedJob.id }),
-          expect.objectContaining({ job_id: additionalJob.id }),
         ],
         matching_evidence: {
           cv_id: cv.cvId,
@@ -328,6 +382,7 @@ describe('CandidateAssistantAiServiceClient', () => {
 
   it('rejects a job claim and referenced ID paired with a different citation', async () => {
     const aiServiceClient = {
+      classifyRagIntent: jest.fn().mockResolvedValue({ intent: 'JOB_SEARCH' }),
       retrieveRag: jest.fn().mockResolvedValue({
         request_id: requestIds.requestId,
         trace_id: requestIds.traceId,
@@ -385,31 +440,34 @@ describe('CandidateAssistantAiServiceClient', () => {
     await expect(
       client.generate({
         ...requestIds,
-        mode: AiChatSessionMode.JOB_SEARCH,
         message: 'Find backend and frontend jobs',
         history: [],
         jobs: [selectedJob, additionalJob],
+        loadJobs: async () => [selectedJob, additionalJob],
         filters: {},
       }),
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 
   it('accepts legitimate claims and references for multiple cited jobs', async () => {
+    const staleJobId = 'b8ed8421-09b7-44e9-a478-917638b4ac31';
     const aiServiceClient = {
+      classifyRagIntent: jest.fn().mockResolvedValue({ intent: 'JOB_SEARCH' }),
       retrieveRag: jest.fn().mockResolvedValue({
         request_id: requestIds.requestId,
         trace_id: requestIds.traceId,
-        job_ids: [selectedJob.id, additionalJob.id],
+        job_ids: [staleJobId, selectedJob.id, additionalJob.id],
         results: [
+          { job_id: staleJobId, rank: 1, score: 0.99, metadata: {} },
           {
             job_id: selectedJob.id,
-            rank: 1,
+            rank: 2,
             score: 0.95,
             metadata: {},
           },
           {
             job_id: additionalJob.id,
-            rank: 2,
+            rank: 3,
             score: 0.9,
             metadata: {},
           },
@@ -457,14 +515,28 @@ describe('CandidateAssistantAiServiceClient', () => {
       aiServiceClient as any,
     );
 
-    const response = await client.generate({
+    const loadJobs = jest.fn().mockResolvedValue([additionalJob, selectedJob]);
+    const request = {
       ...requestIds,
-      mode: AiChatSessionMode.JOB_SEARCH,
       message: 'Find backend and frontend jobs',
       history: [],
-      jobs: [selectedJob, additionalJob],
+      jobs: [],
+      loadJobs,
       filters: {},
-    });
+    };
+    const response = await client.generate(request);
+
+    expect(loadJobs).toHaveBeenCalledTimes(1);
+    expect(loadJobs).toHaveBeenCalledWith([
+      staleJobId,
+      selectedJob.id,
+      additionalJob.id,
+    ]);
+    expect(
+      aiServiceClient.generateRag.mock.calls[0][0].canonical_active_job_context.map(
+        (job) => job.job_id,
+      ),
+    ).toEqual([selectedJob.id, additionalJob.id]);
 
     expect(response.citations).toEqual([
       {

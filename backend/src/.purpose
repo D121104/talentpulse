@@ -96,7 +96,7 @@ components:
     components: ["#nestjs-job-indexing", "#recruitment-workflows"]
     flows: [$job-indexing-sync]
   job-indexing-processor:
-    description: Scheduled NestJS processor drains and reconciles bounded batches of pending or expired job-index outbox records.
+    description: Scheduled NestJS processor advances through bounded pages of canonical jobs to detect time-based lifecycle transitions and drains pending or expired job-index outbox records.
     paths:
       - job-indexing/job-indexing.processor.ts
     components: ["#nestjs-job-indexing", "#job-indexing-outbox"]
@@ -109,8 +109,8 @@ components:
     flows: [$job-indexing-sync]
   candidate-assistant-orchestration:
     description: >-
-      Owns candidate sessions, messages, consent, quota leases, authorized job
-      and CV snapshots, calls retrieval/generation, and persists citations.
+      Owns mode-free candidate sessions, messages, consent, quota leases, and
+      per-turn job/CV authorization; streams progress and persists citations.
     paths:
       - candidate-assistant/**
     components: ["#candidate-assistant-ai-bridge", "#candidate-assistant-data-governance", "#candidate-profile-and-cv"]
@@ -148,10 +148,10 @@ components:
       - ai-matching/ai-service.*.ts
     components: ["#nest-ai-service-client", "#cv-analysis", "#cv-generation-route", "#rag-retrieval-service", "#job-indexing-api"]
   candidate-assistant-ai-bridge:
-    description: CandidateAssistantAiClient separates host-prepared retrieval evidence from grounded answer generation over the signed AI-service transport.
+    description: CandidateAssistantAiClient bounds allowed intents from authorized attachments, asks the AI service to classify each turn, and uses signed retrieval and generation calls.
     paths:
       - candidate-assistant/candidate-assistant-ai.client.ts
-    components: ["#candidate-assistant-orchestration", "#nest-ai-service-client", "#rag-retrieval-service", "#career-chat-agent"]
+    components: ["#candidate-assistant-orchestration", "#nest-ai-service-client", "#rag-intent-service", "#rag-retrieval-service", "#career-chat-agent"]
     flows: [$candidate-assistant]
   candidate-assistant-data-governance:
     description: Consent, quota reservation, lease, renewal, and commit/release logic gates and accounts for candidate assistant requests.

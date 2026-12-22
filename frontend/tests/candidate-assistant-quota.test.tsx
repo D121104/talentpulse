@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import CandidateAssistant from '../src/components/assistant/CandidateAssistant';
@@ -45,7 +45,6 @@ describe('CandidateAssistant live quota refresh', () => {
     vi.spyOn(assistantApi, 'listCvOptions').mockResolvedValue([]);
     vi.spyOn(assistantApi, 'createSession').mockResolvedValue({
       _id: 'sess-1',
-      mode: 'JOB_SEARCH',
     });
     vi.spyOn(assistantApi, 'sendMessage').mockImplementation(async () => {
       remaining = 9;
@@ -117,7 +116,6 @@ describe('CandidateAssistant live quota refresh', () => {
     vi.spyOn(assistantApi, 'listCvOptions').mockResolvedValue([]);
     vi.spyOn(assistantApi, 'createSession').mockResolvedValue({
       _id: 'sess-1',
-      mode: 'JOB_SEARCH',
     });
     vi.spyOn(assistantApi, 'sendMessage').mockImplementation(async () => {
       remaining = 0;
@@ -159,7 +157,7 @@ describe('CandidateAssistant error feedback and retry', () => {
     vi.spyOn(assistantApi, 'quota').mockResolvedValue({ usedToday: 0, limit: 10, remaining: 10, isUnlimited: false, timezone: 'Asia/Ho_Chi_Minh' });
     vi.spyOn(assistantApi, 'currentConsent').mockResolvedValue({ _id: 'consent', consentVersion: 'v1', policyHash: 'hash', status: 'GRANTED' });
     vi.spyOn(assistantApi, 'listCvOptions').mockResolvedValue([]);
-    vi.spyOn(assistantApi, 'createSession').mockResolvedValue({ _id: 'session', mode: 'JOB_SEARCH' });
+    vi.spyOn(assistantApi, 'createSession').mockResolvedValue({ _id: 'session' });
   });
 
   async function send() {
@@ -171,6 +169,58 @@ describe('CandidateAssistant error feedback and retry', () => {
     fireEvent.submit(input.closest('form')!);
     return screen.findByRole('alert');
   }
+
+  it('keeps one session while CV context is selected and cleared, using the job detail context per turn', async () => {
+    vi.mocked(assistantApi.listCvOptions).mockResolvedValue([{ key: 'online:cv', id: 'cv', source: 'online', title: 'My CV', disabled: false }]);
+    let answerId = 0;
+    const api = vi.spyOn(assistantApi, 'sendMessage').mockImplementation(async () => ({ userMessage: { ...completed, role: 'USER' }, assistantMessage: { ...completed, _id: `answer-${++answerId}` } }));
+    render(<MemoryRouter initialEntries={['/jobs/job-1']}><CandidateAssistant /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý' }));
+    const input = screen.getByLabelText('Câu hỏi cho trợ lý');
+    await waitFor(() => expect((input as HTMLTextAreaElement).disabled).toBe(false));
+    expect(screen.queryByText('Chế độ')).toBeNull();
+    expect(assistantApi.createSession).toHaveBeenCalledWith('cand-token');
+    fireEvent.click(screen.getByRole('button', { name: /CV, việc làm & bộ lọc/ }));
+    const cv = screen.getByLabelText('Chọn CV');
+    const submit = async (text: string, count: number) => {
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.submit(input.closest('form')!);
+      await waitFor(() => expect(api).toHaveBeenCalledTimes(count));
+      await waitFor(() => expect((input as HTMLTextAreaElement).disabled).toBe(false));
+    };
+    await submit('Hỏi về việc này', 1);
+    expect(api.mock.calls[0][1]).toMatchObject({ jobIds: ['job-1'] });
+    expect(api.mock.calls[0][1].cvId).toBeUndefined();
+    fireEvent.change(cv, { target: { value: 'online:cv' } });
+    await submit('So sánh CV của tôi', 2);
+    expect(api.mock.calls[1][1]).toMatchObject({ cvId: 'cv', cvSource: 'online', jobIds: ['job-1'] });
+    fireEvent.change(cv, { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Mã việc làm (tùy chọn)'), { target: { value: '' } });
+    await submit('Tư vấn phỏng vấn', 3);
+    expect(api.mock.calls[2][1].cvId).toBeUndefined();
+    expect(api.mock.calls[2][1].cvSource).toBeUndefined();
+    expect(api.mock.calls[2][1].jobIds).toBeUndefined();
+    expect(assistantApi.createSession).toHaveBeenCalledTimes(1);
+    expect(api.mock.calls.every(([id]) => id === 'session')).toBe(true);
+  });
+
+  it('shows progress and aborts on panel unmount without displaying a late result', async () => {
+    let finish!: (value: Awaited<ReturnType<typeof assistantApi.sendMessage>>) => void;
+    const api = vi.spyOn(assistantApi, 'sendMessage').mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    const view = render(<MemoryRouter><CandidateAssistant /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Mở trợ lý' }));
+    const input = screen.getByLabelText('Câu hỏi cho trợ lý');
+    await waitFor(() => expect((input as HTMLTextAreaElement).disabled).toBe(false));
+    fireEvent.change(input, { target: { value: 'Tìm việc' } });
+    fireEvent.submit(input.closest('form')!);
+    act(() => api.mock.calls[0][3]?.onProgress?.('retrieving'));
+    expect(screen.getByRole('status').textContent).toContain('Đang tìm dữ liệu');
+    const signal = api.mock.calls[0][3]?.signal;
+    view.unmount();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => finish({ userMessage: { ...completed, role: 'USER' }, assistantMessage: completed }));
+    expect(screen.queryByText('Câu trả lời mới')).toBeNull();
+  });
 
   it.each([
     ['AI_INVALID_RESPONSE', 502, 'câu trả lời không hợp lệ', true],
@@ -210,7 +260,8 @@ describe('CandidateAssistant error feedback and retry', () => {
     const quotaCalls = vi.mocked(assistantApi.quota).mock.calls.length;
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
     await screen.findByText('Câu trả lời mới');
-    expect(api.mock.calls[1]).toEqual(api.mock.calls[0]);
+    expect(api.mock.calls[1].slice(0, 3)).toEqual(api.mock.calls[0].slice(0, 3));
+    expect(api.mock.calls[1][3]?.signal).toBeInstanceOf(AbortSignal);
     expect(api.mock.calls[1][1].locale).toBe('vi');
     expect(screen.getAllByText('Tìm việc Backend')).toHaveLength(1);
     await waitFor(() => expect(vi.mocked(assistantApi.quota).mock.calls.length).toBeGreaterThan(quotaCalls));

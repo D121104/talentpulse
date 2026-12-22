@@ -35,7 +35,8 @@ class JobSearchGroundingReview(StrictModel):
 
 
 class JobSearchExplanation(StrictModel):
-    answer_blocks: Annotated[list[AnswerBlock], Field(min_length=1, max_length=8)]
+    answer_blocks: Annotated[list[AnswerBlock],
+                             Field(min_length=1, max_length=8)]
     selected_job_ids: Annotated[list[UuidValue], Field(max_length=3)]
     disposition: JobSearchDisposition | None = None
 
@@ -89,7 +90,7 @@ _JOB_SEARCH_SELECTION_INSTRUCTIONS: Final = (
     "Application-controlled output contract: return ONLY answer_blocks, selected_job_ids, "
     "and optional disposition. "
     "selected_job_ids is a selection of at most three exact job_id values from the supplied jobs. "
-    "Select up to three most relevant jobs actually discussed, not all context jobs. "
+    "Select up to five most relevant jobs actually discussed, not all context jobs. "
     "Never return claims, citation_keys or referenced_job_ids; the application attaches those "
     "from canonical evidence. "
     "When refusing, return only REFUSAL blocks and selected_job_ids=[]."
@@ -101,13 +102,15 @@ JOB_SEARCH_DISPOSITION_INSTRUCTIONS: Final = (
     "Keep a clear request to find or discuss vacancies in JOB_SEARCH, even if it also asks "
     "what a term means or what to learn. Omit disposition or use null for a regular job "
     "request, including a search that has no matching jobs. "
-    "Use a switch disposition only when the user's goal clearly belongs to another mode: "
+    "The supplied intent applies to this turn, not a fixed session mode. Never ask the user "
+    "to switch modes or start another chat. Use the legacy switch disposition only when "
+    "the user's goal clearly needs different assistance: "
     "SWITCH_TO_ADVICE for general career guidance, role exploration or learning paths "
     "(e.g. 'tôi theo IT, thích làm web thì nên học gì'); "
     "SWITCH_TO_CV_ANALYSIS for feedback on the user's CV itself; "
     "SWITCH_TO_JOB_COMPARISON for assessing their CV against a specific position. "
     "If the goal or referent remains unclear after reading history, use CLARIFY instead "
-    "of guessing a mode (e.g. 'cái này thì sao?' or 'FE là gì?' without enough context). "
+    "of guessing a goal (e.g. 'cái này thì sao?' or 'FE là gì?' without enough context). "
     "An abbreviation that might refer to a career is not automatically out of scope. "
     "If history resolves "
     "a search follow-up such as 'còn ở Đà Nẵng?', continue the search normally. "
@@ -293,7 +296,8 @@ def render_comparison_review_prompt(
         ),
         "cv": request.authorized_cv_snapshot.model_dump(
             mode="json",
-            include={"skills", "education", "experience", "certificates", "title", "target"},
+            include={"skills", "education", "experience",
+                     "certificates", "title", "target"},
         )
         if request.authorized_cv_snapshot
         else None,

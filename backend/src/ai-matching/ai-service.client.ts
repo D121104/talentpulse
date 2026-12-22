@@ -192,6 +192,19 @@ export class AiServiceClient implements JobIndexingClient {
     );
   }
 
+  async classifyRagIntent(
+    request: unknown,
+    options?: { signal?: AbortSignal },
+  ): Promise<unknown> {
+    return this.post(
+      '/internal/v1/rag/intent',
+      request,
+      this.scopes.generate,
+      undefined,
+      options?.signal,
+    );
+  }
+
   async generateRag(
     request: unknown,
     options?: { signal?: AbortSignal },

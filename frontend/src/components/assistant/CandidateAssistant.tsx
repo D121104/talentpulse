@@ -21,7 +21,7 @@ import {
   getAssistantErrorCode,
   type AssistantFilterInput,
   type AssistantMessage,
-  type AssistantMode,
+  type AssistantStage,
   type AssistantSession,
 } from "../../lib/assistantApi";
 import type { AssistantCvOption } from "../../lib/assistantApi";
@@ -37,19 +37,6 @@ interface ChatMessage {
 }
 
 const MAX_HISTORY = 12;
-const modes: Array<{ value: AssistantMode; label: string }> = [
-  { value: "JOB_SEARCH", label: "Tìm việc" },
-  { value: "CV_JOB_COMPARISON", label: "Hỏi về việc" },
-  { value: "CV_ANALYSIS", label: "Rà soát CV" },
-  { value: "ADVICE", label: "Tư vấn nghề nghiệp" },
-];
-
-function modeAllowsCv(assistantMode: AssistantMode): boolean {
-  return (
-    assistantMode === "CV_ANALYSIS" ||
-    assistantMode === "CV_JOB_COMPARISON"
-  );
-}
 
 const JOB_METADATA_PATTERN =
   /\s*\(\s*job_id:\s*[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\s*;\s*citation:\s*\[[^\]]+\]\s*\)/gi;
@@ -211,12 +198,13 @@ export default function CandidateAssistant() {
   const isAdmin = user?.role === "ADMIN";
   const isCandidate = user?.role === "USER" || isAdmin;
   const [isOpen, setIsOpen] = useState(false);
-  const [mode, setMode] = useState<AssistantMode>("JOB_SEARCH");
   const [session, setSession] = useState<AssistantSession | null>(null);
   const [hasConsent, setHasConsent] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [stage, setStage] = useState<AssistantStage | null>(null);
+  const requestRef = useRef<AbortController | null>(null);
   const [error, setError] = useState("");
   const [retryFeedback, setRetryFeedback] = useState<{ retry: boolean; retryLabel?: string }>({ retry: false });
   const [cvOptions, setCvOptions] = useState<AssistantCvOption[]>([]);
@@ -239,10 +227,19 @@ export default function CandidateAssistant() {
   const authIdentity = `${user?._id ?? "guest"}:${accessToken ?? "none"}`;
   const identityRef = useRef(authIdentity);
   identityRef.current = authIdentity;
-  const cvAllowed = modeAllowsCv(mode);
   const assistantLocale = assistantLocaleForUi(
     i18n.resolvedLanguage || i18n.language,
   );
+
+  useEffect(() => {
+    return () => {
+      requestRef.current?.abort();
+      requestRef.current = null;
+      setIsLoading(false);
+      setStage(null);
+    };
+  }, [authIdentity, isOpen, isHrOnlyRoute, isCandidate]);
+
 
   useEffect(() => {
     if (isOpen) inputRef.current?.focus();
@@ -286,6 +283,11 @@ export default function CandidateAssistant() {
     setQuota(null);
   }, [authIdentity]);
 
+  useEffect(() => {
+    const jobId = location.pathname.match(/^\/jobs\/([^/]+)\/?$/)?.[1];
+    setSelectedJobId(jobId || "");
+  }, [location.pathname, authIdentity]);
+
   const refreshQuota = useCallback(
     (token: string, expectedIdentity: string) => {
       return assistantApi
@@ -321,7 +323,7 @@ export default function CandidateAssistant() {
           setQuota(currentQuota);
           if (granted && !session)
             return assistantApi
-              .createSession(mode, accessToken)
+              .createSession(accessToken)
               .then((created) => { if (active) setSession(created); });
           return undefined;
         });
@@ -332,7 +334,7 @@ export default function CandidateAssistant() {
         setError(assistantErrorFeedback(requestError, "setup").message);
       });
     return () => { active = false; };
-  }, [accessToken, isAdmin, isCandidate, isOpen, mode, session]);
+  }, [accessToken, isAdmin, isCandidate, isOpen, session]);
 
   if (isHrOnlyRoute || !isCandidate) return null;
 
@@ -342,8 +344,8 @@ export default function CandidateAssistant() {
   ) => {
     const text = content.trim();
     if (!text || isLoading || !accessToken || !session || (!isAdmin && !hasConsent)) return;
-    const selectedCv = cvAllowed ? cvOptions.find((cv) => cv.key === selectedCvId && !cv.disabled) : undefined;
-    if (cvAllowed && selectedCvId && !selectedCv) {
+    const selectedCv = cvOptions.find((cv) => cv.key === selectedCvId && !cv.disabled);
+    if (selectedCvId && !selectedCv) {
       setSelectedCvId("");
       setRetryFeedback({ retry: false });
       setError("CV đã chọn không còn khả dụng. Hãy chọn lại CV.");
@@ -351,6 +353,8 @@ export default function CandidateAssistant() {
     }
     const clientMessageId = retryClientMessageId || makeClientMessageId();
     const requestIdentity = authIdentity;
+    const controller = new AbortController();
+    requestRef.current = controller;
     setMessages((current) =>
       retryClientMessageId
         ? current
@@ -368,6 +372,7 @@ export default function CandidateAssistant() {
     setError("");
     setRetryFeedback({ retry: false });
     setIsLoading(true);
+    setStage(null);
     try {
       const response = await assistantApi.sendMessage(
         session._id,
@@ -382,8 +387,14 @@ export default function CandidateAssistant() {
           locale: assistantLocale,
         },
         accessToken,
+        {
+          signal: controller.signal,
+          onProgress: (nextStage) => {
+            if (!controller.signal.aborted) setStage(nextStage);
+          },
+        },
       );
-      if (identityRef.current !== requestIdentity) return;
+      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
       const assistant = response.assistantMessage;
       if (!assistant)
         throw new ApiError("Missing assistant response", 502, "AI_RESPONSE_MISSING");
@@ -411,7 +422,7 @@ export default function CandidateAssistant() {
       );
       void refreshQuota(accessToken, requestIdentity);
     } catch (requestError) {
-      if (identityRef.current !== requestIdentity) return;
+      if (controller.signal.aborted || identityRef.current !== requestIdentity) return;
       const errorCode = getAssistantErrorCode(requestError);
       if (errorCode === "AI_CONSENT_REQUIRED") setHasConsent(false);
       if (errorCode === "CV_NOT_READY") {
@@ -429,7 +440,11 @@ export default function CandidateAssistant() {
       setError(feedback.message);
       setRetryFeedback(feedback);
     } finally {
-      if (identityRef.current === requestIdentity) setIsLoading(false);
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+        setIsLoading(false);
+        setStage(null);
+      }
     }
   };
 
@@ -474,26 +489,6 @@ export default function CandidateAssistant() {
             </button>
           </header>
           <div className="max-h-[35%] shrink-0 space-y-3 overflow-y-auto border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-            <label className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">
-              Chế độ
-              <select
-                disabled={isLoading}
-                value={mode}
-                onChange={(event) => {
-                  const nextMode = event.target.value as AssistantMode;
-                  setMode(nextMode);
-                  if (!modeAllowsCv(nextMode)) setSelectedCvId("");
-                  setSession(null);
-                }}
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                {modes.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </label>
             <button type="button" aria-expanded={showContext} aria-controls="assistant-context" onClick={() => setShowContext((current) => !current)} className="flex min-h-10 w-full items-center justify-between rounded-lg px-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800">
               <span>CV, việc làm & bộ lọc{selectedCvId || selectedJobId || Object.values(filters).some(Boolean) ? " · Đã tùy chỉnh" : " · Tùy chọn"}</span>
               <ChevronDown aria-hidden="true" className={`h-4 w-4 transition ${showContext ? "rotate-180" : ""}`} />
@@ -504,17 +499,13 @@ export default function CandidateAssistant() {
               <select
                 value={selectedCvId}
                 onChange={(event) => setSelectedCvId(event.target.value)}
-                disabled={!cvAllowed || cvOptions.length === 0}
-                aria-label={cvAllowed ? "Chọn CV" : "CV không áp dụng ở chế độ này"}
-                title={
-                  cvAllowed
-                    ? "Chọn CV để rà soát hoặc so sánh với việc"
-                    : "CV chỉ dùng trong chế độ Rà soát CV hoặc Hỏi về việc"
-                }
+                disabled={cvOptions.length === 0}
+                aria-label="Chọn CV"
+                title="Chọn CV để rà soát hoặc so sánh với việc"
                 className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
                 <option value="">
-                  {cvAllowed ? "Không chọn CV" : "CV không áp dụng ở chế độ này"}
+                  Không chọn CV
                 </option>
                 {cvOptions.map((cv) => (
                   <option key={cv.key} value={cv.key} disabled={cv.disabled}>
@@ -522,24 +513,17 @@ export default function CandidateAssistant() {
                   </option>
                 ))}
               </select>
-              {cvAllowed && (
                 <p className="col-span-2 text-[11px] text-slate-500">
                   {cvOptions.length === 0
                     ? "Bạn chưa có CV. Hãy thêm CV tại Quản lý CV."
                     : "Chọn CV tải lên đã xử lý xong hoặc CV online. CV online dùng nội dung hiện tại; CV trống không thể phân tích."}{" "}
                   <Link to="/my-cv" className="underline">Quản lý CV</Link>
                 </p>
-              )}
-              {!cvAllowed && (
-                <p className="col-span-2 text-[11px] text-slate-500">
-                  CV chỉ dùng trong chế độ Rà soát CV hoặc Hỏi về việc.
-                </p>
-              )}
               <input
                 value={selectedJobId}
                 onChange={(event) => setSelectedJobId(event.target.value)}
-                placeholder={mode === "CV_JOB_COMPARISON" ? "Job ID cần so sánh" : "Job ID (tuỳ chọn)"}
-                aria-label={mode === "CV_JOB_COMPARISON" ? "Mã việc làm cần so sánh" : "Mã việc làm (tùy chọn)"}
+                placeholder="Job ID (tuỳ chọn)"
+                aria-label="Mã việc làm (tùy chọn)"
                 className="rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
@@ -640,8 +624,8 @@ export default function CandidateAssistant() {
             {visibleMessages.length === 0 && hasConsent && (
               <div className="py-4">
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">Bạn muốn tìm hiểu điều gì?</h3>
-                <p className="mb-4 mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">Chọn chế độ phía trên, rồi đặt câu hỏi. Bạn có thể bắt đầu với gợi ý sau.</p>
-                {(mode === "JOB_SEARCH" ? ["Tìm việc frontend làm từ xa", "Tìm việc cho lập trình viên mới ra trường"] : mode === "CV_ANALYSIS" ? ["CV của tôi cần cải thiện những điểm nào?"] : mode === "CV_JOB_COMPARISON" ? ["CV của tôi phù hợp với công việc này như thế nào?"] : ["Tôi nên chuẩn bị gì cho buổi phỏng vấn?"]).map((prompt) => (
+                <p className="mb-4 mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">Đặt câu hỏi hoặc chọn một gợi ý. Bạn có thể thêm CV và việc làm trong phần ngữ cảnh để rà soát hoặc so sánh; không bắt buộc để trò chuyện.</p>
+                {["Tìm việc frontend làm từ xa", "Tôi nên chuẩn bị gì cho buổi phỏng vấn?", ...(selectedCvId ? [selectedJobId ? "CV của tôi phù hợp với công việc này như thế nào?" : "CV của tôi cần cải thiện những điểm nào?"] : [])].map((prompt) => (
                   <button key={prompt} type="button" disabled={!session || isLoading} onClick={() => { setMessage(prompt); inputRef.current?.focus(); }} className="mb-2 block w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-left text-sm text-slate-700 transition hover:border-primary hover:text-primary disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{prompt}</button>
                 ))}
               </div>
@@ -669,7 +653,13 @@ export default function CandidateAssistant() {
             ))}
             {isLoading && (
               <div role="status" className="flex items-center gap-2 rounded-2xl bg-white p-3 text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                <Loader2 className="h-4 w-4 animate-spin" /> Đang suy nghĩ...
+                <Loader2 className="h-4 w-4 animate-spin" /> <span>{stage ? {
+                  routing: "Đang xác định yêu cầu...",
+                  retrieving: "Đang tìm dữ liệu...",
+                  matching: "Đang đối chiếu CV và việc làm...",
+                  generating: "Đang soạn câu trả lời...",
+                  saving: "Đang lưu câu trả lời...",
+                }[stage] : "Đang suy nghĩ..."}</span>
               </div>
             )}
             {error && (

@@ -97,6 +97,38 @@ export class ActiveJobQueryService {
       .getOne();
   }
 
+  async findActiveWithCompanyByIds(ids: readonly string[], now = new Date()) {
+    if (!ids.length) return [];
+
+    const { entities, raw } = await this.createActiveQuery(now)
+      .andWhere('job."_id" IN (:...jobIds)', { jobIds: ids })
+      .addSelect('job."_id"', 'job_id')
+      .addSelect('"canonicalCompany"."_id"', 'company_id')
+      .addSelect('"canonicalCompany"."name"', 'company_name')
+      .addSelect('"canonicalCompany"."updatedAt"', 'company_updated_at')
+      .getRawAndEntities<{
+        job_id: string;
+        company_id: string;
+        company_name: string;
+        company_updated_at: Date;
+      }>();
+    const companiesByJobId = new Map(raw.map((row) => [row.job_id, row]));
+    return entities.flatMap((job) => {
+      const row = companiesByJobId.get(job._id);
+      if (!row) return [];
+      return [
+        {
+          job,
+          company: {
+            _id: row.company_id,
+            name: row.company_name,
+            updatedAt: row.company_updated_at,
+          },
+        },
+      ];
+    });
+  }
+
   /**
    * Loads a non-deleted job for authenticated internal workflows. Active
    * dates are deliberately not part of this lookup: expired and scheduled

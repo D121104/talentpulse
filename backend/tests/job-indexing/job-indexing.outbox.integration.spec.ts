@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { Job } from 'src/jobs/entities/job.entity';
 import { Company } from 'src/companies/entities/company.entity';
+import { ActiveJobQueryService } from 'src/active-jobs/active-job-query.service';
 import {
   JobIndexDeleteRequest,
   JobIndexingClient,
@@ -740,6 +741,27 @@ integrationDescribe(
           .getRepository(Job)
           .save(manager.getRepository(Job).create(fixtureJob));
       });
+
+      const activeJobs = new ActiveJobQueryService(jobRepo, companyRepo);
+      const requestedIds = [randomUUID(), fixtureJob._id];
+      await expect(
+        activeJobs.findActiveWithCompanyByIds(
+          requestedIds,
+          fixtureJob.startDate,
+        ),
+      ).resolves.toEqual([
+        {
+          job: expect.objectContaining({ _id: fixtureJob._id }),
+          company: {
+            _id: company._id,
+            name: company.name,
+            updatedAt: company.updatedAt,
+          },
+        },
+      ]);
+      await expect(
+        activeJobs.findActiveWithCompanyByIds(requestedIds, fixtureJob.endDate),
+      ).resolves.toEqual([]);
 
       let persistedJob = await jobRepo.findOne({
         where: { _id: fixtureJob._id },

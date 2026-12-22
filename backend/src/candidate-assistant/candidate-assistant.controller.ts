@@ -4,15 +4,18 @@ import {
   Delete,
   Get,
   Headers,
+  HttpException,
   Param,
   Patch,
   Post,
   Query,
   Res,
+  StreamableFile,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { PassThrough } from 'node:stream';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { Role, Roles, User } from 'src/decorator/customize';
@@ -61,7 +64,21 @@ export class CandidateAssistantController {
     @User() user: IUser,
     @Headers('accept-language') acceptLanguage?: string,
     @Res({ passthrough: true }) response?: Response,
+    @Headers('accept') accept?: string,
   ) {
+    response?.vary('Accept');
+    if (
+      response &&
+      accept?.split(',').some((range) => {
+        const [type, ...parameters] = range.toLowerCase().split(';');
+        return (
+          type.trim() === 'text/event-stream' &&
+          !parameters.some((part) => /^\s*q\s*=\s*0(?:\.0+)?\s*$/.test(part))
+        );
+      })
+    ) {
+      return this.streamMessage(id, dto, user, acceptLanguage, response);
+    }
     const controller = new AbortController();
     const onClose = () => {
       if (response && !response.writableEnded) controller.abort();
@@ -78,5 +95,68 @@ export class CandidateAssistantController {
     } finally {
       response?.removeListener('close', onClose);
     }
+  }
+
+  private streamMessage(
+    id: string,
+    dto: SendAiChatMessageDto,
+    user: IUser,
+    acceptLanguage: string | undefined,
+    response: Response,
+  ): StreamableFile {
+    const stream = new PassThrough();
+    const controller = new AbortController();
+    const onClose = () => {
+      if (!response.writableEnded) controller.abort();
+      stream.destroy();
+    };
+    response.once('close', onClose);
+    response.status(200);
+    response.setHeader('Cache-Control', 'no-store, no-transform');
+    response.setHeader('X-Accel-Buffering', 'no');
+    stream.write(': connected\n\n');
+    const heartbeat = setInterval(() => {
+      if (!stream.destroyed && stream.writableLength === 0) {
+        stream.write(': heartbeat\n\n');
+      }
+    }, 15_000);
+    heartbeat.unref();
+    const emit = (event: 'progress' | 'result' | 'error', data: unknown) => {
+      if (!stream.destroyed) {
+        stream.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      }
+    };
+    void this.service
+      .sendMessage(id, dto, user, acceptLanguage, controller.signal, (stage) =>
+        emit('progress', { stage }),
+      )
+      .then((result) => emit('result', result))
+      .catch((error: unknown) => {
+        const status = error instanceof HttpException ? error.getStatus() : 500;
+        const body =
+          error instanceof HttpException ? error.getResponse() : null;
+        const detail =
+          body && typeof body === 'object'
+            ? (body as { code?: unknown; message?: unknown })
+            : null;
+        emit('error', {
+          status,
+          code: typeof detail?.code === 'string' ? detail.code : undefined,
+          message:
+            typeof detail?.message === 'string'
+              ? detail.message
+              : typeof body === 'string'
+              ? body
+              : 'Candidate assistant request failed',
+        });
+      })
+      .finally(() => {
+        clearInterval(heartbeat);
+        response.removeListener('close', onClose);
+        stream.end();
+      });
+    return new StreamableFile(stream, {
+      type: 'text/event-stream; charset=utf-8',
+    });
   }
 }

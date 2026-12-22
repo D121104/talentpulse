@@ -32,6 +32,7 @@ from talentpulse_ai.modules.job_indexing.router import router as indexing_router
 from talentpulse_ai.modules.job_indexing.schemas import DocumentEmbeddingProvider, JobVectorWriter
 from talentpulse_ai.modules.rag_chatbot.agent import CareerChatAgent
 from talentpulse_ai.modules.rag_chatbot.ingestion.indexer import JobIndexingService
+from talentpulse_ai.modules.rag_chatbot.intent import IntentService
 from talentpulse_ai.modules.rag_chatbot.router import router as rag_router
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     EmbeddingProvider,
@@ -260,6 +261,7 @@ def create_app(
     application.state.embedding_provider = active_embedding
     application.state.vector_provider = active_vector
     application.state.generation_provider = generation_service.provider
+    application.state.intent_service = IntentService(generation_service.provider)
     application.state.match_analysis_service = MatchAnalysisService(generation_service.provider)
     application.state.cv_generation_agent = CvGenerationAgent(
         AgentModelAdapter(

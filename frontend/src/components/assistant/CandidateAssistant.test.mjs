@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 const source = await readFile(new URL('./CandidateAssistant.tsx', import.meta.url), 'utf8');
 test('CV selection is reconciled on refresh and invalid selections are rejected before sending', () => {
   assert.match(source, /options.some\(\(cv\) => cv.key === current && !cv.disabled\)/);
-  assert.match(source, /if \(cvAllowed && selectedCvId && !selectedCv\)\s*\{[\s\S]*?return;/);
+  assert.match(source, /if \(selectedCvId && !selectedCv\)\s*\{[\s\S]*?return;/);
   assert.match(source, /cvId: selectedCv.id, cvSource: selectedCv.source/);
   assert.match(source, /value=\{cv.key\} disabled=\{cv.disabled\}/);
   assert.match(source, /CV trống không thể phân tích/);
@@ -124,7 +124,7 @@ test('settled requests restore focus only in the open panel when document focus 
   assert.match(effect, /requestSettled &&\s*isOpen &&\s*document.hasFocus\(\) &&\s*\(!document.activeElement \|\| document.activeElement === document.body\)/);
   assert.match(effect, /inputRef.current\?\.focus\(\{ preventScroll: true \}\)/);
   assert.match(effect, /\[isLoading, isOpen\]/);
-  assert.match(source, /finally\s*\{\s*if \(identityRef.current === requestIdentity\) setIsLoading\(false\)/);
+  assert.match(source, /finally\s*\{\s*if \(requestRef.current === controller\) \{\s*requestRef.current = null;\s*setIsLoading\(false\)/);
 });
 
 const provenanceSource = ast.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === 'AssistantMessageProvenance').getText(ast);

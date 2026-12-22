@@ -8,7 +8,6 @@ import { Role } from 'src/decorator/customize';
 import {
   AiChatMessageRole,
   AiChatMessageStatus,
-  AiChatSessionMode,
 } from 'src/candidate-assistant/candidate-assistant.types';
 
 const user = {
@@ -29,7 +28,6 @@ function setup(
     _id: 'session-1',
     userId: user._id,
     archivedAt: null,
-    mode: 'ADVICE',
   },
 ) {
   const sessionRepo = {
@@ -78,12 +76,7 @@ function setup(
       findExpiredLeases: jest.fn().mockResolvedValue([]),
       terminalizeLease: jest.fn().mockResolvedValue(false),
     } as any,
-    { getAll: jest.fn().mockResolvedValue([]), findOne: jest.fn() } as any,
-    {
-      findOne: jest
-        .fn()
-        .mockResolvedValue({ _id: 'company-1', updatedAt: new Date() }),
-    } as any,
+    { findActiveWithCompanyByIds: jest.fn().mockResolvedValue([]) } as any,
     userCVsService,
     { generate: jest.fn() } as any,
   );
@@ -498,7 +491,6 @@ describe('CandidateAssistantService', () => {
       _id: 'session-1',
       userId: user._id,
       archivedAt: null,
-      mode: AiChatSessionMode.CV_ANALYSIS,
     });
     const cvId = '44444444-4444-4444-8444-444444444444';
     const snapshot = {
@@ -539,7 +531,6 @@ describe('CandidateAssistantService', () => {
       _id: 'session-1',
       userId: 'other-user',
       archivedAt: null,
-      mode: 'ADVICE',
     });
     await expect(service.archiveSession('session-1', user)).rejects.toThrow(
       NotFoundException,
@@ -695,12 +686,15 @@ describe('CandidateAssistantService', () => {
     ).toBeLessThanOrEqual(6000);
   });
 
-  it('requires one selected active job and an owned CV for comparison', async () => {
-    const { service, quotaService, aiClient } = setup({
+  it('processes a comparison request without attachments so the model can ask for them', async () => {
+    const { service, aiClient, userCVsService } = setup({
       _id: 'session-1',
       userId: user._id,
       archivedAt: null,
-      mode: AiChatSessionMode.CV_JOB_COMPARISON,
+    });
+    aiClient.generate.mockResolvedValue({
+      blocks: [{ type: 'ADVICE', text: 'Attach a CV and select a job.' }],
+      citations: [],
     });
     await expect(
       service.sendMessage(
@@ -711,43 +705,50 @@ describe('CandidateAssistantService', () => {
         },
         user,
       ),
-    ).rejects.toThrow('requires exactly one active job');
-    expect(quotaService.reserve).not.toHaveBeenCalled();
-    expect(aiClient.generate).not.toHaveBeenCalled();
+    ).resolves.toMatchObject({
+      assistantMessage: { content: 'Attach a CV and select a job.' },
+    });
+    expect(aiClient.generate.mock.calls[0][0]).not.toHaveProperty('mode');
+    expect(
+      userCVsService.createCandidateAssistantSnapshot,
+    ).not.toHaveBeenCalled();
   });
 
   it.each([
     { minSalary: 20_000_000, maxSalary: 10_000_000 },
     { minSalary: -1 },
     { maxSalary: 10 ** 12 + 1 },
-  ])('rejects invalid salary filters before reserving quota', async (filters) => {
-    const { service, quotaService, aiClient } = setup({
-      _id: 'session-1',
-      userId: user._id,
-      archivedAt: null,
-      mode: AiChatSessionMode.JOB_SEARCH,
-    });
-    await expect(
-      service.sendMessage(
-        'session-1',
-        {
-          content: 'Find jobs',
-          clientMessageId: '33333333-3333-4333-8333-333333333333',
-          filters,
-        },
-        user,
-      ),
-    ).rejects.toMatchObject({ response: { code: 'ASSISTANT_INVALID_SALARY' } });
-    expect(quotaService.reserve).not.toHaveBeenCalled();
-    expect(aiClient.generate).not.toHaveBeenCalled();
-  });
+  ])(
+    'rejects invalid salary filters before reserving quota',
+    async (filters) => {
+      const { service, quotaService, aiClient } = setup({
+        _id: 'session-1',
+        userId: user._id,
+        archivedAt: null,
+      });
+      await expect(
+        service.sendMessage(
+          'session-1',
+          {
+            content: 'Find jobs',
+            clientMessageId: '33333333-3333-4333-8333-333333333333',
+            filters,
+          },
+          user,
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'ASSISTANT_INVALID_SALARY' },
+      });
+      expect(quotaService.reserve).not.toHaveBeenCalled();
+      expect(aiClient.generate).not.toHaveBeenCalled();
+    },
+  );
 
   it('records CV readiness failures separately from AI provider failures', async () => {
     const { service, messageRepo, aiClient, userCVsService } = setup({
       _id: 'session-1',
       userId: user._id,
       archivedAt: null,
-      mode: AiChatSessionMode.CV_ANALYSIS,
     });
     userCVsService.createCandidateAssistantSnapshot.mockRejectedValue(
       new ConflictException({
@@ -787,7 +788,6 @@ describe('CandidateAssistantService', () => {
       _id: 'session-1',
       userId: admin._id,
       archivedAt: null,
-      mode: AiChatSessionMode.ADVICE,
     });
     const consentService = (service as any).consentService;
     consentService.hasValidConsent.mockResolvedValue(false);
@@ -797,9 +797,9 @@ describe('CandidateAssistantService', () => {
       filterState: null,
     });
 
-    await expect(
-      service.createSession({ mode: AiChatSessionMode.ADVICE }, admin),
-    ).resolves.toMatchObject({ userId: admin._id });
+    await expect(service.createSession({}, admin)).resolves.toMatchObject({
+      userId: admin._id,
+    });
     await expect(
       service.sendMessage(
         'session-1',
@@ -821,9 +821,7 @@ describe('CandidateAssistantService', () => {
     const consentService = (service as any).consentService;
     consentService.hasValidConsent.mockResolvedValue(false);
 
-    await expect(
-      service.createSession({ mode: AiChatSessionMode.ADVICE }, user),
-    ).rejects.toMatchObject({
+    await expect(service.createSession({}, user)).rejects.toMatchObject({
       response: { code: 'AI_CONSENT_REQUIRED' },
     });
   });

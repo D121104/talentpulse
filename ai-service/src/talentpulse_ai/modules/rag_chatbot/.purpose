@@ -3,6 +3,11 @@ description: >-
   RAG chatbot separates vector retrieval from answer generation; host-prepared
   authorized job/CV evidence is passed to an agent for grounded structured output.
 components:
+  rag-intent-service:
+    description: Classifies the current turn and bounded untrusted multilingual history with the existing generation provider and a 12-second structured-output deadline; validates backend-authorized intents without session mode or keyword fallback and never receives CV/job evidence.
+    paths: [intent.py]
+    components: ["#agent-model-adapter", "#rag-chat-endpoints"]
+    flows: [$candidate-assistant]
   rag-retrieval-service:
     description: RetrievalService embeds the query, applies structured Qdrant filters including exact normalized city/address keys, and returns bounded canonical job evidence; legacy locations remain exact-only until canonical reindexing.
     paths: [service.py, retrieval/**]
@@ -14,7 +19,7 @@ components:
     components: ["#llm-provider-adapters", "#career-chat-agent", "#rag-chat-endpoints"]
     flows: [$candidate-assistant]
   career-chat-agent:
-    description: CareerChatAgent uses bounded read-only tools over host-authorized evidence and a packaged O*NET catalog for occupation advice. In job-search mode, generation uses conversation history to distinguish job requests, clarification and guidance toward other modes. Conversational replies do not cite jobs or change the chosen mode.
+    description: CareerChatAgent uses bounded read-only tools over host-authorized evidence and a packaged O*NET catalog for occupation advice. Generation preserves the supplied per-turn intent and uses history for clarification. Missing authorized CV/job attachments are requested in the same chat without session-mode switching; conversational replies do not cite jobs.
     paths: [agent.py, agent_tools.py, onet_catalog.py]
     components: ["#agent-execution-engine", "#agent-model-adapter", "#rag-generation-service"]
   job-indexing-service:
@@ -23,7 +28,7 @@ components:
     components: ["#embedding-provider-adapters", "#qdrant-vector-store", "#job-indexing-api"]
     flows: [$job-indexing-sync]
   rag-chat-endpoints:
-    description: Scoped routes expose separate retrieve and generate endpoints with validated request and response schemas.
+    description: Scoped routes expose separate intent, retrieve and generate endpoints with validated request and response schemas.
     paths: [router.py, schemas.py]
-    components: ["#ai-service-jwt-scope-auth", "#rag-retrieval-service", "#rag-generation-service"]
+    components: ["#ai-service-jwt-scope-auth", "#rag-intent-service", "#rag-retrieval-service", "#rag-generation-service"]
     gates: ["^ai-service-jwt-scope"]

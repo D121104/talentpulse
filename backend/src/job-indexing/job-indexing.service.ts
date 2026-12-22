@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'crypto';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, MoreThan, Repository } from 'typeorm';
 import { Company } from 'src/companies/entities/company.entity';
 import { Job } from 'src/jobs/entities/job.entity';
 import { JobIndexOutbox } from './entities/job-index-outbox.entity';
@@ -30,6 +30,7 @@ export interface JobIndexDrainResult {
 @Injectable()
 export class JobIndexingService {
   private readonly logger = new Logger(JobIndexingService.name);
+  private reconciliationCursor: string | undefined;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -81,28 +82,36 @@ export class JobIndexingService {
     ) {
       throw new Error('maxOperations must be a positive integer');
     }
-    await this.reconcileJobs(maxOperations, now);
+    this.reconciliationCursor = await this.reconcileJobs(
+      maxOperations,
+      now,
+      this.reconciliationCursor,
+    );
     return this.drain(maxOperations);
   }
 
-  private async reconcileJobs(maxOperations: number, now: Date): Promise<void> {
-    let offset = 0;
+  private async reconcileJobs(
+    maxOperations: number,
+    now: Date,
+    afterId?: string,
+  ): Promise<string | undefined> {
     let scanned = 0;
     while (scanned < maxOperations) {
       const pageSize = Math.min(100, maxOperations - scanned);
       const jobs = await this.jobRepo.find({
         withDeleted: true,
+        where: afterId ? { _id: MoreThan(afterId) } : undefined,
         take: pageSize,
-        skip: offset,
         order: { _id: 'ASC' },
       });
       const page = jobs.slice(0, pageSize);
-      if (!page.length) break;
+      if (!page.length) return undefined;
       for (const job of page) await this.enqueue(job._id, false, now);
       scanned += page.length;
-      offset += page.length;
-      if (page.length < pageSize) break;
+      if (page.length < pageSize) return undefined;
+      afterId = page[page.length - 1]._id;
     }
+    return afterId;
   }
 
   async enqueue(

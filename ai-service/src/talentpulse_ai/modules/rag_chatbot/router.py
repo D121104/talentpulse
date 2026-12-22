@@ -9,9 +9,12 @@ from talentpulse_ai.agent_foundation.selector import CapabilityImplementationSel
 from talentpulse_ai.core.security import require_scope
 from talentpulse_ai.modules.rag_chatbot.agent import CareerChatAgent
 from talentpulse_ai.modules.rag_chatbot.generation.generator import GenerationService
+from talentpulse_ai.modules.rag_chatbot.intent import IntentService
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     RagGenerateRequest,
     RagGenerateResponse,
+    RagIntentRequest,
+    RagIntentResponse,
     RagRetrieveRequest,
     RagRetrieveResponse,
 )
@@ -19,6 +22,16 @@ from talentpulse_ai.modules.rag_chatbot.service import RetrievalService
 
 router = APIRouter(prefix="/internal/v1/rag", tags=["rag"])
 logger = logging.getLogger("uvicorn.error")
+
+
+@router.post(
+    "/intent",
+    response_model=RagIntentResponse,
+    dependencies=[Depends(require_scope("rag_generate_scope"))],
+)
+def intent(payload: RagIntentRequest, request: Request) -> RagIntentResponse:
+    service = cast(IntentService, request.app.state.intent_service)
+    return service.classify(payload)
 
 
 @router.post(

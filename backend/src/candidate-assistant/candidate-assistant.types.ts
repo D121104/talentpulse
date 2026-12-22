@@ -1,7 +1,7 @@
 export const DEFAULT_AI_LOCALE = 'vi';
 export const AI_LOCALE_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{2,8})?$/;
 
-export enum AiChatSessionMode {
+export enum CandidateAssistantIntent {
   JOB_SEARCH = 'JOB_SEARCH',
   CV_ANALYSIS = 'CV_ANALYSIS',
   CV_JOB_COMPARISON = 'CV_JOB_COMPARISON',
@@ -92,12 +92,13 @@ export interface CandidateAssistantAiRequest {
   clientMessageId: string;
   userId: string;
   sessionId: string;
-  mode: AiChatSessionMode;
   /** Locale requested by the client; omitted by legacy callers. */
   locale?: string;
   message: string;
   history: Array<{ role: AiChatMessageRole; content: string }>;
   jobs: CandidateAssistantJobContext[];
+  loadJobs(ids: readonly string[]): Promise<CandidateAssistantJobContext[]>;
+  selectedJobId?: string;
   cv?: {
     cvId: string;
     contentHash: string;
@@ -116,9 +117,13 @@ export interface CandidateAssistantAiRequest {
 export interface CandidateAssistantAiClient {
   generate(
     request: CandidateAssistantAiRequest,
-    options?: { signal?: AbortSignal },
+    options?: { signal?: AbortSignal; onProgress?: AssistantProgressListener },
   ): Promise<CandidateAssistantResponse>;
 }
+
+export type AssistantProgressListener = (
+  stage: 'routing' | 'retrieving' | 'matching' | 'generating' | 'saving',
+) => void;
 
 export const CANDIDATE_ASSISTANT_AI_CLIENT = Symbol(
   'CANDIDATE_ASSISTANT_AI_CLIENT',

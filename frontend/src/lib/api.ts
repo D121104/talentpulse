@@ -243,6 +243,14 @@ export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
+  return parseResponse<T>(await apiResponse(path, options));
+}
+
+/** Shared authenticated transport for JSON and streaming consumers. */
+export async function apiResponse(
+  path: string,
+  options: RequestOptions = {},
+): Promise<Response> {
   const {
     body,
     accessToken,
@@ -264,7 +272,7 @@ export async function apiRequest<T>(
   if (response.status === 401 && retryAfterRefresh && refreshHandler) {
     const refreshedAccessToken = await refreshHandler();
     if (refreshedAccessToken) {
-      return apiRequest<T>(path, {
+      return apiResponse(path, {
         ...options,
         accessToken: refreshedAccessToken,
         retryAfterRefresh: false,
@@ -272,7 +280,7 @@ export async function apiRequest<T>(
     }
   }
 
-  return parseResponse<T>(response);
+  return response;
 }
 
 export const authApi = {

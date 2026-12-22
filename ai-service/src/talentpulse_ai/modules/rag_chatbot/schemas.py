@@ -34,6 +34,28 @@ class StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+RagIntent = Literal["JOB_SEARCH", "ADVICE", "CV_ANALYSIS", "CV_JOB_COMPARISON"]
+
+
+class RagIntentRequest(StrictModel):
+    normalized_user_message: NormalizedUserMessage
+    recent_history: list[BoundedText] = Field(max_length=20)
+    locale: Annotated[str, Field(min_length=1, max_length=35)]
+    allowed_intents: list[RagIntent] = Field(min_length=2, max_length=4)
+
+    @model_validator(mode="after")
+    def validate_allowed_intents(self) -> RagIntentRequest:
+        if not {"JOB_SEARCH", "ADVICE"}.issubset(self.allowed_intents):
+            raise ValueError("JOB_SEARCH and ADVICE must be allowed")
+        if len(set(self.allowed_intents)) != len(self.allowed_intents):
+            raise ValueError("allowed_intents must be unique")
+        return self
+
+
+class RagIntentResponse(StrictModel):
+    intent: RagIntent
+
+
 class IdentityFields(StrictModel):
     request_id: UuidValue
     trace_id: UuidValue
@@ -196,7 +218,6 @@ class RetrievalEvidence(StrictModel):
         return value
 
 
-RagIntent = Literal["JOB_SEARCH", "CV_ANALYSIS", "CV_JOB_COMPARISON", "ADVICE"]
 
 
 class MatchingComponent(StrictModel):
