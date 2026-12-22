@@ -11,7 +11,6 @@ import { Company } from 'src/companies/entities/company.entity';
 import { Job } from 'src/jobs/entities/job.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
 import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
-import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
 import { CVParseStatus } from 'src/usercvs/cv-parse-status';
 import { UserCvParseProcessor } from 'src/usercvs/cv-parse.processor';
 import { UserCVsService } from 'src/usercvs/usercvs.service';
@@ -729,12 +728,13 @@ integrationDescribe(
         _id: queuePayload.cvMatchResultId,
       });
       expect(processingResponse).toEqual({
-        success: true,
+        success: false,
         matchScore: null,
       });
       expect(persisted).toEqual(
         expect.objectContaining({
-          status: CVProcessingStatus.COMPLETED,
+          status: CVProcessingStatus.FAILED,
+          errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
           cvId: fixture.parsed._id,
           applicationId: application._id,
           jobId: fixture.job._id,
@@ -982,7 +982,7 @@ integrationDescribe(
         data: queuePayload,
         attemptsMade: 0,
       } as any);
-      expect(outcome).toMatchObject({ success: true });
+      expect(outcome).toMatchObject({ success: false });
 
       const jobSourceVersion = getJobSourceVersion(
         fixture.job,
@@ -993,10 +993,31 @@ integrationDescribe(
         10,
         jobSourceVersion,
       );
-      expect(ranked.map((r) => r.onlineCvId)).toContain(onlineCv._id);
-      const matchedRow = ranked.find((r) => r.onlineCvId === onlineCv._id);
-      expect(matchedRow?.cvId).toBeNull();
-      expect(matchedRow?.contentHash).toBe(onlineCvContentHash(onlineCv));
+      expect(ranked.map((r) => r.onlineCvId)).not.toContain(onlineCv._id);
+      const processingStatus = await s.processingService.getProcessingStatus(
+        fixture.job._id,
+      );
+      expect(processingStatus.failed).toBe(1);
+
+      await s.resultRepo.update(
+        { _id: queuePayload.cvMatchResultId },
+        { status: CVProcessingStatus.COMPLETED, errorMessage: null },
+      );
+      await expect(
+        s.processingService.reprocessDegradedCVs(fixture.job._id),
+      ).resolves.toBe(1);
+      expect(s.queued.add).toHaveBeenLastCalledWith(
+        'reprocess-cv',
+        { cvMatchResultId: queuePayload.cvMatchResultId },
+        expect.objectContaining({
+          attempts: 3,
+          jobId: `evidence-retry-${queuePayload.cvMatchResultId}`,
+        }),
+      );
+      const requeued = await s.resultRepo.findOneByOrFail({
+        _id: queuePayload.cvMatchResultId,
+      });
+      expect(requeued.status).toBe(CVProcessingStatus.PENDING);
 
       // Verify PostgreSQL CHECK constraint forbids simultaneous cvId and onlineCvId
       await expect(

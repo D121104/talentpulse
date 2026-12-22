@@ -841,10 +841,12 @@ describe('CVProcessingProcessor', () => {
       data: onlineData,
       attemptsMade: 0,
     } as any);
-    expect(outcome).toEqual({ success: true, matchScore: null });
+    expect(outcome).toEqual({ success: false, matchScore: null });
     expect(setupResult.resultRepo.update.mock.calls.at(-1)[1]).toEqual(
       expect.objectContaining({
         matchScore: 0,
+        errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
+        status: CVProcessingStatus.FAILED,
         compatibility: expect.objectContaining({
           assessment: assessment(null),
         }),

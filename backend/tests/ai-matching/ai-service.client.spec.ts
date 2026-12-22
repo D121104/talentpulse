@@ -284,7 +284,7 @@ describe('AiServiceClient', () => {
 
     await client.matchCv(matchRequest);
 
-    expect(request.mock.calls[0][0].timeout).toBe(30000);
+    expect(request.mock.calls[0][0].timeout).toBe(65000);
   });
 
   it('uses the bounded parser timeout outside local runtimes', async () => {

@@ -1201,6 +1201,7 @@ export class ApplicationsService implements OnModuleInit {
       throw new NotFoundException('Công ty của công việc không tồn tại');
     }
     const currentJobSourceVersion = getJobSourceVersion(job, canonicalCompany);
+    await this.cvProcessingService.reprocessDegradedCVs(jobId);
     const [rankedResults, noConsentApps] = await Promise.all([
       this.cvProcessingService.getRankedCandidates(
         jobId,

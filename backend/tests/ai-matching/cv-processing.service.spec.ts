@@ -76,6 +76,48 @@ describe('automatic matching reconciliation', () => {
 });
 
 describe('CVProcessingService queue payloads', () => {
+  it('requeues previously completed degraded evidence results once', async () => {
+    const result = { _id: 'degraded-result' };
+    const query = {
+      where: jest.fn().mockReturnThis(),
+      andWhere: jest.fn().mockReturnThis(),
+      take: jest.fn().mockReturnThis(),
+      getMany: jest.fn().mockResolvedValue([result]),
+    };
+    const repo = {
+      createQueryBuilder: jest.fn().mockReturnValue(query),
+      update: jest.fn().mockResolvedValue({ affected: 1 }),
+    };
+    const queue = { add: jest.fn().mockResolvedValue(undefined) };
+    const service = new CVProcessingService(repo as never, queue as never);
+
+    await expect(service.reprocessDegradedCVs('job-1')).resolves.toBe(1);
+
+    expect(query.where).toHaveBeenCalledWith('result.jobId = :jobId', {
+      jobId: 'job-1',
+    });
+    expect(query.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining("result.compatibility -> 'assessment'"),
+    );
+    expect(repo.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        _id: 'degraded-result',
+        status: CVProcessingStatus.COMPLETED,
+      }),
+      expect.objectContaining({ status: CVProcessingStatus.PENDING }),
+    );
+    expect(queue.add).toHaveBeenCalledWith(
+      'reprocess-cv',
+      { cvMatchResultId: 'degraded-result' },
+      expect.objectContaining({
+        attempts: 3,
+        jobId: 'evidence-retry-degraded-result',
+        removeOnComplete: true,
+        removeOnFail: true,
+      }),
+    );
+  });
+
   it('reports old completed versions separately as stale rather than current completed', async () => {
     const qb = {
       select: jest.fn().mockReturnThis(),
@@ -132,12 +174,16 @@ describe('CVProcessingService queue payloads', () => {
         status: CVProcessingStatus.COMPLETED,
         scoringVersion,
         normalizationVersion: 'skill-normalization-v2',
-        compatibility: { assessment: {
-          version: 'requirement-evidence-v1', criteria: [],
-          required: { total: 0, met: 0, not_met: 0, unknown: 0 },
-          preferred: { total: 0, met: 0, not_met: 0, unknown: 0 },
-          required_score: null, extraction_degraded: true,
-        } },
+        compatibility: {
+          assessment: {
+            version: 'requirement-evidence-v1',
+            criteria: [],
+            required: { total: 0, met: 0, not_met: 0, unknown: 0 },
+            preferred: { total: 0, met: 0, not_met: 0, unknown: 0 },
+            required_score: null,
+            extraction_degraded: true,
+          },
+        },
       };
       const repo = {
         findOne: jest.fn().mockResolvedValue(existing),
@@ -576,7 +622,11 @@ describe('OnlineCV independent matching queue', () => {
       updatedAt: new Date(0),
       skills: ['NestJS'],
     };
-    const company = { _id: 'company-1', isActive: true, updatedAt: new Date(0) };
+    const company = {
+      _id: 'company-1',
+      isActive: true,
+      updatedAt: new Date(0),
+    };
     const creator = {
       role: Role.HR,
       isPremium: true,

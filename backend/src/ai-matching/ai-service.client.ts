@@ -118,7 +118,7 @@ export class AiServiceClient implements JobIndexingClient {
         '/internal/v1/cv/match',
         request,
         this.scopes.match,
-        30_000,
+        65_000,
         options?.signal,
       ),
       request,

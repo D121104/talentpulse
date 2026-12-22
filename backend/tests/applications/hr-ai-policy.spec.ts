@@ -122,6 +122,7 @@ function rankingHarness(role = Role.HR, advanced = false, company = 'company') {
     explanation: 'Skill gap',
   };
   const cvProcessingService = {
+    reprocessDegradedCVs: jest.fn().mockResolvedValue(0),
     getRankedCandidates: jest.fn().mockResolvedValue([result]),
     getProcessingStatus: jest.fn().mockResolvedValue({
       total: 1,
@@ -245,8 +246,14 @@ describe('HR AI ranking and search boundaries', () => {
   ])(
     'returns score/identity but gates analysis for %s advanced=%s',
     async (role, advanced) => {
-      const { service, user } = rankingHarness(role, advanced);
+      const { service, user, cvProcessingService } = rankingHarness(
+        role,
+        advanced,
+      );
       const response = await service.getAIRankedCandidates('job', 15, user);
+      expect(cvProcessingService.reprocessDegradedCVs).toHaveBeenCalledWith(
+        'job',
+      );
       expect(response.rankedCandidates[0]).toMatchObject({
         candidateId: 'candidate',
         matchScore: 87,
@@ -283,6 +290,7 @@ describe('HR AI ranking and search boundaries', () => {
     await expect(
       service.getAIRankedCandidates('job', 10, user),
     ).rejects.toThrow('không có quyền');
+    expect(cvProcessingService.reprocessDegradedCVs).not.toHaveBeenCalled();
     expect(cvProcessingService.getRankedCandidates).not.toHaveBeenCalled();
   });
 

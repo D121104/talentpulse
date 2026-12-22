@@ -278,7 +278,7 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
 
     // The deterministic provider cannot extract structured requirements: this
     // must remain no-score rather than falling back to the legacy skill score.
-    expect(processResponse).toEqual({ success: true, matchScore: null });
+    expect(processResponse).toEqual({ success: false, matchScore: null });
     expect(matchCv).toHaveBeenCalledWith(
       expect.objectContaining({
         identity: {
@@ -322,6 +322,8 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
     );
     expect(persisted).toEqual(
       expect.objectContaining({
+        status: CVProcessingStatus.FAILED,
+        errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
         matchScore: 0,
         matchedSkills: [],
         missingSkills: [],
@@ -329,17 +331,18 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
         modelVersion: 'unavailable-v1',
         normalizationVersion: 'skill-normalization-v2',
         degraded: true,
-        status: CVProcessingStatus.COMPLETED,
         processedAt: expect.any(Date),
       }),
     );
     expect(persisted.compatibility).toEqual(
       expect.objectContaining({
         assessment: {
-          version: 'requirement-evidence-v1', criteria: [],
+          version: 'requirement-evidence-v1',
+          criteria: [],
           required: { total: 0, met: 0, not_met: 0, unknown: 0 },
           preferred: { total: 0, met: 0, not_met: 0, unknown: 0 },
-          required_score: null, extraction_degraded: true,
+          required_score: null,
+          extraction_degraded: true,
         },
         matchedSkills: [],
         missingRequiredSkills: [],

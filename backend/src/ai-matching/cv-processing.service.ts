@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
-import { FindOptionsWhere, Repository } from 'typeorm';
+import { FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import {
   EVIDENCE_MATCH_SCORING_VERSION,
@@ -588,6 +588,72 @@ export class CVProcessingService {
       `Requeued ${failedResults.length} failed CV processing jobs for Job ${jobId}`,
     );
     return failedResults.length;
+  }
+
+  async reprocessDegradedCVs(jobId: string): Promise<number> {
+    const degradedResults = await this.cvMatchResultRepo
+      .createQueryBuilder('result')
+      .where('result.jobId = :jobId', { jobId })
+      .andWhere('result.status = :status', {
+        status: CVProcessingStatus.COMPLETED,
+      })
+      .andWhere('result.isDeleted = false')
+      .andWhere(
+        `result.compatibility -> 'assessment' ->> 'version' = :version`,
+        { version: EVIDENCE_MATCH_SCORING_VERSION },
+      )
+      .andWhere(
+        `result.compatibility -> 'assessment' ->> 'extraction_degraded' = 'true'`,
+      )
+      .andWhere(`result.errorMessage IS DISTINCT FROM :degradedMarker`, {
+        degradedMarker: 'EVIDENCE_EXTRACTION_DEGRADED',
+      })
+      .take(100)
+      .getMany();
+
+    let queued = 0;
+    for (const result of degradedResults) {
+      const claim = await this.cvMatchResultRepo.update(
+        {
+          _id: result._id,
+          jobId,
+          status: CVProcessingStatus.COMPLETED,
+          isDeleted: false,
+          errorMessage: result.errorMessage ?? IsNull(),
+        },
+        { status: CVProcessingStatus.PENDING, errorMessage: null },
+      );
+      if (!claim.affected) continue;
+
+      try {
+        await this.cvProcessingQueue.add(
+          'reprocess-cv',
+          { cvMatchResultId: result._id },
+          {
+            ...retryOptions,
+            jobId: `evidence-retry-${result._id}`,
+            removeOnComplete: true,
+            removeOnFail: true,
+          },
+        );
+        queued += 1;
+      } catch {
+        await this.cvMatchResultRepo.update(
+          { _id: result._id, status: CVProcessingStatus.PENDING },
+          {
+            status: CVProcessingStatus.COMPLETED,
+            errorMessage: result.errorMessage ?? null,
+          },
+        );
+        this.logger.warn('Failed to enqueue a degraded evidence retry');
+      }
+    }
+
+    if (queued > 0)
+      this.logger.log(
+        `Queued ${queued} previously degraded evidence assessments`,
+      );
+    return queued;
   }
 
   async deleteByApplication(applicationId: string): Promise<void> {

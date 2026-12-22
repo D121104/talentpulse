@@ -434,6 +434,18 @@ export class CandidateAssistantService
       await this.sessionRepo.save(session);
       return { userMessage, assistantMessage: completedAssistant };
     } catch (error) {
+      let handledError = error;
+      if (dto.cvId && user.role !== Role.ADMIN) {
+        try {
+          if (!(await this.consentService.hasValidConsent(user._id)))
+            handledError = new ForbiddenException({
+              code: 'AI_CONSENT_REQUIRED',
+              message: 'Candidate assistant consent is required',
+            });
+        } catch {
+          // Preserve the original provider failure if consent status is unavailable.
+        }
+      }
       const failed = processingAssistant
         ? Object.assign(processingAssistant, {
             status: AiChatMessageStatus.FAILED,
@@ -442,22 +454,22 @@ export class CandidateAssistantService
             generationMetadata: null,
             citations: null,
             filterState: null,
-            errorCode: this.failureCode(error),
+            errorCode: this.failureCode(handledError),
           })
         : null;
       const mayRelease = leaseClaimed ? !leaseLost : !reservation.reused;
       const released = mayRelease
         ? await this.quotaService.release(
             reservation,
-            this.failureCode(error),
+            this.failureCode(handledError),
             failed || undefined,
           )
         : false;
       if (failed && released !== false && released !== true) {
         await this.messageRepo.save(failed);
       }
-      if (error instanceof HttpException) throw error;
-      throw mapCandidateAssistantProviderError(error);
+      if (handledError instanceof HttpException) throw handledError;
+      throw mapCandidateAssistantProviderError(handledError);
     } finally {
       if (leaseHeartbeat) clearInterval(leaseHeartbeat);
       if (callerSignal && abortFromCaller)

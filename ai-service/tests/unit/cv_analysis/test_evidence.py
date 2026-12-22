@@ -1,5 +1,10 @@
 import pytest
 
+from talentpulse_ai.core.exceptions import (
+    ProviderFailure,
+    ProviderFailureDetails,
+    ServiceError,
+)
 from talentpulse_ai.modules.cv_analysis.evidence import EvidenceService
 from talentpulse_ai.modules.cv_analysis.schemas import EvidenceInput, JobProfile
 
@@ -199,6 +204,97 @@ def test_structured_provider_gets_jd_only_and_redacted_contacts():
         JobProfile(),
     )
     assert result.required_score == 1
+
+
+def test_transient_provider_failure_retries_and_logs_only_safe_metadata(caplog):
+    calls = 0
+
+    class Provider:
+        provider_name = "bedrock"
+        model_name = "global.moonshotai.kimi-k3.1"
+        supports_structured_outputs = True
+
+        def generate_structured(self, prompt, schema, timeout=None):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise ProviderFailure(
+                    "private provider body containing CV content",
+                    details=ProviderFailureDetails(
+                        provider="bedrock",
+                        model=self.model_name,
+                        category="timeout",
+                    ),
+                )
+            return {"requirements": [requirement(quote="Required: Python")]}
+
+    result = EvidenceService(Provider()).assess(
+        EvidenceInput(cv_text="Python", jd_text="Required: Python"), JobProfile()
+    )
+
+    assert calls == 2
+    assert result.required_score == 1
+    assert not result.extraction_degraded
+    assert "cv_jd_requirement_extraction_retry" in caplog.text
+    assert "timeout" in caplog.text
+    assert "private provider body" not in caplog.text
+
+
+def test_exhausted_provider_failures_raise_retryable_service_error():
+    calls = 0
+
+    class Provider:
+        provider_name = "bedrock"
+        model_name = "global.moonshotai.kimi-k3.1"
+        supports_structured_outputs = True
+
+        def generate_structured(self, prompt, schema, timeout=None):
+            nonlocal calls
+            calls += 1
+            raise ProviderFailure(
+                "private provider body",
+                details=ProviderFailureDetails(
+                    provider="bedrock",
+                    model=self.model_name,
+                    category="timeout",
+                ),
+            )
+
+    with pytest.raises(ServiceError) as error:
+        EvidenceService(Provider()).assess(
+            EvidenceInput(cv_text="Python", jd_text="Required: Python"), JobProfile()
+        )
+
+    assert calls == 2
+    assert error.value.status_code == 503
+    assert error.value.code == "cv_evidence_extraction_unavailable"
+    assert "private provider body" not in str(error.value)
+
+
+def test_successful_jd_extraction_is_reused_for_other_candidates():
+    calls = 0
+
+    class Provider:
+        provider_name = "bedrock"
+        model_name = "global.moonshotai.kimi-k3.1"
+        supports_structured_outputs = True
+
+        def generate_structured(self, prompt, schema, timeout=None):
+            nonlocal calls
+            calls += 1
+            return {"requirements": [requirement(quote="Required: Python")]}
+
+    service = EvidenceService(Provider())
+    job_text = "Required: Python"
+    first = service.assess(
+        EvidenceInput(cv_text="Python developer", jd_text=job_text), JobProfile()
+    )
+    second = service.assess(EvidenceInput(cv_text="Go developer", jd_text=job_text), JobProfile())
+
+    assert calls == 1
+    assert first.required_score == 1
+    assert second.required_score == 0
+    assert not second.extraction_degraded
 
 
 def test_local_cv_facts_are_reused_and_a_labelled_duration_is_verified():

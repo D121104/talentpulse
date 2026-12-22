@@ -94,7 +94,7 @@ def build_application():
         dimensions=dimensions,
     )
     settings = Settings(
-        environment="demo",
+        environment="test",
         auth_required=True,
         jwt_algorithms=("RS256",),
         jwt_public_key=os.environ["AI_JWT_PUBLIC_KEY"],
@@ -103,7 +103,7 @@ def build_application():
         jwt_subject="talentpulse-backend",
         embedding_provider="cohere",
         vector_store_provider="qdrant",
-        generation_provider="bedrock",
+        generation_provider="deterministic",
         cohere_dimensions=dimensions,
     )
     return create_app(

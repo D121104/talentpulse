@@ -16,7 +16,7 @@ components:
     paths: [analysis.py]
     components: ["#llm-provider-adapters", "#cv-semantic-matcher", "#cv-analysis"]
   cv-requirement-evidence:
-    description: Consent-scoped CV/JD comparison verifies structured JD requirements and computes deterministic coverage using only validated persisted cv_facts when supplied; omitted facts retain the online-CV extraction path. Raw CV prose cannot supplement an explicitly supplied empty facts array.
+    description: Consent-scoped CV/JD comparison extracts and verifies structured JD requirements with bounded provider retries, then computes deterministic coverage using only validated persisted cv_facts when supplied; exhausted provider failures remain retryable instead of persisting empty scores. Omitted facts retain the online-CV extraction path, and raw CV prose cannot supplement an explicitly supplied empty facts array.
     paths: [cv_facts.py, evidence.py, matching.py, schemas.py]
     components: ["#llm-provider-adapters", "#cv-analysis"]
   cv-analysis-endpoints:

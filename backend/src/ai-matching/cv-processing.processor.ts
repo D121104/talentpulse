@@ -648,6 +648,7 @@ export class CVProcessingProcessor {
       const assessment = validateRequirementEvidenceAssessment(
         match.assessment,
       );
+      const assessmentDegraded = assessment.extraction_degraded;
       const update = await this.cvMatchResultRepo.update(
         {
           _id: data.cvMatchResultId,
@@ -673,14 +674,21 @@ export class CVProcessingProcessor {
               ? CURRENT_SKILL_NORMALIZATION_VERSION
               : null,
           degraded: match.degraded,
-          status: CVProcessingStatus.COMPLETED,
+          status: assessmentDegraded
+            ? CVProcessingStatus.FAILED
+            : CVProcessingStatus.COMPLETED,
           processedAt: new Date(),
-          errorMessage: null,
+          errorMessage: assessmentDegraded
+            ? 'EVIDENCE_EXTRACTION_DEGRADED'
+            : null,
         },
       );
       if (!update.affected) return { success: false, stale: true };
       completed = true;
-      return { success: true, matchScore: assessment.required_score };
+      return {
+        success: !assessmentDegraded,
+        matchScore: assessment.required_score,
+      };
     } catch (error) {
       const code =
         error instanceof AiServiceError ? error.code : 'AI_MATCH_FAILED';

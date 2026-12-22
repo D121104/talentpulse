@@ -131,7 +131,9 @@ components:
       Uploaded CV text/OCR is parsed through structured LLM facts with exact
       source quotes, persisted against the parse version behind a private column,
       and reused by matching. HR and candidate-assistant scoring validate those
-      facts before criterion coverage; legacy scores remain separate.
+      facts before criterion coverage; transient provider failures use queue retries,
+      and prior degraded results are requeued once when authorized HR opens rankings.
+      Legacy scores remain separate.
     paths:
       - usercvs/**
       - ai-matching/**
