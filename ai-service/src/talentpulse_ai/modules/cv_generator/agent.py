@@ -164,16 +164,24 @@ def _validate_source_indices(content: CvGenerationContent, request: CvDraftReque
             "The generated CV contains a skill source index that does not match the profile.",
             502,
         )
-    if (
-        len(mapped_job_skill_indices) != len(set(mapped_job_skill_indices))
-        or any(index < 0 or index >= len(job_skills) for index in mapped_job_skill_indices)
-        or (bool(job_skills) and any(not group.job_skill_indices for group in content.skills))
-    ):
-        _log_validation_failure(
-            request,
-            stage="source_indices",
-            reason="target_job_skill_mapping_invalid",
-        )
+    mapping_violations = (
+        (
+            len(mapped_job_skill_indices) != len(set(mapped_job_skill_indices)),
+            "target_job_skill_index_duplicate",
+        ),
+        (
+            any(index < 0 or index >= len(job_skills) for index in mapped_job_skill_indices),
+            "target_job_skill_index_out_of_range",
+        ),
+        (
+            bool(job_skills) and any(not group.job_skill_indices for group in content.skills),
+            "target_job_skill_mapping_missing",
+        ),
+    )
+    reasons = [reason for violated, reason in mapping_violations if violated]
+    if reasons:
+        for reason in reasons:
+            _log_validation_failure(request, stage="source_indices", reason=reason)
         raise ServiceError(
             "cv_generation_output_invalid",
             "The generated CV contains an invalid target-job skill mapping.",

@@ -346,22 +346,36 @@ def test_agent_rejects_duplicate_source_indices() -> None:
         CvGenerationAgent(model).generate_with_review(cv_request())
 
 
-def test_agent_rejects_skill_group_without_job_skill_mapping() -> None:
+@pytest.mark.parametrize(
+    ("indices", "expected_reasons"),
+    [
+        ([], {"target_job_skill_mapping_missing"}),
+        ([99], {"target_job_skill_index_out_of_range"}),
+        ([4], {"target_job_skill_index_duplicate"}),
+        ([-1, -1], {"target_job_skill_index_duplicate", "target_job_skill_index_out_of_range"}),
+    ],
+)
+def test_agent_logs_each_invalid_job_skill_mapping_reason(
+    caplog: pytest.LogCaptureFixture, indices: list[int], expected_reasons: set[str]
+) -> None:
     content = structured_content()
-    content["skills"][0]["job_skill_indices"] = []
-    model = StructuredModel(content)
+    content["skills"][0]["job_skill_indices"] = indices
+    request = cv_request()
 
-    with pytest.raises(ServiceError, match="target-job skill mapping"):
-        CvGenerationAgent(model).generate_with_review(cv_request())
+    with pytest.raises(ServiceError, match="target-job skill mapping") as exc:
+        CvGenerationAgent(StructuredModel(content)).generate_with_review(request)
 
-
-def test_agent_rejects_skill_group_with_unknown_job_skill_index() -> None:
-    content = structured_content()
-    content["skills"][0]["job_skill_indices"] = [99]
-    model = StructuredModel(content)
-
-    with pytest.raises(ServiceError, match="target-job skill mapping"):
-        CvGenerationAgent(model).generate_with_review(cv_request())
+    assert exc.value.code == "cv_generation_output_invalid"
+    assert exc.value.status_code == 502
+    logs = [
+        record.getMessage()
+        for record in caplog.records
+        if record.getMessage().startswith("cv_generation_validation_failure ")
+    ]
+    assert len(logs) == len(expected_reasons)
+    assert {line.split(" reason=")[1] for line in logs} == expected_reasons
+    attempt_marker = f"operation_attempt_id={request.identity.operation_attempt_id}"
+    assert all(attempt_marker in line for line in logs)
 
 
 def test_agent_rejects_schema_valid_response_without_reviewable_content() -> None:
