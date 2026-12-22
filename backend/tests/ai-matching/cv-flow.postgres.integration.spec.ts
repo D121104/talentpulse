@@ -678,7 +678,7 @@ integrationDescribe(
       });
       expect(processingResponse).toEqual({
         success: true,
-        matchScore: persisted.matchScore,
+        matchScore: null,
       });
       expect(persisted).toEqual(
         expect.objectContaining({
@@ -689,25 +689,28 @@ integrationDescribe(
           contentHash: fixture.parsed.contentHash,
           jobSourceVersion: queuePayload.jobSourceVersion,
           matchScore: expect.any(Number),
-          matchedSkills: ['TypeScript', 'PostgreSQL'],
+          matchedSkills: [],
           missingSkills: [],
-          scoringVersion: 'cv-job-match-v3',
-          modelVersion: 'deterministic-v1',
+          scoringVersion: 'requirement-evidence-v1',
+          modelVersion: 'unavailable-v1',
           normalizationVersion: 'skill-normalization-v2',
-          degraded: false,
-          components: expect.objectContaining({
-            semantic: expect.objectContaining({ available: true }),
-            skills: expect.objectContaining({ score: 1, available: true }),
-          }),
+          degraded: true,
+          components: {},
           compatibility: expect.objectContaining({
-            matchedSkills: ['TypeScript', 'PostgreSQL'],
+            assessment: expect.objectContaining({
+              version: 'requirement-evidence-v1',
+              criteria: [],
+              required_score: null,
+              extraction_degraded: true,
+            }),
+            matchedSkills: [],
             missingRequiredSkills: [],
-            semanticComponentVersion: 'deterministic-v1',
+            semanticComponentVersion: 'unavailable-v1',
           }),
         }),
       );
-      expect(persisted.matchScore).toBeGreaterThan(0);
-      expect(persisted.matchScore).toBeLessThanOrEqual(1);
+      // Storage keeps its numeric sentinel; the assessment is authoritative.
+      expect(persisted.matchScore).toBe(0);
       expect(persisted.explanation).not.toContain(
         'Canonical synthetic job description',
       );

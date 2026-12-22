@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import CandidateNarrative from './CandidateNarrative';
+import MatchingAnalysis from './MatchingAnalysis';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -173,6 +174,16 @@ const getApplicationAiBadgeMeta = (
   const score = app.aiScore;
   const displayStatus = resolveApplicationAiScoreStatus(app);
   const percentText = getApplicationAiPercent(score);
+  if (displayStatus === 'COMPLETED' && score?.scoreKind !== 'requirement-evidence-v1') return {
+    label: 'AI legacy', percentText: null,
+    className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    title: 'Kết quả cũ, không so sánh với đối chiếu bằng chứng theo yêu cầu.',
+  };
+  if (displayStatus === 'COMPLETED' && percentText === null) return {
+    label: 'Chưa đủ dữ liệu', percentText: null,
+    className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
+    title: 'Chưa đủ dữ liệu để tính điểm theo yêu cầu bắt buộc.',
+  };
   if (displayStatus === 'COMPLETED' && percentText !== null) {
     const pct = Math.round((score?.overallScore || 0) * 100);
     if (pct >= 75) {
@@ -181,7 +192,7 @@ const getApplicationAiBadgeMeta = (
         percentText,
         className:
           'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300',
-        title: `Mức độ phù hợp giữa CV và tin tuyển dụng đạt ${percentText}`,
+        title: `CV đã chứng minh ${percentText} yêu cầu bắt buộc. Cần người tuyển dụng kiểm tra lại bằng chứng.`,
       };
     }
     if (pct >= 50) {
@@ -190,7 +201,7 @@ const getApplicationAiBadgeMeta = (
         percentText,
         className:
           'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/80 dark:bg-indigo-950/60 dark:text-indigo-300',
-        title: `Mức độ phù hợp giữa CV và tin tuyển dụng đạt ${percentText}`,
+        title: `CV đã chứng minh ${percentText} yêu cầu bắt buộc. Cần người tuyển dụng kiểm tra lại bằng chứng.`,
       };
     }
     return {
@@ -198,7 +209,7 @@ const getApplicationAiBadgeMeta = (
       percentText,
       className:
         'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300',
-      title: `Mức độ phù hợp giữa CV và tin tuyển dụng đạt ${percentText}`,
+      title: `CV đã chứng minh ${percentText} yêu cầu bắt buộc. Cần người tuyển dụng kiểm tra lại bằng chứng.`,
     };
   }
 
@@ -615,7 +626,7 @@ export function CandidateManagementTab({
   };
 
   const handleOpenRankedCandidateDetail = async (
-    candidate: Pick<NoConsentCandidateItem, 'applicationId'> & { matchScore?: number },
+    candidate: Pick<NoConsentCandidateItem, 'applicationId'> & { matchScore?: number | null; scoreKind?: 'requirement-evidence-v1' | 'legacy' },
   ) => {
     const existing = applications.find((item) => item._id === candidate.applicationId);
     if (existing) {
@@ -630,7 +641,7 @@ export function CandidateManagementTab({
         typeof candidate.matchScore === 'number' && !fetched.aiScore
           ? {
               ...fetched,
-              aiScore: { status: 'COMPLETED', overallScore: candidate.matchScore },
+              aiScore: { status: 'COMPLETED', overallScore: candidate.matchScore, scoreKind: candidate.scoreKind },
             }
           : fetched;
       closeRanking();
@@ -1525,7 +1536,7 @@ export function CandidateManagementTab({
                 ) : aiRankingData?.rankedCandidates && aiRankingData.rankedCandidates.length > 0 ? (
                   <div className="space-y-3.5 max-h-[60vh] overflow-y-auto pr-1">
                     {aiRankingData.rankedCandidates.map((candidate, idx) => {
-                      const scoreText = analysisPercent(candidate.matchScore);
+                      const scoreText = candidate.scoreKind === 'requirement-evidence-v1' ? analysisPercent(candidate.matchScore) : null;
                       const scoreNumeric = Math.max(0, Math.min(100, Math.round((candidate.matchScore || 0) * 100)));
                       const semanticStat = analysisComponent(candidate.aiAnalysis?.components?.semantic);
                       const skillsStat = analysisComponent(candidate.aiAnalysis?.components?.skills);
@@ -1547,7 +1558,7 @@ export function CandidateManagementTab({
                                     : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
                                 }`}
                               >
-                                #{idx + 1}
+                                  {candidate.scoreKind === 'requirement-evidence-v1' && scoreText ? `#${idx + 1}` : '·'}
                               </span>
                               <div className="h-9 w-9 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-xs shrink-0 overflow-hidden border border-primary/20">
                                 {candidate.candidateAvatar ? (
@@ -1578,7 +1589,7 @@ export function CandidateManagementTab({
                             <div className="flex items-center gap-2.5 shrink-0">
                               <div className="text-right">
                                 <span className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
-                                  {scoreText ?? t('employer.candidatesTab.analysis.unavailable')} {t('employer.candidatesTab.aiMatchScore')}
+                                  {candidate.scoreKind !== 'requirement-evidence-v1' ? 'Kết quả cũ (legacy)' : scoreText ? `${scoreText} yêu cầu bắt buộc đã chứng minh` : 'Chưa đủ dữ liệu để tính điểm'}
                                 </span>
                               </div>
                               <button
@@ -1603,7 +1614,7 @@ export function CandidateManagementTab({
                           </div>
 
                           {/* Overall score meter */}
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700">
+                          {scoreText !== null && <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80 dark:bg-slate-700">
                             <div
                               className={`h-full rounded-full transition-all ${
                                 scoreNumeric >= 75
@@ -1614,10 +1625,10 @@ export function CandidateManagementTab({
                               }`}
                               style={{ width: `${scoreNumeric}%` }}
                             />
-                          </div>
+                          </div>}
 
                           {/* Component metrics & skills breakdown for Premium HR */}
-                          {candidate.analysisAvailable && (
+                          {candidate.analysisAvailable && candidate.scoreKind !== 'requirement-evidence-v1' && (
                             <div className="space-y-2">
                               {candidate.aiAnalysis && (
                                 <div className="grid grid-cols-3 gap-2 text-xs">
@@ -1672,7 +1683,7 @@ export function CandidateManagementTab({
                               <p>{t('employer.candidatesTab.aiAnalysisLocked')}</p>
                               {onNavigateTab && <button type="button" onClick={() => { closeRanking(); onNavigateTab('premium'); }} className="mt-2 font-bold text-primary underline">{t('employer.searchCvTab.upgradeAdvanced')}</button>}
                             </div>
-                          ) : candidate.analysisVersionKey && accessToken ? <CandidateNarrative
+                          ) : candidate.scoreKind === 'requirement-evidence-v1' ? <MatchingAnalysis candidate={candidate} /> : candidate.analysisVersionKey && accessToken ? <CandidateNarrative
                             key={`${aiRankingData.jobId}/${candidate.applicationId}/${candidate.analysisVersionKey}/${locale}`}
                             jobId={aiRankingData.jobId} applicationId={candidate.applicationId}
                             version={candidate.analysisVersionKey} locale={locale} accessToken={accessToken}

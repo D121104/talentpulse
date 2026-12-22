@@ -315,6 +315,7 @@ export interface ApplicationItem {
   _id: string;
   aiRankingConsentGranted?: boolean | null;
   aiScore?: {
+    scoreKind?: 'requirement-evidence-v1' | 'legacy';
     status: 'COMPLETED' | 'PENDING' | 'PROCESSING' | 'FAILED' | 'MISSING' | 'STALE' | 'UNAVAILABLE';
     overallScore: number | null;
   } | null;
@@ -372,6 +373,7 @@ export interface MatchingAnalysisComponent {
 }
 
 export interface HRMatchingAnalysis {
+  assessment?: import('../components/RequirementEvidence').RequirementEvidenceAssessment | null;
   source: 'persisted_cv_match_result';
   textLocale: 'en' | 'und';
   components: Record<'semantic' | 'skills' | 'experience', MatchingAnalysisComponent>;
@@ -400,6 +402,7 @@ export interface NoConsentCandidateItem {
 }
 
 export interface AIRankedCandidate {
+  scoreKind?: 'requirement-evidence-v1' | 'legacy';
   analysisVersionKey?: string;
   applicationId: string;
   candidateId: string;
@@ -409,7 +412,7 @@ export interface AIRankedCandidate {
   cvId: string;
   cvTitle: string;
   cvUrl: string;
-  matchScore: number;
+  matchScore: number | null;
   analysisAvailable: boolean;
   aiAnalysis?: HRMatchingAnalysis;
   matchedSkills: string[];
@@ -432,6 +435,7 @@ export interface CandidatePublicItem {
   companyMatchScore?: number | null;
   matchedKeywords?: string[];
   aiScore?: {
+    scoreKind?: 'requirement-evidence-v1' | 'legacy';
     status: 'COMPLETED' | 'PENDING' | 'PROCESSING' | 'FAILED' | 'STALE' | 'MISSING' | 'UNAVAILABLE';
     overallScore: number | null;
   };

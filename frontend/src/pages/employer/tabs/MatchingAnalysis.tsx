@@ -1,14 +1,16 @@
 import { useTranslation } from 'react-i18next';
 import type { AIRankedCandidate } from '../../../lib/employerApi';
 import { analysisComponent, analysisTexts } from '../../../lib/hrMatchingAnalysis';
+import RequirementEvidence, { isRequirementEvidence } from '../../../components/RequirementEvidence';
 
 export default function MatchingAnalysis({ candidate }: { candidate: AIRankedCandidate }) {
   const { t } = useTranslation();
   const label = (key: string) => t(`employer.candidatesTab.analysis.${key}`);
   if (!candidate.analysisAvailable) return null;
   const analysis = candidate.aiAnalysis;
+  if (isRequirementEvidence(analysis?.assessment)) return <RequirementEvidence assessment={analysis.assessment} />;
   if (analysis?.versions?.scoring !== 'cv-job-match-v3' || analysis?.versions?.normalization !== 'skill-normalization-v2') {
-    return <p role="status" className="text-xs text-amber-700 dark:text-amber-300">{t('employer.searchCvTab.scoreStates.STALE')}</p>;
+    return <p role="status" className="text-xs text-amber-700 dark:text-amber-300">Kết quả cũ (legacy), chưa có đối chiếu bằng chứng theo yêu cầu.</p>;
   }
   const list = (key: string, value: unknown) => {
     const items = analysisTexts(value);

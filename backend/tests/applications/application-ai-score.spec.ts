@@ -80,6 +80,39 @@ function harness() {
 }
 
 describe('Application list AI score reporting', () => {
+  it.each([null, 0, 1])(
+    'reports evidence coverage %s instead of the legacy storage score without disclosing excerpts',
+    async (requiredScore) => {
+      const h = harness();
+      const counts = { total: 0, met: 0, not_met: 0, unknown: 0 };
+      const criteria = requiredScore === null ? [] : [{
+        id: 'r1', label: 'TypeScript required', priority: 'required',
+        status: requiredScore === 1 ? 'met' : 'unknown',
+        jd_excerpt: 'TypeScript required',
+        cv_excerpt: requiredScore === 1 ? 'private TypeScript experience' : null,
+      }];
+      Object.assign(h.result, {
+        scoringVersion: 'requirement-evidence-v1',
+        matchScore: 0.82,
+        compatibility: { assessment: {
+          version: 'requirement-evidence-v1', criteria,
+          required: requiredScore === null ? counts : {
+            total: 1, met: requiredScore, not_met: 0, unknown: 1 - requiredScore,
+          },
+          preferred: counts, required_score: requiredScore,
+          extraction_degraded: requiredScore === null,
+        } },
+      });
+      const response = await h.service.findAll({}, h.user);
+      expect(response.result[0].aiScore).toEqual({
+        status: 'COMPLETED', scoreKind: 'requirement-evidence-v1',
+        overallScore: requiredScore,
+      });
+      expect(JSON.stringify(response)).not.toContain('private');
+      expect(response.result[0].aiScore).not.toHaveProperty('assessment');
+    },
+  );
+
   it.each(['cv-job-match-v2', '', null])(
     'marks historical scoring version %s stale even with unchanged hashes',
     async (version) => {
@@ -104,6 +137,7 @@ describe('Application list AI score reporting', () => {
       expect(response.result[0].aiScore).toEqual({
         status: 'COMPLETED',
         overallScore: 0,
+        scoreKind: 'legacy',
       });
       expect(response.result[0]).not.toHaveProperty('user');
       expect(response.result[0]).not.toHaveProperty('cv');
@@ -164,6 +198,7 @@ describe('Application list AI score reporting', () => {
     expect(response.result[0].aiScore).toEqual({
       status: expected,
       overallScore: null,
+      ...(state === 'FAILED' ? { scoreKind: 'legacy' } : {}),
     });
   });
 
@@ -230,6 +265,7 @@ describe('Application list AI score reporting', () => {
     expect(response.result[0].aiScore).toEqual({
       status: 'COMPLETED',
       overallScore: 0.82,
+      scoreKind: 'legacy',
     });
   });
 
@@ -289,6 +325,7 @@ describe('Application list AI score reporting', () => {
       expect(response.result[0].aiScore).toEqual({
         status: 'COMPLETED',
         overallScore: 0,
+        scoreKind: 'legacy',
       });
       const selection = h.scores.find.mock.calls[0][0].select;
       expect(selection).not.toHaveProperty('explanation');
@@ -372,6 +409,7 @@ describe('Application list AI score reporting', () => {
     expect(freshResponse.result[0].aiScore).toEqual({
       status: 'COMPLETED',
       overallScore: 88,
+      scoreKind: 'legacy',
     });
 
     onlineCv.skills = ['TypeScript', 'NestJS', 'Kubernetes'];

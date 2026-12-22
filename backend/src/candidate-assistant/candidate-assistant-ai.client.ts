@@ -3,15 +3,16 @@ import { createHash } from 'crypto';
 import {
   AiServiceClient,
   AiServiceError,
+  minimizeMatchEvidenceText,
 } from 'src/ai-matching/ai-service.client';
 import {
   AI_LOCALE_PATTERN,
   DEFAULT_AI_LOCALE,
   CandidateAssistantAiClient,
   CandidateAssistantAiRequest,
+  CandidateAssistantBlock,
   CandidateAssistantCitation,
   CandidateAssistantResponse,
-  CandidateAssistantBlock,
   CandidateAssistantIntent,
   AssistantProgressListener,
   generationMetadata,
@@ -37,21 +38,6 @@ const CLAIM_TYPES = new Set([
 ]);
 
 type RecordValue = Record<string, unknown>;
-type GenerationMatchingEvidence = Pick<
-  MatchResponse,
-  | 'cv_id'
-  | 'job_id'
-  | 'overall_score'
-  | 'components'
-  | 'matched_skills'
-  | 'missing_required_skills'
-  | 'strengths'
-  | 'gaps'
-  | 'explanation'
-  | 'degraded'
-  | 'scoring_version'
-  | 'semantic_component_version'
->;
 
 type RetrievalItem = {
   job_id: string;
@@ -242,9 +228,35 @@ export class CandidateAssistantAiServiceClient
         (allowed) => allowed === decision.intent,
       );
       if (!intent) invalidResponse();
-      const useCv =
-        intent === CandidateAssistantIntent.CV_ANALYSIS ||
-        intent === CandidateAssistantIntent.CV_JOB_COMPARISON;
+      if (intent === CandidateAssistantIntent.CV_JOB_COMPARISON) {
+        if (!request.cv || !attachedJob || !request.consentVersion)
+          invalidResponse();
+        const [job] = await request.loadJobs([attachedJob.id]);
+        options?.signal?.throwIfAborted();
+        if (!job || job.id !== attachedJob.id) invalidResponse();
+        options?.onProgress?.('matching');
+        const match = await this.aiServiceClient.matchCv(
+          this.toMatchRequest(
+            request.cv,
+            job,
+            {
+              request_id: identity.request_id,
+              trace_id: identity.trace_id,
+              operation_attempt_id: identity.operation_attempt_id,
+            },
+            locale,
+          ),
+          transportOptions,
+        );
+        if (
+          !match?.assessment ||
+          match.cv_id !== request.cv.cvId ||
+          match.job_id !== job.id
+        )
+          invalidResponse();
+        return this.comparisonResponse(match, job, filterState, locale);
+      }
+      const useCv = intent === CandidateAssistantIntent.CV_ANALYSIS;
       request = {
         ...request,
         cv: useCv ? request.cv : undefined,
@@ -269,19 +281,10 @@ export class CandidateAssistantAiServiceClient
         identity.request_id,
         identity.trace_id,
       );
-      const comparisonJobId =
-        intent === CandidateAssistantIntent.CV_JOB_COMPARISON
-          ? attachedJob?.id
-          : undefined;
       const rankedResults = [...retrieved.results].sort(
         (a, b) => a.rank - b.rank,
       );
-      const jobIds = [
-        ...new Set([
-          ...(comparisonJobId ? [comparisonJobId] : []),
-          ...rankedResults.map((item) => item.job_id),
-        ]),
-      ];
+      const jobIds = [...new Set(rankedResults.map((item) => item.job_id))];
       options?.signal?.throwIfAborted();
       const jobsById = new Map(
         (jobIds.length ? await request.loadJobs(jobIds) : []).map((job) => [
@@ -290,18 +293,10 @@ export class CandidateAssistantAiServiceClient
         ]),
       );
       options?.signal?.throwIfAborted();
-      const selectedJob = comparisonJobId
-        ? jobsById.get(comparisonJobId)
-        : undefined;
-      if (comparisonJobId && !selectedJob) invalidResponse();
-      const activeJobs = jobIds.flatMap((id) => {
+      const contextJobs = jobIds.flatMap((id) => {
         const job = jobsById.get(id);
         return job ? [job] : [];
       });
-      // The explicitly selected comparison job is first and may be outside Qdrant's top 20.
-      const contextJobs = comparisonJobId
-        ? activeJobs.slice(0, policy.max_candidates)
-        : activeJobs;
       const allowedJobIds = new Set(contextJobs.map((job) => job.id));
       const retrievalEvidence = rankedResults
         .filter((item) => allowedJobIds.has(item.job_id))
@@ -311,18 +306,6 @@ export class CandidateAssistantAiServiceClient
           score: item.score,
           citation_key: `job:${item.job_id}`,
         }));
-      if (
-        selectedJob &&
-        !retrievalEvidence.some((item) => item.job_id === selectedJob.id)
-      ) {
-        retrievalEvidence.push({
-          job_id: selectedJob.id,
-          rank: retrievalEvidence.length + 1,
-          score: 1,
-          citation_key: `job:${selectedJob.id}`,
-        });
-      }
-
       const citationJobIds = new Map<string, string>();
       for (const evidence of retrievalEvidence) {
         if (!allowedJobIds.has(evidence.job_id)) invalidResponse();
@@ -330,33 +313,6 @@ export class CandidateAssistantAiServiceClient
         if (previousJobId && previousJobId !== evidence.job_id)
           invalidResponse();
         citationJobIds.set(evidence.citation_key, evidence.job_id);
-      }
-      let matchingEvidence: GenerationMatchingEvidence | null = null;
-      if (selectedJob && request.cv) {
-        options?.onProgress?.('matching');
-        const comparison = await this.aiServiceClient.matchCv(
-          this.toMatchRequest(
-            request.cv,
-            selectedJob,
-            {
-              request_id: request.requestId,
-              trace_id: request.traceId,
-              operation_attempt_id: request.operationAttemptId,
-            },
-            locale,
-          ),
-          transportOptions,
-        );
-        if (
-          !comparison ||
-          comparison.cv_id !== request.cv.cvId ||
-          comparison.job_id !== selectedJob.id
-        )
-          invalidResponse();
-        // The assistant generation contract predates cv-match-v1. Keep its
-        // allowlisted matching evidence shape while the nested match call uses
-        // the strict provenance contract above; no raw CV/JD data is copied.
-        matchingEvidence = this.toGenerationMatchingEvidence(comparison);
       }
       options?.onProgress?.('generating');
       const generated = await this.aiServiceClient.generateRag(
@@ -396,14 +352,14 @@ export class CandidateAssistantAiServiceClient
             end_date: null,
           })),
           retrieval_evidence: retrievalEvidence,
-          matching_evidence: matchingEvidence,
+          matching_evidence: null,
           explicit_filters: explicitFilters,
           policy,
           consent_version: request.cv ? request.consentVersion : null,
         },
         transportOptions,
       );
-      const response = this.toResponse(
+      return this.toResponse(
         generated,
         request,
         contextJobs,
@@ -412,13 +368,6 @@ export class CandidateAssistantAiServiceClient
         identity,
         filterState,
       );
-      if (matchingEvidence) {
-        response.blocks = [
-          this.toDeterministicMatchBlock(matchingEvidence),
-          ...response.blocks.filter((block) => block.type !== 'MATCH_RESULT'),
-        ].slice(0, 20);
-      }
-      return response;
     } catch (error) {
       throw this.mapError(error);
     }
@@ -632,56 +581,37 @@ export class CandidateAssistantAiServiceClient
     };
   }
 
-  private toGenerationMatchingEvidence(
+  private comparisonResponse(
     match: MatchResponse,
-  ): GenerationMatchingEvidence {
+    job: CandidateAssistantAiRequest['jobs'][number],
+    filterState: RecordValue,
+    locale: string,
+  ): CandidateAssistantResponse {
+    const assessment = match.assessment;
+    if (!assessment) invalidResponse();
+    const { required, required_score, extraction_degraded } = assessment;
+    const vi = locale.toLowerCase().split('-')[0] === 'vi';
+    const text = extraction_degraded
+      ? vi
+        ? 'Chưa thể xác minh đầy đủ các yêu cầu của công việc nên không hiển thị điểm.'
+        : 'The job requirements could not be fully verified, so no score is shown.'
+      : required_score === null
+      ? vi
+        ? 'Không có yêu cầu bắt buộc đủ rõ để tính điểm.'
+        : 'There are no clear required criteria to score.'
+      : vi
+      ? `CV đã chứng minh ${required.met}/${required.total} yêu cầu bắt buộc. Chưa đạt: ${required.not_met}. Chưa đủ bằng chứng: ${required.unknown}.`
+      : `The CV demonstrates ${required.met}/${required.total} required criteria. Not met: ${required.not_met}. Insufficient evidence: ${required.unknown}.`;
     return {
-      cv_id: match.cv_id,
-      job_id: match.job_id,
-      overall_score: match.overall_score,
-      components: match.components,
-      matched_skills: match.matched_skills,
-      missing_required_skills: match.missing_required_skills,
-      strengths: match.strengths,
-      gaps: match.gaps,
-      explanation: match.explanation,
-      degraded: match.degraded,
-      scoring_version: match.scoring_version,
-      semantic_component_version: match.semantic_component_version,
-    };
-  }
-
-  private toDeterministicMatchBlock(
-    match: GenerationMatchingEvidence,
-  ): CandidateAssistantBlock {
-    const components = Object.fromEntries(
-      Object.entries(match.components)
-        .slice(0, 20)
-        .map(([name, component]) => [
-          name.slice(0, 80),
-          {
-            score: component.score,
-            weight: component.weight,
-            available: component.available,
-            evidence: component.evidence.slice(0, 20),
-          },
-        ]),
-    );
-    return {
-      type: 'MATCH_RESULT',
-      data: {
-        cv_id: match.cv_id,
-        job_id: match.job_id,
-        overall_score: match.overall_score,
-        components,
-        matched_skills: match.matched_skills.slice(0, 30),
-        missing_required_skills: match.missing_required_skills.slice(0, 30),
-        strengths: match.strengths.slice(0, 20),
-        gaps: match.gaps.slice(0, 20),
-        degraded: match.degraded,
-        scoring_version: match.scoring_version,
-        semantic_component_version: match.semantic_component_version,
-      },
+      blocks: [
+        {
+          type: 'MATCH_RESULT',
+          data: { cv_id: match.cv_id, job_id: job.id, assessment },
+        },
+        { type: 'INFERENCE', text },
+      ],
+      citations: [{ sourceId: job.id, sourceType: 'JOB', label: job.title }],
+      filterState,
     };
   }
 
@@ -733,13 +663,17 @@ export class CandidateAssistantAiServiceClient
         work_modes: [],
       },
       job: {
-        required_skills: job.skills.slice(0, 200),
+        required_skills: [],
         preferred_skills: [],
         min_years_experience: null,
         max_years_experience: null,
         level: this.matchLevel(job.level),
         location: job.location,
         work_modes: [],
+      },
+      evidence_input: {
+        cv_text: minimizeMatchEvidenceText(cv.sanitizedText),
+        jd_text: minimizeMatchEvidenceText(job.description ?? ''),
       },
     };
   }

@@ -1,7 +1,9 @@
 import {
   applicationAiScore,
   mapHRMatchingAnalysis,
+  persistedEvidenceAssessment,
 } from 'src/ai-matching/hr-matching-analysis';
+import { EVIDENCE_MATCH_SCORING_VERSION } from 'src/ai-matching/matching-versions';
 import {
   BadRequestException,
   ConflictException,
@@ -555,6 +557,7 @@ export class ApplicationsService implements OnModuleInit {
         jobSourceVersion: true,
         scoringVersion: true,
         normalizationVersion: true,
+        compatibility: true,
       },
     });
     const byApplication = new Map(results.map((r) => [r.applicationId, r]));
@@ -598,17 +601,17 @@ export class ApplicationsService implements OnModuleInit {
               : [],
           }
         : app.onlineCv && onlineFields
-          ? {
-              _id: app.onlineCv._id,
-              url: app.onlineCv.pdfUrl || '',
-              title: onlineFields.title,
-              fileType: 'online',
-              skills: onlineFields.skills,
-              education: onlineFields.education,
-              experience: onlineFields.experience,
-              certificates: onlineFields.certificates,
-            }
-          : (app.cvId ?? app.onlineCvId ?? null),
+        ? {
+            _id: app.onlineCv._id,
+            url: app.onlineCv.pdfUrl || '',
+            title: onlineFields.title,
+            fileType: 'online',
+            skills: onlineFields.skills,
+            education: onlineFields.education,
+            experience: onlineFields.experience,
+            certificates: onlineFields.certificates,
+          }
+        : app.cvId ?? app.onlineCvId ?? null,
       userId: app.user
         ? {
             _id: app.user._id,
@@ -988,9 +991,7 @@ export class ApplicationsService implements OnModuleInit {
     // Ownership check
     const isOwner = application.userId === user._id;
     if (!isOwner && user.role !== Role.ADMIN) {
-      throw new ForbiddenException(
-        'Bạn không có quyền rút đơn ứng tuyển này.',
-      );
+      throw new ForbiddenException('Bạn không có quyền rút đơn ứng tuyển này.');
     }
 
     // Optimistic lock check
@@ -1081,15 +1082,20 @@ export class ApplicationsService implements OnModuleInit {
     }
 
     // If candidate calls delete and it is still PENDING, treat as proper withdrawal
-    if (application.userId === user._id && application.status === ApplicationStatus.PENDING) {
-      return await this.withdraw(id, { reason: 'Ứng viên hủy đơn ứng tuyển' }, user);
+    if (
+      application.userId === user._id &&
+      application.status === ApplicationStatus.PENDING
+    ) {
+      return await this.withdraw(
+        id,
+        { reason: 'Ứng viên hủy đơn ứng tuyển' },
+        user,
+      );
     }
 
     // Only Admin can hard soft-delete non-pending or other user's application
     if (user.role !== Role.ADMIN) {
-      throw new ForbiddenException(
-        'Bạn không có quyền xóa đơn ứng tuyển này.',
-      );
+      throw new ForbiddenException('Bạn không có quyền xóa đơn ứng tuyển này.');
     }
 
     await this.applicationRepo.update(id, {
@@ -1213,6 +1219,9 @@ export class ApplicationsService implements OnModuleInit {
           ? extractOnlineCvStructuredFields(onlineCvInfo)
           : null;
         const appInfo = result.application;
+        const evidenceVersion =
+          result.scoringVersion === EVIDENCE_MATCH_SCORING_VERSION;
+        const assessment = persistedEvidenceAssessment(result);
 
         return {
           applicationId: appInfo?._id || result.applicationId || '',
@@ -1224,7 +1233,12 @@ export class ApplicationsService implements OnModuleInit {
           ...(onlineCvInfo ? { onlineCvId: onlineCvInfo._id } : {}),
           cvTitle: cvInfo?.title || onlineFields?.title || 'CV',
           cvUrl: cvInfo?.url || onlineCvInfo?.pdfUrl || '',
-          matchScore: result.matchScore,
+          matchScore: evidenceVersion
+            ? assessment?.required_score ?? null
+            : result.matchScore,
+          scoreKind: evidenceVersion
+            ? EVIDENCE_MATCH_SCORING_VERSION
+            : 'legacy',
           matchedSkills: entitlements.limits.canViewCandidateAiAnalysis
             ? result.matchedSkills || []
             : [],
@@ -1381,6 +1395,55 @@ export class ApplicationsService implements OnModuleInit {
         AI_CV_CONSENT_ERROR_MESSAGES.INVALID_CONSENT,
       );
     }
+    const assessment = persistedEvidenceAssessment(result);
+    if (result.scoringVersion === EVIDENCE_MATCH_SCORING_VERSION && !assessment)
+      throw new ConflictException('Analysis is no longer current');
+    if (assessment) {
+      await snapshot();
+      const vi = dto.locale === 'vi';
+      return {
+        assessment,
+        scoreKind: 'requirement-evidence-v1',
+        analysisVersionKey: dto.analysisVersionKey,
+        locale: dto.locale,
+        source: 'deterministic_fallback',
+        fallbackReason: null,
+        narrativeVersion: 'match-narrative-v1',
+        analysis: {
+          summary: {
+            text:
+              assessment.required_score === null
+                ? vi
+                  ? 'Chưa đủ bằng chứng để tính tỷ lệ đáp ứng yêu cầu bắt buộc.'
+                  : 'Insufficient evidence to calculate required requirement coverage.'
+                : vi
+                ? `Có bằng chứng đáp ứng ${assessment.required.met}/${assessment.required.total} yêu cầu bắt buộc.`
+                : `Evidence supports ${assessment.required.met}/${assessment.required.total} required requirements.`,
+            evidence: [],
+          },
+          strengths: assessment.criteria
+            .filter((row) => row.status === 'met')
+            .map((row) => ({ text: row.label, evidence: [row.id] })),
+          pointsToVerify: assessment.criteria
+            .filter((row) => row.status !== 'met')
+            .map((row) => ({
+              text: `${row.label} — ${
+                row.status === 'unknown'
+                  ? vi
+                    ? 'Chưa đủ bằng chứng'
+                    : 'Insufficient evidence'
+                  : vi
+                  ? 'Chưa đáp ứng'
+                  : 'Not met'
+              }`,
+              evidence: [row.id],
+            })),
+        },
+        evidenceLabels: Object.fromEntries(
+          assessment.criteria.map((row) => [row.id, row.label]),
+        ),
+      };
+    }
     const request: NarrativeRequest = {
       identity: {
         request_id: randomUUID(),
@@ -1451,6 +1514,7 @@ export class ApplicationsService implements OnModuleInit {
     });
     return {
       analysisVersionKey: dto.analysisVersionKey,
+      scoreKind: 'legacy',
       locale: dto.locale,
       source: fallbackReason
         ? ('deterministic_fallback' as const)
@@ -1633,15 +1697,15 @@ export class ApplicationsService implements OnModuleInit {
             fileType: app.cv.fileType,
           }
         : app.onlineCv && onlineFields
-          ? {
-              _id: app.onlineCv._id,
-              title: onlineFields.title,
-              skills: cvSkills,
-              education: cvEducation,
-              certificates: cvCertificates,
-              fileType: 'online',
-            }
-          : null;
+        ? {
+            _id: app.onlineCv._id,
+            title: onlineFields.title,
+            skills: cvSkills,
+            education: cvEducation,
+            certificates: cvCertificates,
+            fileType: 'online',
+          }
+        : null;
 
       if (skillKeywords.length > 0 && cvSkills.length) {
         for (const skill of cvSkills) {

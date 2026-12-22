@@ -62,6 +62,7 @@ class Settings(BaseSettings):
     qdrant_admin_enabled: bool = False
     bedrock_region: str | None = None
     bedrock_model: str | None = None
+    bedrock_cv_extraction_model: str = "global.moonshotai.kimi-k3.1"
     gemini_api_key: SecretStr | None = Field(default=None, repr=False)
     gemini_model: str = "gemini-2.5-flash"
     gemini_timeout_seconds: float = Field(default=25.0, gt=0, le=120)

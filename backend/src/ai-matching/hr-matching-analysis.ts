@@ -4,6 +4,24 @@ import {
   ApplicationStatus,
 } from 'src/applications/entities/application.entity';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
+import {
+  RequirementEvidenceAssessment,
+  validateRequirementEvidenceAssessment,
+} from './ai-service.match-parse';
+
+export function persistedEvidenceAssessment(
+  result: CVMatchResult,
+): RequirementEvidenceAssessment | undefined {
+  if (result.scoringVersion !== EVIDENCE_MATCH_SCORING_VERSION)
+    return undefined;
+  try {
+    return validateRequirementEvidenceAssessment(
+      result.compatibility?.assessment,
+    );
+  } catch {
+    return undefined;
+  }
+}
 
 export const ELIGIBLE_AI_MATCH_APPLICATION_STATUSES: readonly ApplicationStatus[] =
   [
@@ -25,7 +43,10 @@ export function isEligibleAiMatchApplicationStatus(
   return ELIGIBLE_AI_MATCH_STATUS_SET.has(status);
 }
 import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
-import { hasCurrentMatchingVersions } from './matching-versions';
+import {
+  EVIDENCE_MATCH_SCORING_VERSION,
+  hasCurrentMatchingVersions,
+} from './matching-versions';
 import { ApplicationAiScoreSummary } from 'src/applications/dto/application-ai-score.dto';
 import {
   IHRMatchingAnalysis,
@@ -90,7 +111,13 @@ export function mapHRMatchingAnalysis(
     result.scoringVersion,
   );
   const locale = knownVersion ? 'en' : 'und';
+  const assessment = persistedEvidenceAssessment(result);
   return {
+    ...(assessment ? { assessment } : {}),
+    scoreKind:
+      result.scoringVersion === EVIDENCE_MATCH_SCORING_VERSION
+        ? EVIDENCE_MATCH_SCORING_VERSION
+        : 'legacy',
     source: 'persisted_cv_match_result',
     textLocale: locale,
     components: {
@@ -230,11 +257,17 @@ export function applicationAiScore(
   ) {
     return { status: 'STALE', overallScore: null };
   }
+  const evidenceVersion =
+    result.scoringVersion === EVIDENCE_MATCH_SCORING_VERSION;
+  const assessment = persistedEvidenceAssessment(result);
   return {
     status: result.status,
+    scoreKind: evidenceVersion ? EVIDENCE_MATCH_SCORING_VERSION : 'legacy',
     overallScore:
       result.status === 'COMPLETED' && Number.isFinite(result.matchScore)
-        ? result.matchScore
+        ? evidenceVersion
+          ? assessment?.required_score ?? null
+          : result.matchScore
         : null,
   };
 }

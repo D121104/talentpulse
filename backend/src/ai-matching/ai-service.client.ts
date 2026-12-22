@@ -53,6 +53,10 @@ export {
   MatchRequest,
   MatchComponent,
   MatchResponse,
+  RequirementEvidenceAssessment,
+  RequirementEvidenceCounts,
+  validateRequirementEvidenceAssessment,
+  minimizeMatchEvidenceText,
 } from './ai-service.match-parse';
 export {
   CvDraftCandidateExperience,

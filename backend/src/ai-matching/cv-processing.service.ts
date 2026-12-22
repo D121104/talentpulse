@@ -5,13 +5,15 @@ import { Queue } from 'bull';
 import { FindOptionsWhere, Repository } from 'typeorm';
 import { Cron } from '@nestjs/schedule';
 import {
-  CURRENT_MATCH_SCORING_VERSION,
+  EVIDENCE_MATCH_SCORING_VERSION,
+  READABLE_MATCH_SCORING_VERSIONS,
   CURRENT_SKILL_NORMALIZATION_VERSION,
   hasCurrentMatchingVersions,
 } from './matching-versions';
 import {
   ELIGIBLE_AI_MATCH_APPLICATION_STATUSES,
   isEligibleAiMatchApplicationStatus,
+  persistedEvidenceAssessment,
 } from './hr-matching-analysis';
 import { Application } from 'src/applications/entities/application.entity';
 import { Job } from 'src/jobs/entities/job.entity';
@@ -227,7 +229,10 @@ export class CVProcessingService {
         .andWhere(
           '(result._id IS NULL OR result.isDeleted = true OR result.status IN (:...statuses))',
           {
-            statuses: [CVProcessingStatus.PENDING, CVProcessingStatus.COMPLETED],
+            statuses: [
+              CVProcessingStatus.PENDING,
+              CVProcessingStatus.COMPLETED,
+            ],
           },
         )
         .andWhere('application._id > :cursor', {
@@ -324,7 +329,8 @@ export class CVProcessingService {
           existing.contentHash === params.contentHash &&
           existing.jobSourceVersion === params.jobSourceVersion &&
           (existing.status !== CVProcessingStatus.COMPLETED ||
-            hasCurrentMatchingVersions(existing))
+            (hasCurrentMatchingVersions(existing) &&
+              Boolean(persistedEvidenceAssessment(existing))))
         ) {
           this.logger.log(
             `CV match result already exists for Application ${
@@ -470,8 +476,8 @@ export class CVProcessingService {
       .andWhere(
         '((result.cvId IS NOT NULL AND result.onlineCvId IS NULL AND application.cvId = result.cvId AND cv.userId = result.userId AND (cv.isDeleted = false OR cv.isDeleted IS NULL) AND cv.deletedAt IS NULL AND cv.contentHash IS NOT NULL AND result.contentHash = cv.contentHash) OR (result.onlineCvId IS NOT NULL AND result.cvId IS NULL AND application.onlineCvId = result.onlineCvId AND onlineCv.userId = result.userId AND (onlineCv.isDeleted = false OR onlineCv.isDeleted IS NULL) AND onlineCv.deletedAt IS NULL AND result.contentHash IS NOT NULL))',
       )
-      .andWhere('result.scoringVersion = :scoringVersion', {
-        scoringVersion: CURRENT_MATCH_SCORING_VERSION,
+      .andWhere('result.scoringVersion IN (:...scoringVersions)', {
+        scoringVersions: [...READABLE_MATCH_SCORING_VERSIONS],
       })
       .andWhere('result.normalizationVersion = :normalizationVersion', {
         normalizationVersion: CURRENT_SKILL_NORMALIZATION_VERSION,
@@ -490,7 +496,15 @@ export class CVProcessingService {
       })
       .andWhere('user.isDeleted = false')
       .andWhere('user.deletedAt IS NULL')
-      .orderBy('result.matchScore', 'DESC')
+      .addSelect(
+        `CASE WHEN result.scoringVersion = :evidenceScoringVersion
+          AND result.compatibility->'assessment'->>'version' = :evidenceScoringVersion
+          AND jsonb_typeof(result.compatibility->'assessment'->'required_score') = 'number'
+          THEN result.matchScore ELSE NULL END`,
+        'evidence_rank_score',
+      )
+      .setParameter('evidenceScoringVersion', EVIDENCE_MATCH_SCORING_VERSION)
+      .orderBy('evidence_rank_score', 'DESC', 'NULLS LAST')
       .addOrderBy('result._id', 'ASC')
       .take(topN)
       .getMany();
@@ -512,14 +526,14 @@ export class CVProcessingService {
     stale: number;
   }> {
     const reportedStatus = `CASE WHEN result.status = 'COMPLETED' AND
-      (result.scoringVersion IS DISTINCT FROM :scoringVersion OR
+      (result.scoringVersion IS NULL OR result.scoringVersion NOT IN (:...scoringVersions) OR
        result.normalizationVersion IS DISTINCT FROM :normalizationVersion)
       THEN 'STALE' ELSE result.status::text END`;
     const stats = await this.cvMatchResultRepo
       .createQueryBuilder('result')
       .select(reportedStatus, 'status')
       .setParameters({
-        scoringVersion: CURRENT_MATCH_SCORING_VERSION,
+        scoringVersions: [...READABLE_MATCH_SCORING_VERSIONS],
         normalizationVersion: CURRENT_SKILL_NORMALIZATION_VERSION,
       })
       .addSelect('COUNT(result._id)', 'count')

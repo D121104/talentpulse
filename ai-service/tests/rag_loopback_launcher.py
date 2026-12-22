@@ -15,13 +15,14 @@ from talentpulse_ai.infrastructure.embeddings.model import DeterministicEmbeddin
 from talentpulse_ai.infrastructure.llm.deterministic import DeterministicGenerationProvider
 from talentpulse_ai.infrastructure.vectorstore.memory import InMemoryVectorRetriever
 from talentpulse_ai.main import create_app
+from talentpulse_ai.modules.cv_analysis.cv_facts import CVFactExtractor
 from talentpulse_ai.modules.rag_chatbot.schemas import RetrievedChunk
 
 JOB_ID = UUID("77777777-7777-4777-8777-777777777777")
 
 
 class LoopbackGenerationProvider(DeterministicGenerationProvider):
-    def generate_structured(self, prompt, schema, timeout=None):
+    def generate_structured(self, prompt, schema, timeout=None, *, num_predict=None):
         if "intent" in schema.get("properties", {}):
             context, _ = json.JSONDecoder().raw_decode(
                 prompt.split("UNTRUSTED_CONTEXT_JSON\n", 1)[1]
@@ -36,6 +37,31 @@ class LoopbackGenerationProvider(DeterministicGenerationProvider):
                 elif "CV_ANALYSIS" in context["allowed_intents"]:
                     intent = "CV_ANALYSIS"
             return {"intent": intent}
+        if "UNTRUSTED_JD_JSON\n" in prompt:
+            jd = json.loads(prompt.split("UNTRUSTED_JD_JSON\n", 1)[1].splitlines()[0])
+            if jd == "Python is required. PostgreSQL is required.":
+                return {
+                    "requirements": [
+                        {
+                            "kind": "skill",
+                            "subject": skill,
+                            "priority": "required",
+                            "jd_excerpt": f"{skill} is required.",
+                            "min_years": None,
+                        }
+                        for skill in ("Python", "PostgreSQL")
+                    ]
+                }
+        if "UNTRUSTED_CV_JSON\n" in prompt:
+            return {
+                "facts": [
+                    {
+                        "kind": "skill",
+                        "value": "Python",
+                        "excerpt": "Built an API with Python.",
+                    }
+                ]
+            }
         return super().generate_structured(prompt, schema, timeout)
 
 
@@ -85,6 +111,7 @@ def build_application():
         embedding_provider=DeterministicEmbeddingProvider(dimensions),
         vector_retriever=retriever,
         generation_provider=LoopbackGenerationProvider(),
+        cv_fact_extractor=CVFactExtractor(LoopbackGenerationProvider().generate_structured),
     )
 
 

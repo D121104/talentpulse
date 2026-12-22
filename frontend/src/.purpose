@@ -27,6 +27,9 @@ components:
       results, retaining JSON compatibility and cancellable panel requests.
       A single modeless session accepts optional CV and single-job context per turn;
       job detail routes provide the current job, and CV selection can be cleared.
+      Chat and authorized HR analysis share a requirement-evidence display with
+      separate required/preferred counts, exact excerpts and unknown statuses;
+      legacy results and unavailable scores are not new evidence-based rankings.
     paths:
       - lib/**
     components: ["#business-api", "#nest-ai-service-client"]

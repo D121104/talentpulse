@@ -66,7 +66,12 @@ describe('CandidateAssistant live quota refresh', () => {
           status: 'COMPLETED',
           content: 'Đây là gợi ý công việc Backend phù hợp.',
           clientMessageId: null,
-          blocks: [{ type: 'TEXT', text: 'Đây là gợi ý công việc Backend phù hợp.' }],
+          blocks: [{ type: 'MATCH_RESULT', data: { assessment: {
+            version: 'requirement-evidence-v1', criteria: [],
+            required: { met: 2, not_met: 1, unknown: 1, total: 4 },
+            preferred: { met: 0, not_met: 0, unknown: 0, total: 0 },
+            required_score: 0.5, extraction_degraded: false,
+          } } }],
           citations: [],
           generationMetadata: { source: 'llm', fallbackReason: null },
           createdAt: new Date().toISOString(),
@@ -94,6 +99,7 @@ describe('CandidateAssistant live quota refresh', () => {
     await waitFor(() => {
       expect(screen.getByText(/Đây là gợi ý công việc Backend phù hợp\./)).toBeTruthy();
       expect(screen.getByText(/9\/10 lượt còn lại/i)).toBeTruthy();
+      expect(screen.getByText('CV đã chứng minh 2/4 yêu cầu bắt buộc')).toBeTruthy();
     });
     expect(quotaSpy.mock.calls.length).toBeGreaterThan(countBeforeSend);
   });

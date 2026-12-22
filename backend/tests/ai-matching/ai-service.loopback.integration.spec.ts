@@ -276,7 +276,9 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
       unknown
     >;
 
-    expect(processResponse).toEqual({ success: true, matchScore: 1 });
+    // The deterministic provider cannot extract structured requirements: this
+    // must remain no-score rather than falling back to the legacy skill score.
+    expect(processResponse).toEqual({ success: true, matchScore: null });
     expect(matchCv).toHaveBeenCalledWith(
       expect.objectContaining({
         identity: {
@@ -291,6 +293,11 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
         job_source_version: result.jobSourceVersion,
         idempotency_key: data.consentIdempotencyKey,
         locale: 'en',
+        evidence_input: {
+          cv_text: expect.any(String),
+          jd_text: expect.any(String),
+        },
+        job: expect.objectContaining({ required_skills: [] }),
       }),
     );
     expect(aiResponse).toEqual(
@@ -302,12 +309,8 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
         job_source_version: result.jobSourceVersion,
         idempotency_key: data.consentIdempotencyKey,
         locale: 'en',
-        overall_score: 1,
-        components: expect.objectContaining({
-          semantic: expect.objectContaining({ score: 1, available: true }),
-          skills: expect.objectContaining({ score: 1, available: true }),
-          location: expect.objectContaining({ score: 1, available: true }),
-        }),
+        overall_score: 0,
+        components: {},
       }),
     );
     expect(processingPayload).toEqual(
@@ -319,42 +322,30 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
     );
     expect(persisted).toEqual(
       expect.objectContaining({
-        matchScore: 1,
-        matchedSkills: ['TypeScript', 'Python'],
+        matchScore: 0,
+        matchedSkills: [],
         missingSkills: [],
-        scoringVersion: 'cv-job-match-v3',
-        modelVersion: 'deterministic-v1',
+        scoringVersion: 'requirement-evidence-v1',
+        modelVersion: 'unavailable-v1',
         normalizationVersion: 'skill-normalization-v2',
-        degraded: false,
+        degraded: true,
         status: CVProcessingStatus.COMPLETED,
         processedAt: expect.any(Date),
       }),
     );
     expect(persisted.compatibility).toEqual(
       expect.objectContaining({
-        matchedSkills: ['TypeScript', 'Python'],
+        assessment: {
+          version: 'requirement-evidence-v1', criteria: [],
+          required: { total: 0, met: 0, not_met: 0, unknown: 0 },
+          preferred: { total: 0, met: 0, not_met: 0, unknown: 0 },
+          required_score: null, extraction_degraded: true,
+        },
+        matchedSkills: [],
         missingRequiredSkills: [],
-        strengths: [
-          'Matches 2 required skill(s).',
-          'Experience and level are compatible with the job.',
-        ],
+        strengths: [],
         gaps: [],
-        semanticComponentVersion: 'deterministic-v1',
-        experience: expect.objectContaining({
-          score: 1,
-          weight: 0.15,
-          available: true,
-        }),
-        location: expect.objectContaining({
-          score: 1,
-          weight: 0,
-          available: true,
-        }),
-        workMode: expect.objectContaining({
-          score: 0,
-          weight: 0,
-          available: false,
-        }),
+        semanticComponentVersion: 'unavailable-v1',
       }),
     );
 
@@ -362,19 +353,7 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
       string,
       Record<string, unknown>
     >;
-    expect(Object.keys(components).sort()).toEqual([
-      'experience',
-      'location',
-      'semantic',
-      'skills',
-      'work_mode',
-    ]);
-    expect(components.semantic).toEqual(
-      expect.objectContaining({ score: expect.any(Number), available: true }),
-    );
-    expect(components.skills).toEqual(
-      expect.objectContaining({ score: 1, available: true }),
-    );
+    expect(components).toEqual({});
     expect(
       Object.values(components).every((component) => {
         const evidence = component.evidence;

@@ -21,9 +21,15 @@ from talentpulse_ai.dependencies import (
     _local_environment,
 )
 from talentpulse_ai.infrastructure.agent_checkpointer import AgentCheckpointer
-from talentpulse_ai.infrastructure.provider_factory import validate_ec2_qdrant_url
+from talentpulse_ai.infrastructure.llm.bedrock import BedrockNovaGenerationAdapter
+from talentpulse_ai.infrastructure.provider_factory import (
+    create_bedrock_client_with_timeout,
+    validate_ec2_qdrant_url,
+)
 from talentpulse_ai.modules.agent_foundation.router import router as agent_foundation_router
 from talentpulse_ai.modules.cv_analysis.analysis import MatchAnalysisService
+from talentpulse_ai.modules.cv_analysis.cv_facts import CVFactExtractor
+from talentpulse_ai.modules.cv_analysis.evidence import EvidenceService
 from talentpulse_ai.modules.cv_analysis.matching import EmbeddingSemanticScorer, MatchService
 from talentpulse_ai.modules.cv_analysis.router import router
 from talentpulse_ai.modules.cv_generator.agent import CvGenerationAgent
@@ -196,6 +202,7 @@ def create_app(
     vector_retriever: VectorRetriever | None = None,
     generation_provider: GenerationProvider | None = None,
     matching_service: MatchService | None = None,
+    cv_fact_extractor: CVFactExtractor | None = None,
 ) -> FastAPI:
     active_settings = settings or get_settings()
     if not _local_environment(active_settings) and not active_settings.auth_required:
@@ -274,11 +281,33 @@ def create_app(
             ),
         ),
     )
+    cv_facts = cv_fact_extractor
+    evidence_provider = generation_service.provider
+    region = active_settings.bedrock_region
+    if (
+        cv_facts is None
+        and active_settings.generation_provider == "bedrock"
+        and region
+        and matching_service is None
+    ):
+        extraction_model = BedrockNovaGenerationAdapter(
+            None,
+            active_settings.bedrock_cv_extraction_model,
+            agent_client_factory=lambda timeout: create_bedrock_client_with_timeout(
+                region, timeout
+            ),
+            include_provider_message=False,
+        )
+        if not extraction_model.supports_structured_outputs:
+            raise RuntimeError("Bedrock CV extraction requires a structured-output model.")
+        evidence_provider = extraction_model
+        cv_facts = CVFactExtractor(extraction_model.generate_structured)
     application.state.matching_service = matching_service or MatchService(
         EmbeddingSemanticScorer(
             active_embedding,
             version=getattr(active_embedding, "model_name", "embedding-semantic-v1"),
-        )
+        ),
+        evidence_service=EvidenceService(evidence_provider, cv_facts=cv_facts),
     )
     application.state.job_indexing_service = JobIndexingService(
         cast(DocumentEmbeddingProvider, active_embedding),

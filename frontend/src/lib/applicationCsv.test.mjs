@@ -6,11 +6,15 @@ import test from 'node:test';
 import ts from 'typescript';
 
 // Node 18 cannot import TypeScript directly; use the existing compiler without emitting files.
+const dataModule = (source) => {
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+  });
+  return `data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`;
+};
 const source = await readFile(new URL('./applicationCsv.ts', import.meta.url), 'utf8');
-const { outputText } = ts.transpileModule(source, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-});
-const { applicationCsv, csvCell } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const analysis = await readFile(new URL('./hrMatchingAnalysis.ts', import.meta.url), 'utf8');
+const { applicationCsv, csvCell } = await import(dataModule(source.replace('./hrMatchingAnalysis', dataModule(analysis))));
 const translate = (key) => key.split('.').at(-1);
 const row = (aiScore) => ({
   userId: { name: 'Candidate', email: 'test@example.invalid' },
@@ -27,16 +31,16 @@ test('quotes commas, quotes, line breaks, and neutralizes spreadsheet formulas',
 });
 
 test('uses each application score, preserves zero and leaves non-completed scores blank', () => {
-  const applications = [row({ status: 'COMPLETED', overallScore: 0 }), row({ status: 'COMPLETED', overallScore: 0.876 })];
+  const applications = [row({ status: 'COMPLETED', overallScore: 0, scoreKind: 'requirement-evidence-v1' }), row({ status: 'COMPLETED', overallScore: 0.876 })];
   for (const status of ['PENDING', 'PROCESSING', 'FAILED', 'MISSING', 'STALE', 'UNAVAILABLE']) {
     applications.push(row({ status, overallScore: 0.9 }));
   }
   applications.push(row(null), row(undefined), row({ status: 'COMPLETED', overallScore: null }));
   const lines = applicationCsv(applications, translate, (date) => date).split('\r\n');
   assert.ok(lines[0].startsWith('\uFEFF'));
-  assert.ok(lines[1].endsWith('"0%","COMPLETED"'));
-  assert.ok(lines[2].endsWith('"88%","COMPLETED"'));
-  for (let i = 3; i < lines.length; i++) assert.match(lines[i], /,"","[A-Z]+"$/);
+  assert.ok(lines[1].endsWith('"0%","COMPLETED (requirement-evidence-v1)"'));
+  assert.ok(lines[2].endsWith('"88%","COMPLETED (legacy)"'));
+  for (let i = 3; i < lines.length; i++) assert.match(lines[i], /,"","[A-Z_]+(?: \(legacy\))?"$/);
   assert.ok(lines[3].includes('https://example.invalid/cv#file'));
 });
 

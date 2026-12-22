@@ -1,7 +1,10 @@
 import { IsIn, Matches } from 'class-validator';
 import type { NarrativeStatement } from 'src/ai-matching/match-narrative';
+import type { RequirementEvidenceAssessment } from 'src/ai-matching/ai-service.client';
 
 export interface MatchAnalysisResponse {
+  assessment?: RequirementEvidenceAssessment;
+  scoreKind?: 'requirement-evidence-v1' | 'legacy';
   analysisVersionKey: string;
   locale: 'vi' | 'en';
   source: 'llm' | 'deterministic_fallback';

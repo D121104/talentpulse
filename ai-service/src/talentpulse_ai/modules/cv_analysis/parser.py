@@ -12,6 +12,7 @@ import stat
 import subprocess
 import tempfile
 import time
+import unicodedata
 import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -37,7 +38,6 @@ _OOXML_CONTENT_TYPES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
 }
 _CONTENT_TYPES_PATH = "[Content_Types].xml"
-_CV_STRUCTURED_SECTIONS = ("skills", "education", "experience", "certificates")
 _OCR_ALLOWED_LANGUAGES = frozenset({"eng", "vie"})
 _OCR_PROCESS_ENV = {"PATH": os.defpath, "LC_ALL": "C.UTF-8"}
 _OCR_READ_CHUNK_SIZE = 64 * 1024
@@ -221,17 +221,27 @@ class CVParser:
         return _ParseCandidate(text, sections, warnings)
 
     @staticmethod
-    def _quality(candidate: _ParseCandidate) -> tuple[int, int]:
-        section_count = sum(
-            bool(candidate.sections[section]) for section in _CV_STRUCTURED_SECTIONS
+    def _quality(candidate: _ParseCandidate) -> tuple[bool, int]:
+        text = candidate.extracted_text
+        # Count Unicode letters/numbers, not headings or whitespace padding. These
+        # byte-decoding signatures also catch corruption that still looks alphabetic.
+        text = re.sub(r"(?:[ÃÂ][\u0080-\u00bf]|â[€\u0080-\u009f].?|á[º»].)", "�", text)
+        visible = [character for character in text if not character.isspace()]
+        if not visible:
+            return False, 0
+        readable = sum(character.isalnum() for character in visible)
+        damaged = sum(
+            character == "�" or unicodedata.category(character).startswith("C")
+            for character in visible
         )
-        item_count = sum(len(candidate.sections[section]) for section in _CV_STRUCTURED_SECTIONS)
-        return section_count, item_count
+        readable_ratio = readable / len(visible)
+        damage_ratio = damaged / len(visible)
+        healthy = readable_ratio >= 0.5 and damage_ratio <= 0.02
+        return healthy, int(readable * readable_ratio * (1 - damage_ratio))
 
     def _should_attempt_ocr(self, native: _ParseCandidate) -> bool:
-        return len(native.extracted_text) < self._settings.cv_ocr_native_text_min_chars or all(
-            not native.sections[section] for section in _CV_STRUCTURED_SECTIONS
-        )
+        healthy, readable_chars = self._quality(native)
+        return not healthy or readable_chars < self._settings.cv_ocr_native_text_min_chars
 
     @staticmethod
     def _append_warning(warnings: list[str], message: str) -> None:
@@ -269,7 +279,7 @@ class CVParser:
         if self._quality(ocr) > self._quality(native):
             warnings = list(ocr.warnings)
             self._append_warning(
-                warnings, "Local OCR was selected because it improved structured extraction."
+                warnings, "Local OCR was selected because it improved extracted text quality."
             )
             selected = _ParseCandidate(ocr.extracted_text, ocr.sections, warnings)
             return self._to_result(content, selected, "structured-parser-v2+local-ocr-v1")

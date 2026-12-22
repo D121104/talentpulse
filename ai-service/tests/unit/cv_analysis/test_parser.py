@@ -272,7 +272,7 @@ def test_ocr_is_not_invoked_for_good_native_parse(monkeypatch, settings) -> None
     assert recorder.calls == []
 
 
-def test_ocr_triggers_for_native_text_with_empty_structure(monkeypatch, settings) -> None:
+def test_ocr_is_not_triggered_by_missing_sections(monkeypatch, settings) -> None:
     enable_ocr(settings)
     native_text = "Profile " + ("synthetic candidate ") * 30
     install_synthetic_pdf_reader(monkeypatch, [SyntheticPdfPage(native_text)])
@@ -282,7 +282,87 @@ def test_ocr_triggers_for_native_text_with_empty_structure(monkeypatch, settings
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
     assert result.parser_version == "structured-parser-v2"
-    assert [call[0] for call in recorder.calls] == ["pdftoppm", "tesseract"]
+    assert result.extracted_text == native_text.strip()
+    assert result.skills == []
+    assert recorder.calls == []
+
+
+@pytest.mark.parametrize("damage", ["�", "\ue000", "\x00", "Ã©", "â€™", "á»‡"])
+def test_ocr_replaces_long_corrupt_native_text(monkeypatch, settings, damage) -> None:
+    enable_ocr(settings)
+    settings.max_extracted_chars = 5_000
+    native_text = "Skills:\nPython\nEducation:\n" + damage * 400
+    install_synthetic_pdf_reader(monkeypatch, [SyntheticPdfPage(native_text)])
+    readable = "Built reliable services using Python and maintained production systems. " * 5
+    recorder = FakePopenRecorder([readable.encode()])
+    monkeypatch.setattr(subprocess, "Popen", recorder)
+
+    result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
+
+    assert result.extracted_text == readable.strip()
+    assert result.skills == []
+    assert result.parser_version == "structured-parser-v2+local-ocr-v1"
+    assert any("text quality" in warning for warning in result.warnings)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Phát triển ứng dụng, triển khai hệ thống và phối hợp cùng nhóm kỹ thuật. " * 8,
+        "开发可靠的软件系统，与团队合作维护服务并改进产品质量。" * 15,
+    ],
+)
+def test_readable_unicode_without_sections_does_not_trigger_ocr(monkeypatch, settings, text):
+    enable_ocr(settings)
+    install_synthetic_pdf_reader(monkeypatch, [SyntheticPdfPage(text)])
+    recorder = FakePopenRecorder()
+    monkeypatch.setattr(subprocess, "Popen", recorder)
+
+    result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
+
+    assert result.extracted_text == text.strip()
+    assert recorder.calls == []
+
+
+def test_longer_corrupt_ocr_with_more_sections_does_not_replace_native(monkeypatch, settings):
+    enable_ocr(settings)
+    native_text = "Built reliable Python services."
+    install_synthetic_pdf_reader(monkeypatch, [SyntheticPdfPage(native_text)])
+    recorder = FakePopenRecorder([(ocr_structured_text() + "�" * 1000).encode()])
+    monkeypatch.setattr(subprocess, "Popen", recorder)
+
+    result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
+
+    assert result.extracted_text == native_text
+    assert result.parser_version == "structured-parser-v2"
+
+
+@pytest.mark.parametrize("native_text", ["... --- !!! " * 70, "Python" + " \n" * 400])
+def test_non_readable_padding_does_not_prevent_ocr(monkeypatch, settings, native_text):
+    enable_ocr(settings)
+    install_synthetic_pdf_reader(monkeypatch, [SyntheticPdfPage(native_text)])
+    readable = "Developed reliable Python services and maintained production applications. " * 4
+    recorder = FakePopenRecorder([readable.encode()])
+    monkeypatch.setattr(subprocess, "Popen", recorder)
+
+    result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
+
+    assert result.extracted_text == readable.strip()
+    assert result.parser_version == "structured-parser-v2+local-ocr-v1"
+
+
+def test_ocr_with_fewer_sections_can_improve_readable_text(monkeypatch, settings):
+    enable_ocr(settings)
+    install_synthetic_pdf_reader(monkeypatch, [SyntheticPdfPage(native_structured_text())])
+    readable = "Delivered reliable Python services and maintained production applications. " * 4
+    recorder = FakePopenRecorder([readable.encode()])
+    monkeypatch.setattr(subprocess, "Popen", recorder)
+
+    result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
+
+    assert result.extracted_text == readable.strip()
+    assert result.skills == result.education == result.experience == result.certificates == []
+    assert "Some CV content was outside recognized sections." in result.warnings
 
 
 def test_scanned_pdf_uses_ocr_candidate(monkeypatch, settings) -> None:
@@ -317,7 +397,7 @@ def test_native_candidate_wins_ocr_quality_tie(monkeypatch, settings) -> None:
     enable_ocr(settings)
     native_text = "Native profile\nSkills:\nNative Python"
     install_synthetic_pdf_reader(monkeypatch, [SyntheticPdfPage(native_text)])
-    recorder = FakePopenRecorder([b"Skills:\nOCR Python"])
+    recorder = FakePopenRecorder([native_text.encode()])
     monkeypatch.setattr(subprocess, "Popen", recorder)
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)

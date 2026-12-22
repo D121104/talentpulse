@@ -10,6 +10,7 @@ from talentpulse_ai.core.exceptions import (
     provider_failure_details,
 )
 from talentpulse_ai.core.logging import log_ai_provider_failure
+from talentpulse_ai.modules.cv_analysis.evidence import EvidenceService
 from talentpulse_ai.modules.cv_analysis.schemas import (
     CVProfile,
     JobProfile,
@@ -126,12 +127,45 @@ class MatchService:
     _base_weights = {"semantic": 0.50, "skills": 0.35, "experience": 0.15}
     _level_order = {"intern": 0, "junior": 1, "mid": 2, "senior": 3, "lead": 4, "principal": 5}
 
-    def __init__(self, semantic_scorer: SemanticScorer | None = None) -> None:
+    def __init__(
+        self,
+        semantic_scorer: SemanticScorer | None = None,
+        evidence_service: EvidenceService | None = None,
+    ) -> None:
         self._semantic = semantic_scorer or UnavailableSemanticScorer()
+        self._evidence = evidence_service or EvidenceService()
 
     def match(self, request: MatchRequest) -> MatchResponse:
         if not isinstance(request, MatchRequest):
             raise TypeError("request must be MatchRequest")
+        if request.evidence_input is not None:
+            assessment = self._evidence.assess(
+                request.evidence_input,
+                request.job,
+                cv_namespace=f"{request.cv_id}:{request.content_version}",
+            )
+            return MatchResponse(
+                **request.identity.model_dump(),
+                cv_id=request.cv_id,
+                job_id=request.job_id,
+                content_hash=request.content_hash,
+                content_version=request.content_version,
+                job_source_version=request.job_source_version,
+                idempotency_key=request.idempotency_key,
+                locale=request.locale,
+                overall_score=assessment.required_score or 0.0,
+                components={},
+                matched_skills=[],
+                missing_required_skills=[],
+                strengths=[],
+                gaps=[],
+                explanation="Requirement evidence comparison; unknown means not verified. "
+                "Required coverage is met / total; preferred criteria do not affect the score.",
+                degraded=assessment.extraction_degraded,
+                scoring_version=assessment.version,
+                semantic_component_version="unavailable-v1",
+                assessment=assessment,
+            )
         candidate, job = request.candidate, request.job
         candidate_skills = {self._normalize(skill) for skill in split_skills(candidate.skills)}
         required = self._ordered_unique(job.required_skills)

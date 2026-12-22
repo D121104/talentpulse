@@ -7,6 +7,8 @@ export interface IMatchingAnalysisComponent {
 
 /** Scores/weights are 0..1; unavailable scores are null, never negative evidence. */
 export interface IHRMatchingAnalysis {
+  assessment?: RequirementEvidenceAssessment;
+  scoreKind: 'requirement-evidence-v1' | 'legacy';
   source: 'persisted_cv_match_result';
   textLocale: 'en' | 'und';
   components: Record<
@@ -41,7 +43,8 @@ export interface ICandidateMatchResult {
   onlineCvId?: string | null;
   cvTitle: string;
   cvUrl: string;
-  matchScore: number;
+  matchScore: number | null;
+  scoreKind: 'requirement-evidence-v1' | 'legacy';
   matchedSkills: string[];
   missingSkills: string[];
   shortExplanation: string;
@@ -83,3 +86,4 @@ export interface IAIRankingResponse {
     stale?: number;
   };
 }
+import type { RequirementEvidenceAssessment } from '../ai-service.match-parse';

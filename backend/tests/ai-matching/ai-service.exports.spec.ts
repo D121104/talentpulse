@@ -55,7 +55,9 @@ describe('AI client extraction compatibility', () => {
       'AiServiceClient',
       'AiServiceError',
       'matchOwnedSkillMembers',
+      'minimizeMatchEvidenceText',
       'ownedSkillLiterals',
+      'validateRequirementEvidenceAssessment',
     ]);
     expect(clientExports.AiServiceError).toBe(AiServiceError);
     expect(clientExports.matchOwnedSkillMembers).toBe(matchOwnedSkillMembers);

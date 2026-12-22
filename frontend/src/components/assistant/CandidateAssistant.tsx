@@ -25,6 +25,7 @@ import {
   type AssistantSession,
 } from "../../lib/assistantApi";
 import type { AssistantCvOption } from "../../lib/assistantApi";
+import RequirementEvidence, { isRequirementEvidence } from '../RequirementEvidence';
 
 interface ChatMessage {
   id: string;
@@ -33,6 +34,7 @@ interface ChatMessage {
   state?: "NO_EVIDENCE";
   citations?: AssistantMessage["citations"];
   generationMetadata?: AssistantMessage["generationMetadata"];
+  blocks?: AssistantMessage['blocks'];
   clientMessageId?: string;
 }
 
@@ -417,6 +419,7 @@ export default function CandidateAssistant() {
             state,
             citations: assistant.citations,
             generationMetadata: assistant.generationMetadata ?? null,
+            blocks: assistant.blocks,
           },
         ].slice(-MAX_HISTORY),
       );
@@ -637,7 +640,12 @@ export default function CandidateAssistant() {
               >
                 <span className="sr-only">{item.role === "USER" ? "Bạn: " : "Trợ lý: "}</span>
                 {item.role === "ASSISTANT" ? (
+                  <>
                   <AssistantMessageContent content={item.content} citations={item.citations ?? null} locale={assistantLocale} />
+                  {item.blocks?.filter(block => block.type === 'MATCH_RESULT').map((block, index) => isRequirementEvidence(block.data?.assessment)
+                    ? <RequirementEvidence key={index} assessment={block.data.assessment} />
+                    : <p key={index} className="text-xs text-amber-800 dark:text-amber-300">Kết quả cũ (legacy), chưa có đối chiếu bằng chứng theo yêu cầu.</p>)}
+                  </>
                 ) : (
                   <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                     {item.content}

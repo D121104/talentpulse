@@ -157,6 +157,8 @@ class BedrockNovaGenerationAdapter:
         client: object,
         model: str,
         agent_client_factory: Callable[[float], object] | None = None,
+        *,
+        include_provider_message: bool = True,
     ) -> None:
         if not model:
             raise ValueError("generation model is required")
@@ -166,6 +168,7 @@ class BedrockNovaGenerationAdapter:
         self.model_name = model
         self.supports_structured_outputs = model in _KIMI_STRUCTURED_MODELS
         self._agent_client_factory = agent_client_factory
+        self._include_provider_message = include_provider_message
 
     def generate(self, prompt: str) -> object:
         return self._generate_with_client(self._client, prompt)
@@ -249,7 +252,7 @@ class BedrockNovaGenerationAdapter:
                     provider="bedrock",
                     model=self._model,
                     duration_ms=round((time.perf_counter() - started_at) * 1000),
-                    include_provider_message=schema is not None,
+                    include_provider_message=schema is not None and self._include_provider_message,
                 ),
             ) from exc
 

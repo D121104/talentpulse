@@ -61,7 +61,29 @@ export interface JobProfileSnapshot {
   work_modes: AiWorkMode[];
 }
 export type MatchIdentity = JobIndexIdentity;
+export interface RequirementEvidenceCounts {
+  met: number;
+  not_met: number;
+  unknown: number;
+  total: number;
+}
+export interface RequirementEvidenceAssessment {
+  version: 'requirement-evidence-v1';
+  criteria: Array<{
+    id: string;
+    label: string;
+    priority: 'required' | 'preferred' | 'unclear';
+    status: 'met' | 'not_met' | 'unknown';
+    jd_excerpt: string | null;
+    cv_excerpt: string | null;
+  }>;
+  required: RequirementEvidenceCounts;
+  preferred: RequirementEvidenceCounts;
+  required_score: number | null;
+  extraction_degraded: boolean;
+}
 export interface MatchRequest {
+  // Raw evidence is bounded and contact-minimized by the owning authorized flow.
   identity: MatchIdentity;
   cv_id: string;
   job_id: string;
@@ -72,6 +94,27 @@ export interface MatchRequest {
   locale: string;
   candidate: CVProfileSnapshot;
   job: JobProfileSnapshot;
+  evidence_input?: { cv_text: string; jd_text: string };
+}
+
+/** Drop contact lines and common contact identifiers before the AI boundary. */
+export function minimizeMatchEvidenceText(text: string): string {
+  return text
+    .replace(/<[^>]*>/g, ' ')
+    .split(/\r?\n/)
+    .filter(
+      (line) =>
+        !/^\s*(?:họ và tên|full name|name|email|e-mail|phone|telephone|điện thoại|số điện thoại|address|địa chỉ|date of birth|ngày sinh)\s*:/i.test(
+          line,
+        ),
+    )
+    .join('\n')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[contact removed]')
+    .replace(/(?:\+?\d[\d ().-]{7,}\d)/g, '[contact removed]')
+    .replace(/https?:\/\/[^\s]+/gi, '[link removed]')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '')
+    .trim()
+    .slice(0, 12000);
 }
 export interface MatchComponent {
   score: number;
@@ -100,6 +143,99 @@ export interface MatchResponse {
   degraded: boolean;
   scoring_version: string;
   semantic_component_version: string;
+  assessment?: RequirementEvidenceAssessment;
+}
+
+export function validateRequirementEvidenceAssessment(
+  value: unknown,
+): RequirementEvidenceAssessment {
+  const invalid = () => {
+    throw new AiServiceError(
+      'AI_INVALID_RESPONSE',
+      'Invalid evidence assessment',
+    );
+  };
+  if (!isRecord(value)) return invalid();
+  assertExactKeys(value, [
+    'version',
+    'criteria',
+    'required',
+    'preferred',
+    'required_score',
+    'extraction_degraded',
+  ]);
+  if (
+    value.version !== 'requirement-evidence-v1' ||
+    !Array.isArray(value.criteria) ||
+    value.criteria.length > 100 ||
+    typeof value.extraction_degraded !== 'boolean'
+  )
+    return invalid();
+  const ids = new Set<string>();
+  const counts = {
+    required: { met: 0, not_met: 0, unknown: 0, total: 0 },
+    preferred: { met: 0, not_met: 0, unknown: 0, total: 0 },
+  };
+  for (const row of value.criteria) {
+    if (!isRecord(row)) return invalid();
+    assertExactKeys(row, [
+      'id',
+      'label',
+      'priority',
+      'status',
+      'jd_excerpt',
+      'cv_excerpt',
+    ]);
+    if (
+      !isSafeString(row.id, 1, 120) ||
+      !row.id.trim() ||
+      ids.has(row.id) ||
+      !isSafeString(row.label, 1, 500) ||
+      !row.label.trim() ||
+      !['required', 'preferred', 'unclear'].includes(String(row.priority)) ||
+      !['met', 'not_met', 'unknown'].includes(String(row.status))
+    )
+      return invalid();
+    ids.add(row.id);
+    for (const excerpt of [row.jd_excerpt, row.cv_excerpt]) {
+      if (
+        excerpt !== null &&
+        (!isSafeString(excerpt, 1, 2000) || !excerpt.trim())
+      )
+        return invalid();
+    }
+    if (
+      (row.status === 'met' && !row.cv_excerpt) ||
+      (row.priority === 'unclear' && row.status !== 'unknown')
+    )
+      return invalid();
+    if (row.priority === 'required' || row.priority === 'preferred') {
+      const group = counts[row.priority];
+      group[row.status as 'met' | 'not_met' | 'unknown']++;
+      group.total++;
+    }
+  }
+  for (const priority of ['required', 'preferred'] as const) {
+    const group = value[priority];
+    if (!isRecord(group)) return invalid();
+    assertExactKeys(group, ['met', 'not_met', 'unknown', 'total']);
+    for (const key of ['met', 'not_met', 'unknown', 'total'] as const) {
+      if (!Number.isInteger(group[key]) || group[key] !== counts[priority][key])
+        return invalid();
+    }
+  }
+  const expected =
+    !value.extraction_degraded && counts.required.total > 0
+      ? counts.required.met / counts.required.total
+      : null;
+  if (
+    expected === null
+      ? value.required_score !== null
+      : !isScore(value.required_score) ||
+        Math.abs(value.required_score - expected) > 0.000001
+  )
+    return invalid();
+  return value as unknown as RequirementEvidenceAssessment;
 }
 
 export function validateParseRequest(request: CVParseRequest): void {
@@ -148,7 +284,23 @@ export function validateMatchRequest(request: MatchRequest): void {
     'locale',
     'candidate',
     'job',
+    'evidence_input',
   ]);
+  if (request.evidence_input !== undefined) {
+    if (!isRecord(request.evidence_input))
+      throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid evidence input');
+    assertExactKeys(request.evidence_input, ['cv_text', 'jd_text']);
+    for (const text of [
+      request.evidence_input.cv_text,
+      request.evidence_input.jd_text,
+    ]) {
+      if (!isSafeString(text, 0, 12000))
+        throw new AiServiceError(
+          'AI_INVALID_RESPONSE',
+          'Invalid evidence input',
+        );
+    }
+  }
   assertExactKeys(request.identity, [
     'request_id',
     'trace_id',
@@ -323,7 +475,54 @@ export function validateMatchResponse(
     'degraded',
     'scoring_version',
     'semantic_component_version',
+    'assessment',
   ]);
+  if (value.assessment !== undefined) {
+    const assessment = validateRequirementEvidenceAssessment(value.assessment);
+    if (request.evidence_input) {
+      if (
+        value.scoring_version !== assessment.version ||
+        value.overall_score !== (assessment.required_score ?? 0) ||
+        value.degraded !== assessment.extraction_degraded
+      ) {
+        throw new AiServiceError(
+          'AI_INVALID_RESPONSE',
+          'Inconsistent evidence score',
+        );
+      }
+      for (const row of assessment.criteria) {
+        if (
+          !row.jd_excerpt &&
+          row.status !== 'unknown' &&
+          !(
+            row.priority === 'required' &&
+            request.job.required_skills.includes(row.label)
+          )
+        ) {
+          throw new AiServiceError(
+            'AI_INVALID_RESPONSE',
+            'Missing requirement evidence',
+          );
+        }
+        if (
+          (row.jd_excerpt &&
+            !request.evidence_input.jd_text.includes(row.jd_excerpt)) ||
+          (row.cv_excerpt &&
+            !request.evidence_input.cv_text.includes(row.cv_excerpt))
+        ) {
+          throw new AiServiceError(
+            'AI_INVALID_RESPONSE',
+            'Ungrounded evidence assessment',
+          );
+        }
+      }
+    }
+  } else if (request.evidence_input !== undefined) {
+    throw new AiServiceError(
+      'AI_INVALID_RESPONSE',
+      'Evidence assessment required',
+    );
+  }
   if (
     value.request_id !== request.identity.request_id ||
     value.trace_id !== request.identity.trace_id ||

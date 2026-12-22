@@ -382,6 +382,16 @@ export class CandidateAssistantService
           onProgress,
         ),
       );
+      if (
+        dto.cvId &&
+        user.role !== Role.ADMIN &&
+        response.blocks.some((block) => block.type === 'MATCH_RESULT') &&
+        !(await this.consentService.hasValidConsent(user._id))
+      )
+        throw new ForbiddenException({
+          code: 'AI_CONSENT_REQUIRED',
+          message: 'Candidate assistant consent is required',
+        });
       if (abortController.signal.aborted) {
         throw new ConflictException({
           code: 'AI_REQUEST_INTERRUPTED',

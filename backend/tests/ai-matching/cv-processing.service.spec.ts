@@ -102,15 +102,15 @@ describe('CVProcessingService queue payloads', () => {
       failed: 0,
     });
     expect(qb.select).toHaveBeenCalledWith(
-      expect.stringContaining('IS DISTINCT FROM :scoringVersion'),
+      expect.stringContaining('NOT IN (:...scoringVersions)'),
       'status',
     );
     expect(qb.setParameters).toHaveBeenCalledWith({
-      scoringVersion: 'cv-job-match-v3',
+      scoringVersions: ['cv-job-match-v3', 'requirement-evidence-v1'],
       normalizationVersion: 'skill-normalization-v2',
     });
   });
-  it.each(['cv-job-match-v3', 'cv-job-match-v2'])(
+  it.each(['requirement-evidence-v1', 'cv-job-match-v3', 'cv-job-match-v2'])(
     'deduplicates only current completed pipeline: %s',
     async (scoringVersion) => {
       const params = {
@@ -132,6 +132,12 @@ describe('CVProcessingService queue payloads', () => {
         status: CVProcessingStatus.COMPLETED,
         scoringVersion,
         normalizationVersion: 'skill-normalization-v2',
+        compatibility: { assessment: {
+          version: 'requirement-evidence-v1', criteria: [],
+          required: { total: 0, met: 0, not_met: 0, unknown: 0 },
+          preferred: { total: 0, met: 0, not_met: 0, unknown: 0 },
+          required_score: null, extraction_degraded: true,
+        } },
       };
       const repo = {
         findOne: jest.fn().mockResolvedValue(existing),
@@ -147,7 +153,7 @@ describe('CVProcessingService queue payloads', () => {
       const queue = { add: jest.fn() };
       const service = new CVProcessingService(repo as never, queue as never);
       await service.queueCVProcessing(params);
-      if (scoringVersion === 'cv-job-match-v3') {
+      if (scoringVersion === 'requirement-evidence-v1') {
         expect(queue.add).not.toHaveBeenCalled();
         expect(repo.save).not.toHaveBeenCalled();
       } else {
@@ -173,7 +179,7 @@ describe('CVProcessingService queue payloads', () => {
     expect(current).not.toBe(legacy);
     expect(current).toBe(
       `cv-match:app:${createHash('sha256')
-        .update('app:cv:job:cv-job-match-v3:skill-normalization-v2')
+        .update('app:cv:job:requirement-evidence-v1:skill-normalization-v2')
         .digest('hex')}`,
     );
     expect(consentIdempotencyKey('app', 'cv', 'job')).toBe(current);
@@ -444,6 +450,8 @@ it.each([undefined, 'exact-application'])(
   'returns only fresh consented matches with optional application filter %s',
   async (applicationId) => {
     const queryBuilder = {
+      addSelect: jest.fn().mockReturnThis(),
+      setParameter: jest.fn().mockReturnThis(),
       leftJoin: jest.fn().mockReturnThis(),
       leftJoinAndSelect: jest.fn().mockReturnThis(),
       where: jest.fn().mockReturnThis(),
@@ -492,8 +500,8 @@ it.each([undefined, 'exact-application'])(
       expect.stringContaining('application.onlineCvId = result.onlineCvId'),
     );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-      'result.scoringVersion = :scoringVersion',
-      { scoringVersion: 'cv-job-match-v3' },
+      'result.scoringVersion IN (:...scoringVersions)',
+      { scoringVersions: ['cv-job-match-v3', 'requirement-evidence-v1'] },
     );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
       'result.normalizationVersion = :normalizationVersion',

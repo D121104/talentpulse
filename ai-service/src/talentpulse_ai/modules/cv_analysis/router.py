@@ -77,6 +77,7 @@ def parse_cv(
 @router.post(
     "/match",
     response_model=MatchResponse,
+    response_model_exclude_unset=True,
     dependencies=[Depends(require_scope("cv_match_scope"))],
 )
 def match_cv(payload: MatchRequest, http_request: Request) -> MatchResponse:

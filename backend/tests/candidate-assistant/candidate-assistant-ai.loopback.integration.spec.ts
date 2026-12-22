@@ -16,6 +16,7 @@ import { CandidateAssistantAiServiceClient } from 'src/candidate-assistant/candi
 import { Role } from 'src/decorator/customize';
 import { TransformInterceptor } from 'src/core/transform.interceptor';
 import { AiChatMessageRole } from 'src/candidate-assistant/candidate-assistant.types';
+import { CVParseStatus } from 'src/usercvs/cv-parse-status';
 
 jest.setTimeout(30_000);
 
@@ -557,6 +558,8 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
 
   it.each([
     'authorized advice',
+    'authorized comparison',
+    'consent revoked during comparison',
     'unauthorized session owner',
     'unauthorized CV owner',
     'revoked consent',
@@ -666,7 +669,30 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
             ? new Date('2026-01-02T00:00:00Z')
             : null,
       });
-      const cvRepo = { findOne: jest.fn().mockResolvedValue(null) };
+      const revokedDuringComparison =
+        scenario === 'consent revoked during comparison';
+      const authorizedComparison =
+        scenario === 'authorized comparison' || revokedDuringComparison;
+      if (revokedDuringComparison) {
+        jest
+          .spyOn(consentService, 'hasValidConsent')
+          .mockResolvedValueOnce(true)
+          .mockResolvedValueOnce(false);
+      }
+      const cvRepo = {
+        findOne: jest.fn().mockResolvedValue(
+          authorizedComparison
+            ? {
+                _id: cvId,
+                parseStatus: CVParseStatus.READY,
+                contentHash: 'a'.repeat(64),
+                contentVersion: 'cv-content-v1',
+                parsedText: 'Built an API with Python.',
+                skills: ['Python'],
+              }
+            : null,
+        ),
+      };
       const snapshotService = new UserCVsService(
         cvRepo as any,
         {} as any,
@@ -692,7 +718,9 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
                       job: {
                         _id: ids.job,
                         name: 'Backend Engineer',
-                        description: 'Build reliable backend services.',
+                        description: authorizedComparison
+                          ? 'Python is required. PostgreSQL is required.'
+                          : 'Build reliable backend services.',
                         skills: ['Python', 'PostgreSQL'],
                         location: 'Hanoi',
                         level: 'senior',
@@ -733,6 +761,41 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
           email: 'candidate@example.test',
         } as any,
       );
+
+      if (authorizedComparison) {
+        if (revokedDuringComparison) {
+          await expect(pending).rejects.toMatchObject({ status: 403 });
+          expect(quotaService.commit).not.toHaveBeenCalled();
+          return;
+        }
+        const result = await pending;
+        expect(retrieveRag).not.toHaveBeenCalled();
+        expect(generateRag).not.toHaveBeenCalled();
+        expect(result.assistantMessage.blocks).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              type: 'MATCH_RESULT',
+              data: {
+                cv_id: cvId,
+                job_id: ids.job,
+                assessment: expect.objectContaining({
+                  version: 'requirement-evidence-v1',
+                  required_score: 0.5,
+                  required: { met: 1, not_met: 0, unknown: 1, total: 2 },
+                }),
+              },
+            }),
+          ]),
+        );
+        expect(result.assistantMessage.citations).toEqual([
+          {
+            sourceId: ids.job,
+            sourceType: 'JOB',
+            label: 'Backend Engineer',
+          },
+        ]);
+        return;
+      }
 
       if (attachCv) {
         const status = ['revoked consent', 'stale consent version'].includes(

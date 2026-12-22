@@ -1,6 +1,6 @@
 import { Process, Processor } from '@nestjs/bull';
 import {
-  CURRENT_MATCH_SCORING_VERSION,
+  EVIDENCE_MATCH_SCORING_VERSION,
   CURRENT_SKILL_NORMALIZATION_VERSION,
   hasCurrentMatchingVersions,
 } from './matching-versions';
@@ -14,6 +14,8 @@ import {
   AiServiceError,
   AiExperienceLevel,
   AiWorkMode,
+  minimizeMatchEvidenceText,
+  validateRequirementEvidenceAssessment,
 } from './ai-service.client';
 import {
   CVMatchResult,
@@ -32,7 +34,10 @@ import { Job as RecruitmentJob } from 'src/jobs/entities/job.entity';
 import { Company } from 'src/companies/entities/company.entity';
 import { Application } from 'src/applications/entities/application.entity';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
-import { isEligibleAiMatchApplicationStatus } from './hr-matching-analysis';
+import {
+  isEligibleAiMatchApplicationStatus,
+  persistedEvidenceAssessment,
+} from './hr-matching-analysis';
 import { User, PremiumPlan } from 'src/users/entities/user.entity';
 import { Role } from 'src/decorator/customize';
 
@@ -99,6 +104,7 @@ export interface CVProcessingJobData {
 }
 
 export interface CanonicalMatchingCv {
+  evidenceText: string;
   source: 'upload' | 'online';
   _id: string;
   userId: string;
@@ -118,7 +124,7 @@ export function consentIdempotencyKey(
 ): string {
   const fingerprint = createHash('sha256')
     .update(
-      `${applicationId}:${cvContentVersion}:${jobSourceVersion}:${CURRENT_MATCH_SCORING_VERSION}:${CURRENT_SKILL_NORMALIZATION_VERSION}`,
+      `${applicationId}:${cvContentVersion}:${jobSourceVersion}:${EVIDENCE_MATCH_SCORING_VERSION}:${CURRENT_SKILL_NORMALIZATION_VERSION}`,
       'utf8',
     )
     .digest('hex');
@@ -198,14 +204,15 @@ export function isCurrentMatchJob(
   const targetId = hasUploadTarget
     ? data.cvId
     : hasOnlineTarget
-      ? data.onlineCvId
-      : null;
+    ? data.onlineCvId
+    : null;
   const targetMatches = hasUploadTarget
-    ? (result.cvId ?? null) === data.cvId && (result.onlineCvId ?? null) === null
+    ? (result.cvId ?? null) === data.cvId &&
+      (result.onlineCvId ?? null) === null
     : hasOnlineTarget
-      ? (result.onlineCvId ?? null) === data.onlineCvId &&
-        (result.cvId ?? null) === null
-      : false;
+    ? (result.onlineCvId ?? null) === data.onlineCvId &&
+      (result.cvId ?? null) === null
+    : false;
 
   return Boolean(
     !result.isDeleted &&
@@ -271,6 +278,7 @@ export class CVProcessingProcessor {
   private toCanonicalUploadedCv(cv: UserCV | null): CanonicalMatchingCv | null {
     if (!cv) return null;
     return {
+      evidenceText: minimizeMatchEvidenceText(cv.parsedText || ''),
       source: 'upload',
       _id: cv._id,
       userId: cv.userId,
@@ -291,6 +299,9 @@ export class CVProcessingProcessor {
     const fields = extractOnlineCvStructuredFields(onlineCv);
     const text = buildOnlineCvText(onlineCv, fields);
     return {
+      evidenceText: minimizeMatchEvidenceText(
+        buildOnlineCvText({ ...onlineCv, fullName: '' }, fields),
+      ),
       source: 'online',
       _id: onlineCv._id,
       userId: onlineCv.userId,
@@ -460,7 +471,6 @@ export class CVProcessingProcessor {
         ['onsite', 'hybrid', 'remote'].includes(String(item)),
       );
     };
-    const jobSkills = skills(recruitmentJob.skills);
     const preferredSkills = skills(job.preferredSkills ?? job.preferred_skills);
     return {
       identity,
@@ -471,6 +481,10 @@ export class CVProcessingProcessor {
       job_source_version: getJobSourceVersion(recruitmentJob, company),
       idempotency_key: idempotencyKey,
       locale: 'en',
+      evidence_input: {
+        cv_text: cv.evidenceText,
+        jd_text: minimizeMatchEvidenceText(recruitmentJob.description || ''),
+      },
       candidate: {
         // Use only explicit structured canonical fields. The free-form
         // experience array and parsed text are never interpreted as years,
@@ -490,7 +504,7 @@ export class CVProcessingProcessor {
         ),
       },
       job: {
-        required_skills: jobSkills,
+        required_skills: [],
         preferred_skills: preferredSkills,
         min_years_experience:
           typeof job.minYearsExperience === 'number'
@@ -517,6 +531,7 @@ export class CVProcessingProcessor {
     match: Awaited<ReturnType<AiServiceClient['matchCv']>>,
   ): Record<string, unknown> {
     const compatibility: Record<string, unknown> = {
+      assessment: match.assessment,
       matchedSkills: match.matched_skills,
       missingRequiredSkills: match.missing_required_skills,
       strengths: match.strengths,
@@ -621,6 +636,9 @@ export class CVProcessingProcessor {
         );
         return { success: false, stale: true };
       }
+      const assessment = validateRequirementEvidenceAssessment(
+        match.assessment,
+      );
       const update = await this.cvMatchResultRepo.update(
         {
           _id: data.cvMatchResultId,
@@ -633,7 +651,7 @@ export class CVProcessingProcessor {
           status: CVProcessingStatus.PROCESSING,
         },
         {
-          matchScore: match.overall_score,
+          matchScore: assessment.required_score ?? 0,
           matchedSkills: match.matched_skills,
           missingSkills: match.missing_required_skills,
           explanation: match.explanation,
@@ -642,7 +660,7 @@ export class CVProcessingProcessor {
           scoringVersion: match.scoring_version,
           modelVersion: match.semantic_component_version,
           normalizationVersion:
-            match.scoring_version === CURRENT_MATCH_SCORING_VERSION
+            match.scoring_version === EVIDENCE_MATCH_SCORING_VERSION
               ? CURRENT_SKILL_NORMALIZATION_VERSION
               : null,
           degraded: match.degraded,
@@ -653,7 +671,7 @@ export class CVProcessingProcessor {
       );
       if (!update.affected) return { success: false, stale: true };
       completed = true;
-      return { success: true, matchScore: match.overall_score };
+      return { success: true, matchScore: assessment.required_score };
     } catch (error) {
       const code =
         error instanceof AiServiceError ? error.code : 'AI_MATCH_FAILED';
@@ -713,8 +731,8 @@ export class CVProcessingProcessor {
     const canonicalCv = result?.cv
       ? this.toCanonicalUploadedCv(result.cv)
       : result?.onlineCv
-        ? this.toCanonicalOnlineCv(result.onlineCv)
-        : null;
+      ? this.toCanonicalOnlineCv(result.onlineCv)
+      : null;
     if (
       !result ||
       !result.job ||
@@ -760,7 +778,8 @@ export class CVProcessingProcessor {
       result.status === CVProcessingStatus.COMPLETED &&
       result.contentHash === data.contentHash &&
       result.jobSourceVersion === data.jobSourceVersion &&
-      hasCurrentMatchingVersions(result)
+      hasCurrentMatchingVersions(result) &&
+      persistedEvidenceAssessment(result)
     )
       return { success: false, stale: true };
 

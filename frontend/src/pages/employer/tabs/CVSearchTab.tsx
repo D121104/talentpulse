@@ -709,7 +709,7 @@ export function CVSearchTab({
 
                     {resultJob.jobId && <div className="rounded-xl bg-blue-500/10 px-3 py-2 text-xs text-blue-700 dark:text-blue-300">
                       <p>{t('employer.searchCvTab.storedScore', { job: resultJob.jobName ?? '' })}</p>
-                      <p className="font-bold">{storedCandidateScore(resultJob.jobId, candidate.aiScore) ?? t(`employer.searchCvTab.scoreStates.${candidate.aiScore?.status === 'COMPLETED' ? 'MISSING' : candidate.aiScore?.status ?? 'UNAVAILABLE'}`)}</p>
+                      <p className="font-bold">{candidate.aiScore?.status === 'COMPLETED' && candidate.aiScore.scoreKind !== 'requirement-evidence-v1' ? 'Kết quả cũ (legacy)' : storedCandidateScore(resultJob.jobId, candidate.aiScore) ?? t(`employer.searchCvTab.scoreStates.${candidate.aiScore?.status === 'COMPLETED' ? 'MISSING' : candidate.aiScore?.status ?? 'UNAVAILABLE'}`)}</p>
                     </div>}
                     {analysisTexts(candidate.matchedKeywords).length > 0 && (
                       <p className="text-xs text-slate-600 dark:text-slate-300">

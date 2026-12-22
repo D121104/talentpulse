@@ -191,6 +191,36 @@ class CVParseResponse(StrictModel):
         return self
 
 
+class EvidenceInput(StrictModel):
+    cv_text: str = Field(min_length=1, max_length=12_000)
+    jd_text: str = Field(min_length=1, max_length=12_000)
+
+
+class EvidenceCriterion(StrictModel):
+    id: str = Field(min_length=1, max_length=120)
+    label: str = Field(min_length=1, max_length=500)
+    priority: Literal["required", "preferred", "unclear"]
+    status: Literal["met", "not_met", "unknown"]
+    jd_excerpt: str | None = Field(min_length=1, max_length=500)
+    cv_excerpt: str | None = Field(min_length=1, max_length=500)
+
+
+class EvidenceCounts(StrictModel):
+    met: int = Field(ge=0, le=40)
+    not_met: int = Field(ge=0, le=40)
+    unknown: int = Field(ge=0, le=40)
+    total: int = Field(ge=0, le=40)
+
+
+class EvidenceAssessment(StrictModel):
+    version: Literal["requirement-evidence-v1"] = "requirement-evidence-v1"
+    criteria: list[EvidenceCriterion] = Field(max_length=40)
+    required: EvidenceCounts
+    preferred: EvidenceCounts
+    required_score: float | None = Field(ge=0, le=1)
+    extraction_degraded: bool
+
+
 class MatchRequest(StrictModel):
     identity: MatchIdentity
     cv_id: UuidValue
@@ -204,6 +234,7 @@ class MatchRequest(StrictModel):
     locale: LocaleValue
     candidate: CVProfile
     job: JobProfile
+    evidence_input: EvidenceInput | None = None
 
     @field_validator("idempotency_key")
     @classmethod
@@ -223,6 +254,7 @@ class MatchComponent(StrictModel):
 
 
 class MatchResponse(StrictModel):
+    assessment: EvidenceAssessment | None = None
     request_id: UuidValue
     trace_id: UuidValue
     operation_attempt_id: UuidValue

@@ -14,6 +14,21 @@ import { CVProcessingStatus } from 'src/ai-matching/entities/cv-match-result.ent
 import { Role } from 'src/decorator/customize';
 import { PremiumPlan } from 'src/users/entities/user.entity';
 
+function assessment(requiredScore: number | null = 1) {
+  return {
+    version: 'requirement-evidence-v1',
+    criteria: requiredScore === null ? [] : [{
+      id: 'r1', label: 'Canonical job description', priority: 'required',
+      status: 'met', jd_excerpt: 'Canonical job description',
+      cv_excerpt: 'canonical CV text must never be in the queue',
+    }],
+    required: { total: requiredScore === null ? 0 : 1, met: requiredScore === null ? 0 : 1, not_met: 0, unknown: 0 },
+    preferred: { total: 0, met: 0, not_met: 0, unknown: 0 },
+    required_score: requiredScore,
+    extraction_degraded: requiredScore === null,
+  };
+}
+
 describe('CVProcessingProcessor', () => {
   const ids = {
     result: '00000000-0000-4000-8000-000000000001',
@@ -154,7 +169,7 @@ describe('CVProcessingProcessor', () => {
     };
   }
 
-  it.each(['cv-job-match-v2', 'cv-job-match-v3'])(
+  it.each(['cv-job-match-v2', 'cv-job-match-v3', 'requirement-evidence-v1'])(
     'reprocesses unchanged completed hashes only when scoring pipeline is old: %s',
     async (scoringVersion) => {
       const h = setup();
@@ -164,6 +179,7 @@ describe('CVProcessingProcessor', () => {
         status: CVProcessingStatus.COMPLETED,
         scoringVersion,
         normalizationVersion: 'skill-normalization-v2',
+        compatibility: { assessment: assessment() },
         cv: r.cv,
         job: r.job,
         application: r.application,
@@ -176,10 +192,10 @@ describe('CVProcessingProcessor', () => {
         data: { cvMatchResultId: ids.result },
       } as never);
       expect(process).toHaveBeenCalledTimes(
-        scoringVersion === 'cv-job-match-v2' ? 1 : 0,
+        scoringVersion === 'requirement-evidence-v1' ? 0 : 1,
       );
       expect(h.resultRepo.update).toHaveBeenCalledTimes(
-        scoringVersion === 'cv-job-match-v2' ? 1 : 0,
+        scoringVersion === 'requirement-evidence-v1' ? 0 : 1,
       );
     },
   );
@@ -299,7 +315,34 @@ describe('CVProcessingProcessor', () => {
   );
 
   it.each(['v1', 'cv-job-match-v3'])(
-    'reloads canonical records and preserves actual %s provenance without upgrading legacy output',
+    'rejects a legacy %s response without an assessment rather than silently using its score',
+    async (scoringVersion) => {
+      const h = setup();
+      const r = canonicalRecords();
+      h.resultRepo.findOne.mockResolvedValue(r.result);
+      h.cvRepo.findOne.mockResolvedValue(r.cv);
+      h.jobRepo.findOne.mockResolvedValue(r.job);
+      h.companyRepo.findOne.mockResolvedValue(r.company);
+      h.applicationRepo.findOne.mockResolvedValue(r.application);
+      h.aiServiceClient.matchCv.mockResolvedValue({
+        overall_score: 0.99, scoring_version: scoringVersion,
+        components: {},
+      });
+      await expect(h.processor.handleProcessCV({ data } as never)).rejects.toMatchObject({
+        code: 'AI_INVALID_RESPONSE',
+      });
+      expect(h.resultRepo.update.mock.calls.some(
+        ([, update]) => update.status === CVProcessingStatus.COMPLETED,
+      )).toBe(false);
+      expect(h.resultRepo.update).toHaveBeenCalledWith(
+        expect.objectContaining({ status: CVProcessingStatus.PROCESSING }),
+        { status: CVProcessingStatus.FAILED, errorMessage: 'AI_INVALID_RESPONSE' },
+      );
+    },
+  );
+
+  it.each(['requirement-evidence-v1'])(
+    'reloads canonical records and persists validated %s assessment',
     async (scoringVersion) => {
       const setupResult = setup();
       const records = canonicalRecords();
@@ -311,6 +354,7 @@ describe('CVProcessingProcessor', () => {
         records.application,
       );
       setupResult.aiServiceClient.matchCv.mockResolvedValue({
+        assessment: assessment(),
         overall_score: 0.8,
         matched_skills: ['TypeScript'],
         missing_required_skills: ['NestJS'],
@@ -327,15 +371,14 @@ describe('CVProcessingProcessor', () => {
         data,
       } as any);
 
-      expect(response).toEqual({ success: true, matchScore: 0.8 });
+      expect(response).toEqual({ success: true, matchScore: 1 });
       expect(setupResult.resultRepo.update).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
           scoringVersion,
-          normalizationVersion:
-            scoringVersion === 'cv-job-match-v3'
-              ? 'skill-normalization-v2'
-              : null,
+          normalizationVersion: 'skill-normalization-v2',
+          matchScore: 1,
+          compatibility: expect.objectContaining({ assessment: assessment() }),
           status: CVProcessingStatus.COMPLETED,
         }),
       );
@@ -355,9 +398,13 @@ describe('CVProcessingProcessor', () => {
         job_source_version: data.jobSourceVersion,
         idempotency_key: data.consentIdempotencyKey,
         locale: 'en',
+        evidence_input: {
+          cv_text: records.cv.parsedText,
+          jd_text: records.job.description,
+        },
         candidate: expect.objectContaining({ skills: ['TypeScript'] }),
         job: expect.objectContaining({
-          required_skills: ['TypeScript', 'NestJS'],
+          required_skills: [],
         }),
       });
       const aiRequest = setupResult.aiServiceClient.matchCv.mock.calls[0][0];
@@ -403,6 +450,7 @@ describe('CVProcessingProcessor', () => {
     setupResult.companyRepo.findOne.mockResolvedValue(records.company);
     setupResult.applicationRepo.findOne.mockResolvedValue(records.application);
     setupResult.aiServiceClient.matchCv.mockResolvedValue({
+      assessment: assessment(),
       overall_score: 0.8,
       matched_skills: ['TypeScript'],
       missing_required_skills: ['NestJS'],
@@ -432,7 +480,7 @@ describe('CVProcessingProcessor', () => {
           work_modes: ['hybrid'],
         },
         job: {
-          required_skills: ['TypeScript', 'NestJS'],
+          required_skills: [],
           preferred_skills: ['Docker'],
           min_years_experience: 3,
           max_years_experience: 8,
@@ -453,6 +501,7 @@ describe('CVProcessingProcessor', () => {
     setupResult.companyRepo.findOne.mockResolvedValue(records.company);
     setupResult.applicationRepo.findOne.mockResolvedValue(records.application);
     setupResult.aiServiceClient.matchCv.mockResolvedValue({
+      assessment: assessment(),
       overall_score: 0.8,
       matched_skills: ['TypeScript'],
       missing_required_skills: [],
@@ -557,6 +606,7 @@ describe('CVProcessingProcessor', () => {
       .mockResolvedValueOnce(changedCompany);
     setupResult.applicationRepo.findOne.mockResolvedValue(records.application);
     setupResult.aiServiceClient.matchCv.mockResolvedValue({
+      assessment: assessment(null),
       overall_score: 0.8,
       matched_skills: [],
       missing_required_skills: [],
@@ -689,6 +739,7 @@ describe('CVProcessingProcessor', () => {
     });
     setupResult.aiServiceClient.matchCv.mockResolvedValue({
       overall_score: 0.91,
+      assessment: assessment(null),
       matched_skills: ['TypeScript'],
       missing_required_skills: [],
       strengths: ['Strong TypeScript'],
@@ -704,7 +755,13 @@ describe('CVProcessingProcessor', () => {
       data: onlineData,
       attemptsMade: 0,
     } as any);
-    expect(outcome).toEqual({ success: true, matchScore: 0.91 });
+    expect(outcome).toEqual({ success: true, matchScore: null });
+    expect(setupResult.resultRepo.update.mock.calls.at(-1)[1]).toEqual(
+      expect.objectContaining({
+        matchScore: 0,
+        compatibility: expect.objectContaining({ assessment: assessment(null) }),
+      }),
+    );
     expect(setupResult.cvRepo.findOne).not.toHaveBeenCalled();
     expect(setupResult.aiServiceClient.matchCv).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -734,6 +791,7 @@ describe('CVProcessingProcessor', () => {
         records.application,
       );
       setupResult.aiServiceClient.matchCv.mockResolvedValue({
+        assessment: assessment(),
         overall_score: 0.77,
         matched_skills: ['TypeScript'],
         missing_required_skills: [],
@@ -751,7 +809,7 @@ describe('CVProcessingProcessor', () => {
         attemptsMade: 0,
       } as any);
       if (shouldProcess) {
-        expect(outcome).toEqual({ success: true, matchScore: 0.77 });
+        expect(outcome).toEqual({ success: true, matchScore: 1 });
         expect(setupResult.aiServiceClient.matchCv).toHaveBeenCalledTimes(1);
       } else {
         expect(outcome).toEqual({ success: false, stale: true });

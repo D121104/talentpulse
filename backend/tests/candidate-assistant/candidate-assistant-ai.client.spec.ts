@@ -234,7 +234,32 @@ describe('CandidateAssistantAiServiceClient', () => {
     );
   });
 
-  it('explicitly matches the selected job and preserves it as retrieval evidence', async () => {
+  it('compares the selected job without retrieving unrelated jobs or delegating the score', async () => {
+    const assessment = {
+      version: 'requirement-evidence-v1',
+      criteria: [
+        {
+          id: 'r1',
+          label: 'Node.js',
+          priority: 'required',
+          status: 'met',
+          jd_excerpt: 'Node.js is required.',
+          cv_excerpt: 'Node.js',
+        },
+        {
+          id: 'r2',
+          label: 'PostgreSQL',
+          priority: 'required',
+          status: 'unknown',
+          jd_excerpt: 'PostgreSQL is required.',
+          cv_excerpt: null,
+        },
+      ],
+      required: { met: 1, not_met: 0, unknown: 1, total: 2 },
+      preferred: { met: 0, not_met: 0, unknown: 0, total: 0 },
+      required_score: 0.5,
+      extraction_degraded: false,
+    };
     const aiServiceClient = {
       classifyRagIntent: jest
         .fn()
@@ -250,23 +275,8 @@ describe('CandidateAssistantAiServiceClient', () => {
       matchCv: jest.fn().mockResolvedValue({
         cv_id: cv.cvId,
         job_id: selectedJob.id,
-        overall_score: 0.72,
-        components: {
-          semantic: {
-            score: 0.8,
-            weight: 0.5,
-            available: true,
-            evidence: ['embedding'],
-          },
-        },
-        matched_skills: ['Node.js'],
-        missing_required_skills: ['PostgreSQL'],
-        strengths: ['Relevant Node.js experience'],
-        gaps: ['PostgreSQL is missing'],
-        explanation: 'Deterministic comparison result.',
-        degraded: false,
-        scoring_version: 'cv-job-match-v2',
-        semantic_component_version: 'configured-v1',
+        overall_score: 0.5,
+        assessment,
       }),
       generateRag: jest.fn().mockResolvedValue({
         request_id: requestIds.requestId,
@@ -300,14 +310,14 @@ describe('CandidateAssistantAiServiceClient', () => {
       data: expect.objectContaining({
         cv_id: cv.cvId,
         job_id: selectedJob.id,
-        overall_score: 0.72,
+        assessment,
       }),
     });
     expect(response.blocks[0]).not.toHaveProperty('text');
-    expect(response.blocks[1]).toMatchObject({
-      type: 'ADVICE',
-      text: 'CV có bằng chứng phù hợp.',
-    });
+    expect(response.blocks[1].text).toMatch(/1\/2/);
+    expect(response.citations).toEqual([
+      { sourceId: selectedJob.id, sourceType: 'JOB', label: selectedJob.title },
+    ]);
     expect(aiServiceClient.matchCv).toHaveBeenCalledWith(
       {
         identity: {
@@ -330,7 +340,7 @@ describe('CandidateAssistantAiServiceClient', () => {
           work_modes: [],
         },
         job: {
-          required_skills: ['Node.js', 'PostgreSQL'],
+          required_skills: [],
           preferred_skills: [],
           min_years_experience: null,
           max_years_experience: null,
@@ -338,46 +348,50 @@ describe('CandidateAssistantAiServiceClient', () => {
           location: 'Hanoi',
           work_modes: [],
         },
+        evidence_input: {
+          cv_text: cv.sanitizedText,
+          jd_text: selectedJob.description,
+        },
       },
       undefined,
     );
-    expect(aiServiceClient.generateRag).toHaveBeenCalledWith(
-      expect.objectContaining({
-        canonical_active_job_context: [
-          expect.objectContaining({ job_id: selectedJob.id }),
-        ],
-        matching_evidence: {
-          cv_id: cv.cvId,
-          job_id: selectedJob.id,
-          overall_score: 0.72,
-          components: {
-            semantic: {
-              score: 0.8,
-              weight: 0.5,
-              available: true,
-              evidence: ['embedding'],
-            },
+    expect(aiServiceClient.retrieveRag).not.toHaveBeenCalled();
+    expect(aiServiceClient.generateRag).not.toHaveBeenCalled();
+  });
+
+  it('does not display a legacy score or zero for an unscored comparison', async () => {
+    const match = {
+      cv_id: cv.cvId,
+      job_id: selectedJob.id,
+      overall_score: 0,
+    };
+    const counts = { met: 0, not_met: 0, unknown: 0, total: 0 };
+    const ai = {
+      classifyRagIntent: jest
+        .fn()
+        .mockResolvedValue({ intent: 'CV_JOB_COMPARISON' }),
+      matchCv: jest
+        .fn()
+        .mockResolvedValueOnce(match)
+        .mockResolvedValueOnce({
+          ...match,
+          assessment: {
+            version: 'requirement-evidence-v1',
+            criteria: [],
+            required: counts,
+            preferred: counts,
+            required_score: null,
+            extraction_degraded: true,
           },
-          matched_skills: ['Node.js'],
-          missing_required_skills: ['PostgreSQL'],
-          strengths: ['Relevant Node.js experience'],
-          gaps: ['PostgreSQL is missing'],
-          explanation: 'Deterministic comparison result.',
-          degraded: false,
-          scoring_version: 'cv-job-match-v2',
-          semantic_component_version: 'configured-v1',
-        },
-        retrieval_evidence: [
-          {
-            job_id: selectedJob.id,
-            rank: 1,
-            score: 1,
-            citation_key: `job:${selectedJob.id}`,
-          },
-        ],
-      }),
-      undefined,
-    );
+        }),
+    };
+    const client = new CandidateAssistantAiServiceClient(ai as any);
+    await expect(client.generate(comparisonRequest())).rejects.toMatchObject({
+      code: 'INVALID_RESPONSE',
+    });
+    const result = await client.generate(comparisonRequest());
+    expect(result.blocks[0].data).not.toHaveProperty('overall_score');
+    expect(result.blocks[1].text).toContain('không hiển thị điểm');
   });
 
   it('rejects a job claim and referenced ID paired with a different citation', async () => {
