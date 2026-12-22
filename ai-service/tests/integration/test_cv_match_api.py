@@ -91,6 +91,26 @@ def test_evidence_response_keeps_nested_nulls_and_skips_legacy_scoring(
     assert body["assessment"]["extraction_degraded"] is True
 
 
+def test_empty_evidence_returns_degraded_assessment_instead_of_422(
+    client, valid_match_payload, monkeypatch
+):
+    monkeypatch.setattr(
+        client.app.state, "matching_service", MatchService(evidence_service=EvidenceService())
+    )
+    for evidence_input in (
+        {"cv_text": "", "jd_text": "Required Python"},
+        {"cv_text": "Python", "jd_text": ""},
+    ):
+        payload = {**valid_match_payload, "evidence_input": evidence_input}
+        response = client.post("/internal/v1/cv/match", json=payload)
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["overall_score"] == 0
+        assert body["assessment"]["required_score"] is None
+        assert body["assessment"]["extraction_degraded"] is True
+
+
 def test_evidence_exact_quotes_and_nullable_cv_excerpt_serialize(
     client, valid_match_payload, monkeypatch
 ):

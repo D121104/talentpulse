@@ -92,6 +92,8 @@ class EvidenceService:
     def assess(
         self, source: EvidenceInput, job: JobProfile, *, cv_namespace: str = ""
     ) -> EvidenceAssessment:
+        if not source.cv_text.strip() or not source.jd_text.strip():
+            return self._assessment([], degraded=True)
         if self._model is None or not self._structured:
             return self._assessment([], degraded=True)
         prompt = (

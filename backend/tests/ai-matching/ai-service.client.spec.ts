@@ -276,6 +276,17 @@ describe('AiServiceClient', () => {
     expect(request.mock.calls[0][0].timeout).toBe(180000);
   });
 
+  it('gives CV matching enough time for bounded evidence extraction', async () => {
+    const client = new AiServiceClient(
+      config({ ...auth, AI_SERVICE_TIMEOUT_MS: '10000' }),
+    );
+    request.mockResolvedValue({ status: 200, data: matchResponse });
+
+    await client.matchCv(matchRequest);
+
+    expect(request.mock.calls[0][0].timeout).toBe(30000);
+  });
+
   it('keeps the deployment timeout cap outside local runtimes', async () => {
     const previousNodeEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'demo';

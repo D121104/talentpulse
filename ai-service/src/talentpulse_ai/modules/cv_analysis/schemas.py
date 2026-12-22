@@ -192,8 +192,8 @@ class CVParseResponse(StrictModel):
 
 
 class EvidenceInput(StrictModel):
-    cv_text: str = Field(min_length=1, max_length=12_000)
-    jd_text: str = Field(min_length=1, max_length=12_000)
+    cv_text: str = Field(min_length=0, max_length=12_000)
+    jd_text: str = Field(min_length=0, max_length=12_000)
 
 
 class EvidenceCriterion(StrictModel):
