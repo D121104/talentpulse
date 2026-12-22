@@ -594,9 +594,15 @@ export class CVProcessingService {
     const degradedResults = await this.cvMatchResultRepo
       .createQueryBuilder('result')
       .where('result.jobId = :jobId', { jobId })
-      .andWhere('result.status = :status', {
-        status: CVProcessingStatus.COMPLETED,
-      })
+      .andWhere(
+        `((result.status = :completedStatus AND result.errorMessage IS NULL) ` +
+          `OR (result.status = :failedStatus AND result.errorMessage = :legacyMarker))`,
+        {
+          completedStatus: CVProcessingStatus.COMPLETED,
+          failedStatus: CVProcessingStatus.FAILED,
+          legacyMarker: 'EVIDENCE_EXTRACTION_DEGRADED',
+        },
+      )
       .andWhere('result.isDeleted = false')
       .andWhere(
         `result.compatibility -> 'assessment' ->> 'version' = :version`,
@@ -606,7 +612,7 @@ export class CVProcessingService {
         `result.compatibility -> 'assessment' ->> 'extraction_degraded' = 'true'`,
       )
       .andWhere(`result.errorMessage IS DISTINCT FROM :degradedMarker`, {
-        degradedMarker: 'EVIDENCE_EXTRACTION_DEGRADED',
+        degradedMarker: 'EVIDENCE_EXTRACTION_DEGRADED_V2',
       })
       .take(100)
       .getMany();
@@ -617,7 +623,7 @@ export class CVProcessingService {
         {
           _id: result._id,
           jobId,
-          status: CVProcessingStatus.COMPLETED,
+          status: result.status,
           isDeleted: false,
           errorMessage: result.errorMessage ?? IsNull(),
         },
@@ -641,7 +647,7 @@ export class CVProcessingService {
         await this.cvMatchResultRepo.update(
           { _id: result._id, status: CVProcessingStatus.PENDING },
           {
-            status: CVProcessingStatus.COMPLETED,
+            status: result.status,
             errorMessage: result.errorMessage ?? null,
           },
         );

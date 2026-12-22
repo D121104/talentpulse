@@ -323,7 +323,7 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
     expect(persisted).toEqual(
       expect.objectContaining({
         status: CVProcessingStatus.FAILED,
-        errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
+        errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED_V2',
         matchScore: 0,
         matchedSkills: [],
         missingSkills: [],

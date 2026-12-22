@@ -679,7 +679,7 @@ export class CVProcessingProcessor {
             : CVProcessingStatus.COMPLETED,
           processedAt: new Date(),
           errorMessage: assessmentDegraded
-            ? 'EVIDENCE_EXTRACTION_DEGRADED'
+            ? 'EVIDENCE_EXTRACTION_DEGRADED_V2'
             : null,
         },
       );

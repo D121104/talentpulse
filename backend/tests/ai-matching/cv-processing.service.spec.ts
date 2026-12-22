@@ -76,8 +76,12 @@ describe('automatic matching reconciliation', () => {
 });
 
 describe('CVProcessingService queue payloads', () => {
-  it('requeues previously completed degraded evidence results once', async () => {
-    const result = { _id: 'degraded-result' };
+  it('requeues legacy degraded evidence results once', async () => {
+    const result = {
+      _id: 'degraded-result',
+      status: CVProcessingStatus.FAILED,
+      errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
+    };
     const query = {
       where: jest.fn().mockReturnThis(),
       andWhere: jest.fn().mockReturnThis(),
@@ -99,10 +103,22 @@ describe('CVProcessingService queue payloads', () => {
     expect(query.andWhere).toHaveBeenCalledWith(
       expect.stringContaining("result.compatibility -> 'assessment'"),
     );
+    expect(query.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('result.status = :failedStatus'),
+      expect.objectContaining({
+        failedStatus: CVProcessingStatus.FAILED,
+        legacyMarker: 'EVIDENCE_EXTRACTION_DEGRADED',
+      }),
+    );
+    expect(query.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining('IS DISTINCT FROM :degradedMarker'),
+      { degradedMarker: 'EVIDENCE_EXTRACTION_DEGRADED_V2' },
+    );
     expect(repo.update).toHaveBeenCalledWith(
       expect.objectContaining({
         _id: 'degraded-result',
-        status: CVProcessingStatus.COMPLETED,
+        status: CVProcessingStatus.FAILED,
+        errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
       }),
       expect.objectContaining({ status: CVProcessingStatus.PENDING }),
     );

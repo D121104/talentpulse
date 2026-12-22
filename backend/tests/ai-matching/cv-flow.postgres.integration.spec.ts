@@ -734,7 +734,7 @@ integrationDescribe(
       expect(persisted).toEqual(
         expect.objectContaining({
           status: CVProcessingStatus.FAILED,
-          errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
+          errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED_V2',
           cvId: fixture.parsed._id,
           applicationId: application._id,
           jobId: fixture.job._id,
@@ -1001,7 +1001,10 @@ integrationDescribe(
 
       await s.resultRepo.update(
         { _id: queuePayload.cvMatchResultId },
-        { status: CVProcessingStatus.COMPLETED, errorMessage: null },
+        {
+          status: CVProcessingStatus.FAILED,
+          errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
+        },
       );
       await expect(
         s.processingService.reprocessDegradedCVs(fixture.job._id),
