@@ -201,6 +201,7 @@ export default function CandidateAssistant() {
   const isCandidate = user?.role === "USER" || isAdmin;
   const [isOpen, setIsOpen] = useState(false);
   const [session, setSession] = useState<AssistantSession | null>(null);
+  const sessionRef = useRef<AssistantSession | null>(null);
   const [hasConsent, setHasConsent] = useState(false);
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -271,6 +272,7 @@ export default function CandidateAssistant() {
 
   useEffect(() => {
     setIsOpen(false);
+    sessionRef.current = null;
     setSession(null);
     setHasConsent(false);
     setMessage("");
@@ -323,10 +325,15 @@ export default function CandidateAssistant() {
         return assistantApi.quota(accessToken).then((currentQuota) => {
           if (!active) return;
           setQuota(currentQuota);
-          if (granted && !session)
+          if (granted && !sessionRef.current)
             return assistantApi
               .createSession(accessToken)
-              .then((created) => { if (active) setSession(created); });
+              .then((created) => {
+                if (active) {
+                  sessionRef.current = created;
+                  setSession(created);
+                }
+              });
           return undefined;
         });
       })
@@ -336,7 +343,7 @@ export default function CandidateAssistant() {
         setError(assistantErrorFeedback(requestError, "setup").message);
       });
     return () => { active = false; };
-  }, [accessToken, isAdmin, isCandidate, isOpen, session]);
+  }, [accessToken, isAdmin, isCandidate, isOpen]);
 
   if (isHrOnlyRoute || !isCandidate) return null;
 

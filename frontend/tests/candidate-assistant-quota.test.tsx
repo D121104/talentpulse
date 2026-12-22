@@ -258,6 +258,16 @@ describe('CandidateAssistant error feedback and retry', () => {
     if (code === 'AI_CONSENT_REQUIRED') expect((screen.getByLabelText('Câu hỏi cho trợ lý') as HTMLTextAreaElement).disabled).toBe(true);
   });
 
+  it('does not re-fetch consent when creating a session after the server rejects consent', async () => {
+    const consentCheck = vi.mocked(assistantApi.currentConsent);
+    vi.spyOn(assistantApi, 'sendMessage').mockRejectedValue(new ApiError('Consent expired', 403, 'AI_CONSENT_REQUIRED'));
+
+    const alert = await send();
+    expect(alert.textContent).toContain('không còn hiệu lực');
+    expect(consentCheck).toHaveBeenCalledTimes(1);
+    expect((screen.getByLabelText('Câu hỏi cho trợ lý') as HTMLTextAreaElement).disabled).toBe(true);
+  });
+
   it('retries a genuine network failure with the same id and explicit UI locale, then refreshes quota', async () => {
     const api = vi.spyOn(assistantApi, 'sendMessage')
       .mockRejectedValueOnce(new TypeError('Failed to fetch'))
