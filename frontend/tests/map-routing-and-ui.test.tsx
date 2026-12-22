@@ -467,6 +467,13 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
       expect(screen.getByText('3.6 km · ~11 phút')).toBeTruthy();
     });
 
+    // Empty map clicks must NOT register a coordinate-move handler; only user marker drag moves origin
+    expect(
+      leafletMock.mapInstance.on.mock.calls.some(
+        ([eventName]: [string]) => eventName === 'click',
+      ),
+    ).toBe(false);
+
     // Clicking the job card must NOT draw or fetch route yet
     fireEvent.click(screen.getByText('Frontend Engineer'));
     expect(routeSpy).not.toHaveBeenCalled();

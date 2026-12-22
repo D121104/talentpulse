@@ -95,13 +95,13 @@ function createDisplayMarkerIcon(
     const size =
       node.totalJobs >= 100 ? 46 : node.totalJobs >= 10 ? 40 : 34;
     const background = isActive
-      ? 'linear-gradient(135deg, #2563EB, #1D4ED8)'
+      ? 'linear-gradient(135deg, #1D4ED8, #1E40AF)'
       : node.isMultiLocation
-        ? 'linear-gradient(135deg, #10B981, #059669)'
-        : 'linear-gradient(135deg, #0D9488, #0F766E)';
+        ? 'linear-gradient(135deg, #2563EB, #1D4ED8)'
+        : 'linear-gradient(135deg, #3B82F6, #2563EB)';
     const ringShadow = isActive
-      ? '0 0 0 4px rgba(37, 99, 235, 0.28), 0 6px 14px rgba(37, 99, 235, 0.4)'
-      : '0 0 0 4px rgba(16, 185, 129, 0.2), 0 4px 12px rgba(15, 23, 42, 0.22)';
+      ? '0 0 0 4px rgba(29, 78, 216, 0.32), 0 6px 14px rgba(29, 78, 216, 0.42)'
+      : '0 0 0 4px rgba(37, 99, 235, 0.2), 0 4px 12px rgba(15, 23, 42, 0.22)';
 
     return L.divIcon({
       className: 'tp-job-cluster-circle',
@@ -143,7 +143,7 @@ function createDisplayMarkerIcon(
   const pillBg = isActive ? '#2563EB' : '#FFFFFF';
   const pillColor = isActive ? '#FFFFFF' : '#0F172A';
   const pillBorder = isActive ? '#FFFFFF' : '#E2E8F0';
-  const iconBg = isActive ? 'rgba(255, 255, 255, 0.2)' : '#10B981';
+  const iconBg = isActive ? 'rgba(255, 255, 255, 0.2)' : '#2563EB';
 
   return L.divIcon({
     className: 'tp-job-map-marker',
@@ -270,10 +270,10 @@ function buildClusterPopupHtml(
   if (options?.isLoadingJobs && cluster.jobs.length === 0) {
     return `
       <div style="font-family: system-ui, sans-serif; padding: 8px; min-width: 220px;">
-        <p style="font-size: 12px; font-weight: 800; color: #312E81; margin: 0;">
+        <p style="font-size: 12px; font-weight: 800; color: #1E3A8A; margin: 0;">
           ${cluster.jobCount} vị trí tại địa điểm này
         </p>
-        <p style="font-size: 11px; font-weight: 600; color: #059669; margin: 3px 0 6px 0;">
+        <p style="font-size: 11px; font-weight: 600; color: #2563EB; margin: 3px 0 6px 0;">
           Cách bạn ${escapeHtml(distLabel)}
         </p>
         <p style="font-size: 11px; color: #64748B; margin: 0;">
@@ -317,7 +317,7 @@ function buildClusterPopupHtml(
           <span style="font-size: 10px; font-weight: 600; padding: 2px 6px; background: #F1F5F9; color: #475569; border-radius: 4px;">
             ${safeWorkingModel}
           </span>
-          <span style="font-size: 10px; font-weight: 700; padding: 2px 6px; background: #ECFDF5; color: #059669; border-radius: 4px;">
+          <span style="font-size: 10px; font-weight: 700; padding: 2px 6px; background: #EFF6FF; color: #1D4ED8; border-radius: 4px;">
             ${safeDistLabel}
           </span>
         </div>
@@ -353,10 +353,10 @@ function buildClusterPopupHtml(
   return `
     <div style="font-family: system-ui, sans-serif; padding: 4px; min-width: 245px; max-width: 290px;">
       <div style="padding-bottom: 6px;">
-        <p style="font-size: 12px; font-weight: 800; color: #312E81; margin: 0;">
+        <p style="font-size: 12px; font-weight: 800; color: #1E3A8A; margin: 0;">
           ${displayCount} vị trí tại cùng địa điểm
         </p>
-        <p style="font-size: 10px; font-weight: 600; color: #059669; margin: 2px 0 0 0;">
+        <p style="font-size: 10px; font-weight: 600; color: #2563EB; margin: 2px 0 0 0;">
           Cách bạn ${escapeHtml(distLabel)}
         </p>
       </div>
@@ -1135,9 +1135,10 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
         icon: userIcon,
         draggable: true,
         zIndexOffset: 1000,
+        title: 'Kéo thả ghim này để đổi vị trí của bạn',
       }).addTo(map);
 
-      // Handle dragging the user marker
+      // Move user location ONLY when directly dragging the user marker
       userMarker.on('dragend', (e: any) => {
         const newPos = e.target.getLatLng();
         setCurrentCoords({ lat: newPos.lat, lon: newPos.lng });
@@ -1155,13 +1156,6 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
         fillOpacity: 0.08,
       }).addTo(map);
       radiusCircleRef.current = circle;
-
-      // Click on map to re-center location
-      map.on('click', (e: L.LeafletMouseEvent) => {
-        const { lat, lng } = e.latlng;
-        setCurrentCoords({ lat, lon: lng });
-        persistManualLocation(lat, lng);
-      });
 
       map.on('zoomend', () => {
         setMapZoom(map.getZoom());
@@ -1844,7 +1838,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                 Chưa có quyền truy cập vị trí
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
-                Bạn đã chặn hoặc trình duyệt chưa cho phép quyền định vị. Bạn có thể bấm <strong>"Thử lại"</strong> và cấp quyền, hoặc tiếp tục với vị trí mặc định và nhập địa chỉ / nhấp chuột chọn điểm mong muốn trên bản đồ.
+                Bạn đã chặn hoặc trình duyệt chưa cho phép quyền định vị. Bạn có thể bấm <strong>"Thử lại"</strong> và cấp quyền, hoặc tiếp tục với vị trí mặc định rồi nhập địa chỉ / kéo thả ghim của bạn trên bản đồ.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-3">
@@ -1883,7 +1877,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                 Không thể xác định vị trí
               </h3>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
-                Thiết bị hoặc trình duyệt không phản hồi toạ độ GPS. Bạn có thể tiếp tục với vị trí mặc định và nhập địa chỉ hoặc nhấp chuột lên bản đồ để chọn khu vực mong muốn.
+                Thiết bị hoặc trình duyệt không phản hồi toạ độ GPS. Bạn có thể tiếp tục với vị trí mặc định và nhập địa chỉ hoặc kéo thả ghim của bạn trên bản đồ để chọn khu vực mong muốn.
               </p>
 
               <button
@@ -1969,7 +1963,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                                 {selectedRoute.roadDistanceKm} km
                               </span>
                               {selectedRoute.durationMinutes != null && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-800">
                                   <Clock className="w-3 h-3" />
                                   ~{selectedRoute.durationMinutes} phút
                                 </span>
@@ -2147,8 +2141,8 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                                 </span>
 
                                 {/* Salary Badge */}
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
-                                  <DollarSign className="w-3 h-3 text-emerald-600 shrink-0" />
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60">
+                                  <DollarSign className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
                                   <span>{salaryFormatted}</span>
                                 </span>
 
@@ -2191,7 +2185,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/70 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors"
                                   title="Mở chỉ đường chi tiết trên Google Maps"
                                 >
-                                  <ExternalLink className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                  <ExternalLink className="w-3 h-3 text-blue-600 dark:text-blue-400" />
                                   <span>Google Maps</span>
                                 </a>
                               </div>
@@ -2248,7 +2242,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
               <div className="absolute top-4 left-4 right-4 z-20 pointer-events-none flex flex-col items-start gap-2">
                 <div className="px-3.5 py-1.5 rounded-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-md border border-slate-200/80 dark:border-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Kéo thả ghim xanh hoặc nhấp chuột lên bản đồ để đổi vị trí</span>
+                  <span>Kéo thả ghim xanh của bạn hoặc nhập địa chỉ để đổi vị trí</span>
                 </div>
                 {locationAccuracyNotice && (
                   <div className="max-w-md px-3.5 py-2 rounded-2xl bg-amber-50/95 dark:bg-amber-950/90 backdrop-blur-md shadow-md border border-amber-200 dark:border-amber-800 text-[11px] font-medium text-amber-800 dark:text-amber-200 flex items-center gap-2 pointer-events-auto">
