@@ -260,6 +260,7 @@ describe('advanced candidate search', () => {
     expect(response.result.find((r) => r.cvId === 'cv').aiScore).toEqual({
       status: 'COMPLETED',
       overallScore: 0,
+      scoreKind: 'legacy',
     });
     expect(response.result.find((r) => r.cvId === 'other-cv').aiScore).toEqual({
       status: 'UNAVAILABLE',
@@ -315,6 +316,7 @@ describe('advanced candidate search', () => {
     expect(response.result.find((r) => r.cvId === 'cv').aiScore).toEqual({
       status,
       overallScore: null,
+      ...(state === 'failed' ? { scoreKind: 'legacy' } : {}),
     });
   });
 
@@ -388,7 +390,7 @@ describe('advanced candidate search', () => {
       const row = response.result.find((r) => r.cvId === 'online');
       expect(row.aiScore).toEqual(
         state === 'exact'
-          ? { status: 'COMPLETED', overallScore: 0 }
+          ? { status: 'COMPLETED', overallScore: 0, scoreKind: 'legacy' }
           : { status: 'UNAVAILABLE', overallScore: null },
       );
       expect(h.applications.find.mock.calls[0][0].where).toContainEqual(
