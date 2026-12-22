@@ -1010,12 +1010,12 @@ export default function JobDetailPage() {
               {/* 5. TALENTPULSE TIỆN ÍCH CAREER BANNERS */}
               <div className="space-y-3">
                 <Link
-                  to="/my-cv"
+                  to="/cv-templates"
                   className="p-4 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/40 dark:to-indigo-950/40 border border-blue-200/70 dark:border-blue-800/50 flex items-center justify-between gap-3 group hover:shadow-md transition-all"
                 >
                   <div className="space-y-0.5 min-w-0">
                     <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white group-hover:text-primary transition-colors">
-                      50+ Mẫu CV Xin Việc
+                      Kho Mẫu CV Xin Việc Chuẩn ATS
                     </h4>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                       Chuyên nghiệp, phù hợp với đa dạng ngành nghề

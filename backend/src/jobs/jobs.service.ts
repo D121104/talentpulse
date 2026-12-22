@@ -30,6 +30,7 @@ import { Role } from 'src/decorator/customize';
 import { UsersService } from 'src/users/users.service';
 import { RedisService } from 'src/redis/redis.service';
 import { Company } from 'src/companies/entities/company.entity';
+import { User } from 'src/users/entities/user.entity';
 import {
   Application,
   ApplicationStatus,
@@ -195,6 +196,10 @@ export class JobsService {
     @Optional()
     @InjectRepository(Subscriber)
     private readonly subscriberRepo?: Repository<Subscriber>,
+
+    @Optional()
+    @InjectRepository(User)
+    private readonly userRepo?: Repository<User>,
   ) {}
 
   private async enqueueJobSync(
@@ -1218,6 +1223,208 @@ export class JobsService {
       },
       result: paginatedJobs,
     };
+  }
+
+  async getLandingStats() {
+    const cacheKey = 'jobs:landing-stats';
+    try {
+      const cached = await this.redisService.getValue<any>(cacheKey);
+      if (cached && typeof cached.activeJobs === 'number') {
+        return cached;
+      }
+    } catch {
+      // Fall through to live DB query if cache is unavailable
+    }
+
+    const now = new Date();
+    const categoryMatchers: Record<
+      | 'it'
+      | 'marketing'
+      | 'finance'
+      | 'design'
+      | 'sales'
+      | 'hr'
+      | 'healthcare'
+      | 'engineering',
+      string[]
+    > = {
+      it: [
+        'cong nghe thong tin',
+        'it - phan mem',
+        'phan mem',
+        'backend',
+        'frontend',
+        'fullstack',
+        'devops',
+        'ai / ml',
+        'data',
+        'qa / tester',
+        'mobile',
+        'cloud',
+        'an ninh mang',
+        'software',
+        'developer',
+        'engineer',
+      ],
+      marketing: [
+        'marketing',
+        'truyen thong',
+        'seo',
+        'content',
+        'digital marketing',
+        'brand',
+        'pr ',
+      ],
+      finance: [
+        'tai chinh',
+        'ke toan',
+        'ngan hang',
+        'bao hiem',
+        'chung khoan',
+        'kiem toan',
+        'fintech',
+        'financial',
+        'accountant',
+      ],
+      design: [
+        'thiet ke',
+        'sang tao',
+        'ui/ux',
+        'ux/ui',
+        'graphic',
+        'design',
+        'figma',
+        'multimedia',
+      ],
+      sales: [
+        'kinh doanh',
+        'ban hang',
+        'sales',
+        'bat dong san',
+        'tu van',
+        'thuong mai',
+        'cham soc khach hang',
+        'account executive',
+      ],
+      hr: [
+        'nhan su',
+        'hanh chinh',
+        'tuyen dung',
+        'c&b',
+        'hrbp',
+        'dao tao',
+        'human resources',
+      ],
+      healthcare: [
+        'y te',
+        'suc khoe',
+        'healthtech',
+        'duoc',
+        'benh vien',
+        'y khoa',
+        'healthcare',
+        'dieu duong',
+        'bac si',
+      ],
+      engineering: [
+        'ky thuat',
+        'xay dung',
+        'san xuat',
+        'cong nghiep',
+        'an toan',
+        'co khi',
+        'hse',
+        'logistics',
+        'chuoi cung ung',
+        'kien truc',
+      ],
+    };
+
+    const [activeJobs, activeCompanies, candidates, activeJobRows, rawPartners] =
+      await Promise.all([
+        this.activeJobQueryService.createActiveQuery(now).getCount(),
+        this.companyRepo.count({
+          where: { isActive: true, isDeleted: false },
+        }),
+        this.userRepo
+          ? this.userRepo.count({
+              where: { role: Role.USER, isDeleted: false },
+            })
+          : Promise.resolve(0),
+        this.activeJobQueryService
+          .createActiveQuery(now)
+          .select(['job._id', 'job.name', 'job.categories'])
+          .getMany(),
+        this.companyRepo
+          .createQueryBuilder('c')
+          .leftJoin(
+            Job,
+            'j',
+            `j.company->>'_id' = c._id::text AND j."isDeleted" = false AND j."isActive" = true AND j."startDate" IS NOT NULL AND j."endDate" IS NOT NULL AND j."startDate" <= :now AND j."endDate" > :now`,
+            { now },
+          )
+          .where('c.isActive = true AND c.isDeleted = false')
+          .select([
+            'c._id AS "_id"',
+            'c.name AS "name"',
+            'c.logo AS "logo"',
+            'c.isPremium AS "isPremium"',
+            'COUNT(j._id)::int AS "openJobs"',
+          ])
+          .groupBy('c._id')
+          .addGroupBy('c.name')
+          .addGroupBy('c.logo')
+          .addGroupBy('c.isPremium')
+          .orderBy('c.isPremium', 'DESC')
+          .addOrderBy('"openJobs"', 'DESC')
+          .addOrderBy('c.name', 'ASC')
+          .limit(12)
+          .getRawMany(),
+      ]);
+
+    const categoryCounts = {
+      it: 0,
+      marketing: 0,
+      finance: 0,
+      design: 0,
+      sales: 0,
+      hr: 0,
+      healthcare: 0,
+      engineering: 0,
+    };
+
+    for (const job of activeJobRows) {
+      const catText = foldVietnameseText(
+        `${(job.categories || []).join(' ')} ${job.name || ''}`,
+      );
+      for (const [key, keywords] of Object.entries(categoryMatchers)) {
+        if (keywords.some((kw) => catText.includes(kw))) {
+          categoryCounts[key as keyof typeof categoryCounts] += 1;
+        }
+      }
+    }
+
+    const result = {
+      activeJobs,
+      activeCompanies,
+      candidates,
+      categoryCounts,
+      partners: (rawPartners || []).map((row) => ({
+        _id: String(row._id),
+        name: String(row.name || ''),
+        logo: row.logo || null,
+        isPremium: Boolean(row.isPremium),
+        openJobs: Number(row.openJobs) || 0,
+      })),
+    };
+
+    try {
+      await this.redisService.setValue(cacheKey, result, 60);
+    } catch {
+      // Ignore cache write errors
+    }
+
+    return result;
   }
 
   private async loadApplicantCountsByJobId(): Promise<Map<string, number>> {

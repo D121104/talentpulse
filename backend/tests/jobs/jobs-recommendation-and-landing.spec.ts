@@ -340,5 +340,85 @@ describe('Landing Popular Jobs Fix & Recommended Jobs Engine', () => {
       ]);
       expect(res.result.every((j) => j.isApplied === false)).toBe(true);
     });
+
+    it('computes real landing stats (activeJobs, activeCompanies, candidates, categoryCounts, partners) and caches them', async () => {
+      const qbCount: any = {
+        getCount: jest.fn(async () => 1040),
+      };
+      const qbRows: any = {
+        select: jest.fn().mockReturnThis(),
+        getMany: jest.fn(async () => [
+          { _id: 'j1', name: 'Backend Engineer', categories: ['Công nghệ Thông tin'] },
+          { _id: 'j2', name: 'SEO Specialist', categories: ['Marketing & Truyền thông'] },
+          { _id: 'j3', name: 'Nurse Specialist', categories: ['Y tế & Sức khỏe'] },
+        ]),
+      };
+      const qbPartners: any = {
+        leftJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        groupBy: jest.fn().mockReturnThis(),
+        addGroupBy: jest.fn().mockReturnThis(),
+        orderBy: jest.fn().mockReturnThis(),
+        addOrderBy: jest.fn().mockReturnThis(),
+        limit: jest.fn().mockReturnThis(),
+        getRawMany: jest.fn(async () => [
+          { _id: 'c1', name: 'Viettel Solutions', logo: 'logo.png', isPremium: true, openJobs: 20 },
+        ]),
+      };
+      const activeJobQueryService: any = {
+        createActiveQuery: jest
+          .fn()
+          .mockReturnValueOnce(qbCount)
+          .mockReturnValueOnce(qbRows),
+      };
+      const companyRepo: any = {
+        count: jest.fn(async () => 52),
+        createQueryBuilder: jest.fn(() => qbPartners),
+      };
+      const userRepo: any = {
+        count: jest.fn(async () => 26),
+      };
+      const redisService: any = {
+        getValue: jest.fn(async () => null),
+        setValue: jest.fn(async () => undefined),
+      };
+
+      const service = new JobsService(
+        {} as any,
+        redisService,
+        companyRepo,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        {} as any,
+        activeJobQueryService,
+        {} as any,
+        {} as any,
+        undefined,
+        undefined,
+        undefined,
+        userRepo,
+      );
+
+      const stats = await service.getLandingStats();
+      expect(stats.activeJobs).toBe(1040);
+      expect(stats.activeCompanies).toBe(52);
+      expect(stats.candidates).toBe(26);
+      expect(stats.categoryCounts.it).toBe(1);
+      expect(stats.categoryCounts.marketing).toBe(1);
+      expect(stats.categoryCounts.healthcare).toBe(1);
+      expect(stats.partners).toEqual([
+        { _id: 'c1', name: 'Viettel Solutions', logo: 'logo.png', isPremium: true, openJobs: 20 },
+      ]);
+      expect(redisService.setValue).toHaveBeenCalledWith(
+        'jobs:landing-stats',
+        stats,
+        60,
+      );
+    });
   });
 });

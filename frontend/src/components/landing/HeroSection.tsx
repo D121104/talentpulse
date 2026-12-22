@@ -5,11 +5,45 @@ import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion'
 import { Search, ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import LocationDropdown from '../jobs/LocationDropdown';
+import { useCountUp, useLandingStats } from '../../lib/landingStats';
+
+function AnimatedStatValue({
+  value,
+  loading,
+  locale,
+}: {
+  value: number | null;
+  loading: boolean;
+  locale: string;
+}) {
+  const animated = useCountUp(value);
+
+  if (loading) {
+    return (
+      <span
+        aria-hidden="true"
+        className="inline-block h-8 sm:h-9 w-20 rounded-lg bg-slate-200/80 dark:bg-slate-800 animate-pulse"
+      />
+    );
+  }
+
+  if (animated === null) {
+    return <span className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">—</span>;
+  }
+
+  return (
+    <span className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight tabular-nums">
+      {animated.toLocaleString(locale)}
+    </span>
+  );
+}
 
 export default function HeroSection() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { theme } = useTheme();
   const navigate = useNavigate();
+  const { stats, loading: statsLoading } = useLandingStats();
+  const numberLocale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN';
 
   const [heroKeyword, setHeroKeyword] = useState('');
   const [heroLocation, setHeroLocation] = useState('Tất cả địa điểm');
@@ -198,12 +232,16 @@ export default function HeroSection() {
             className="mt-10 flex flex-wrap items-center justify-center gap-8 sm:gap-16"
           >
             {[
-              { value: t('hero.stat1'), label: t('hero.stat1Label') },
-              { value: t('hero.stat2'), label: t('hero.stat2Label') },
-              { value: t('hero.stat3'), label: t('hero.stat3Label') },
+              { value: stats ? stats.activeJobs : null, label: t('hero.stat1Label') },
+              { value: stats ? stats.activeCompanies : null, label: t('hero.stat2Label') },
+              { value: stats ? stats.candidates : null, label: t('hero.stat3Label') },
             ].map((stat) => (
-              <div key={stat.label} className="flex flex-col items-center gap-1">
-                <span className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight">{stat.value}</span>
+              <div key={stat.label} className="flex flex-col items-center gap-1 min-w-[92px]">
+                <AnimatedStatValue
+                  value={stat.value}
+                  loading={statsLoading}
+                  locale={numberLocale}
+                />
                 <span className="text-sm font-medium text-slate-500 dark:text-slate-400">{stat.label}</span>
               </div>
             ))}

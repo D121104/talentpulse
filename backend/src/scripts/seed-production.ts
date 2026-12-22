@@ -284,9 +284,36 @@ export async function seedProductionDatabase(
   }
 
   // 3b. Master Skills dictionary: match case-insensitively (incl. soft-deleted) to stay consistent with all job skills.
+  const canPreloadSkills = typeof skillRepo.find === 'function';
+  const existingSkillNames = canPreloadSkills
+    ? new Set(
+        (await skillRepo.find({ withDeleted: true })).map((s) =>
+          normalizeText(s.name),
+        ),
+      )
+    : null;
+  const skillsToInsert: Skill[] = [];
+
   for (const rawSkill of SEED_SKILLS) {
     const normalizedName = rawSkill.trim().toUpperCase();
     if (!normalizedName) continue;
+
+    if (existingSkillNames) {
+      if (!existingSkillNames.has(normalizeText(normalizedName))) {
+        existingSkillNames.add(normalizeText(normalizedName));
+        skillsToInsert.push(
+          skillRepo.create({
+            name: normalizedName,
+            isDeleted: false,
+            createdBy: { _id: 'system', email: 'system@talentpulse.vn' },
+          }),
+        );
+        summary.skillsCreated += 1;
+      } else {
+        summary.skillsReused += 1;
+      }
+      continue;
+    }
 
     let skill = await skillRepo
       .createQueryBuilder('s')
@@ -309,26 +336,59 @@ export async function seedProductionDatabase(
       summary.skillsReused += 1;
     }
   }
+  if (skillsToInsert.length > 0) {
+    await skillRepo.save(skillsToInsert, { chunk: 100 });
+  }
 
   // 4. Jobs: match by _id (incl. soft-deleted) OR active job with same company._id + normalized name.
+  const companySpecById = new Map(SEED_COMPANIES.map((c) => [c._id, c]));
+  const canPreloadJobs = typeof jobRepo.find === 'function';
+  const preloadedJobs = canPreloadJobs
+    ? await jobRepo.find({ withDeleted: true })
+    : [];
+  const existingJobById = new Map(preloadedJobs.map((j) => [j._id, j]));
+  const existingActiveJobByNaturalKey = new Map<string, Job>();
+  for (const existing of preloadedJobs) {
+    if (!existing.isDeleted && existing.company?._id && existing.name) {
+      existingActiveJobByNaturalKey.set(
+        `${existing.company._id}::${normalizeText(existing.name)}`,
+        existing,
+      );
+    }
+  }
+
+  const boostExpiresAt = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const jobsToInsert: Job[] = [];
+  const activeJobsForOutbox: Array<{ job: Job; company: Company }> = [];
+
   for (const jobSpec of SEED_JOBS) {
-    const companySpec = SEED_COMPANIES.find((c) => c._id === jobSpec.companyId);
+    const companySpec = companySpecById.get(jobSpec.companyId);
     const company = companiesById.get(jobSpec.companyId);
     if (!companySpec || !company) continue;
 
-    let job = await jobRepo.findOne({
-      where: { _id: jobSpec._id },
-      withDeleted: true,
-    });
-    if (!job) {
-      job = await jobRepo
-        .createQueryBuilder('j')
-        .where("j.company->>'_id' = :companyId", { companyId: company._id })
-        .andWhere('LOWER(TRIM(j.name)) = :name', {
-          name: normalizeText(jobSpec.name),
-        })
-        .andWhere('j.isDeleted = :isDeleted', { isDeleted: false })
-        .getOne();
+    let job: Job | null = null;
+    if (canPreloadJobs) {
+      job =
+        existingJobById.get(jobSpec._id) ??
+        existingActiveJobByNaturalKey.get(
+          `${company._id}::${normalizeText(jobSpec.name)}`,
+        ) ??
+        null;
+    } else {
+      job = await jobRepo.findOne({
+        where: { _id: jobSpec._id },
+        withDeleted: true,
+      });
+      if (!job) {
+        job = await jobRepo
+          .createQueryBuilder('j')
+          .where("j.company->>'_id' = :companyId", { companyId: company._id })
+          .andWhere('LOWER(TRIM(j.name)) = :name', {
+            name: normalizeText(jobSpec.name),
+          })
+          .andWhere('j.isDeleted = :isDeleted', { isDeleted: false })
+          .getOne();
+      }
     }
 
     const hrOwner = hrByCompanySeedId.get(jobSpec.companyId);
@@ -365,6 +425,8 @@ export async function seedProductionDatabase(
         lon: jobSpec.lonOverride ?? company.lon,
         isActive: true,
         isHot: Boolean(jobSpec.isHot),
+        boostedAt: jobSpec.isHot ? now : null,
+        boostExpiresAt: jobSpec.isHot ? boostExpiresAt : null,
         isFeatured: Boolean(jobSpec.isFeatured),
         isUrgent: Boolean(jobSpec.isUrgent),
         isDeleted: false,
@@ -373,7 +435,16 @@ export async function seedProductionDatabase(
           : { _id: 'system', email: 'system@talentpulse.vn' },
       });
       job.syncLocation();
-      job = await jobRepo.save(job);
+      if (canPreloadJobs) {
+        existingJobById.set(job._id, job);
+        existingActiveJobByNaturalKey.set(
+          `${company._id}::${normalizeText(job.name)}`,
+          job,
+        );
+        jobsToInsert.push(job);
+      } else {
+        job = await jobRepo.save(job);
+      }
       summary.jobsCreated += 1;
     } else {
       summary.jobsReused += 1;
@@ -382,17 +453,34 @@ export async function seedProductionDatabase(
     summary.seededJobIds.push(job._id);
 
     if (!job.isDeleted && job.isActive) {
-      const sourceVersion = getJobIndexSourceVersion(job, company, now);
-      const existingOutbox = await outboxRepo.findOne({
-        where: {
-          aggregateId: job._id,
-          sourceVersion,
-          eventType: 'JOB_CHANGED',
-          representationVersion,
-        },
-      });
-      if (!existingOutbox) {
-        await outboxRepo.save(
+      activeJobsForOutbox.push({ job, company });
+    }
+  }
+
+  if (jobsToInsert.length > 0) {
+    await jobRepo.save(jobsToInsert, { chunk: 100 });
+  }
+
+  const canPreloadOutbox = typeof outboxRepo.find === 'function';
+  const existingOutboxKeys = canPreloadOutbox
+    ? new Set(
+        (
+          await outboxRepo.find({
+            where: { eventType: 'JOB_CHANGED', representationVersion },
+            select: ['aggregateId', 'sourceVersion'],
+          })
+        ).map((row) => `${row.aggregateId}::${row.sourceVersion}`),
+      )
+    : null;
+  const outboxToInsert: JobIndexOutbox[] = [];
+
+  for (const { job, company } of activeJobsForOutbox) {
+    const sourceVersion = getJobIndexSourceVersion(job, company, now);
+    if (existingOutboxKeys) {
+      const key = `${job._id}::${sourceVersion}`;
+      if (!existingOutboxKeys.has(key)) {
+        existingOutboxKeys.add(key);
+        outboxToInsert.push(
           outboxRepo.create({
             aggregateId: job._id,
             aggregateType: 'JOB',
@@ -406,7 +494,36 @@ export async function seedProductionDatabase(
         );
         summary.outboxQueued += 1;
       }
+      continue;
     }
+
+    const existingOutbox = await outboxRepo.findOne({
+      where: {
+        aggregateId: job._id,
+        sourceVersion,
+        eventType: 'JOB_CHANGED',
+        representationVersion,
+      },
+    });
+    if (!existingOutbox) {
+      await outboxRepo.save(
+        outboxRepo.create({
+          aggregateId: job._id,
+          aggregateType: 'JOB',
+          eventType: 'JOB_CHANGED',
+          sourceVersion,
+          representationVersion,
+          status: 'PENDING',
+          attemptCount: 0,
+          availableAt: now,
+        }),
+      );
+      summary.outboxQueued += 1;
+    }
+  }
+
+  if (outboxToInsert.length > 0) {
+    await outboxRepo.save(outboxToInsert, { chunk: 100 });
   }
 
   // 5. Online CVs: match by _id (incl. soft-deleted) OR same userId + normalized title.
@@ -489,13 +606,19 @@ async function syncElasticsearch(dataSource: DataSource): Promise<number> {
   });
   if (jobs.length === 0) return 0;
 
-  const { count, errors } = await esService.bulkIndexJobs(jobs);
-  if (errors.length > 0) {
-    throw new Error(
-      `Elasticsearch bulk index had ${errors.length} error(s) for index ${TALENTPULSE_JOBS_INDEX}`,
-    );
+  let indexedTotal = 0;
+  const batchSize = 250;
+  for (let i = 0; i < jobs.length; i += batchSize) {
+    const batch = jobs.slice(i, i + batchSize);
+    const { count, errors } = await esService.bulkIndexJobs(batch);
+    if (errors.length > 0) {
+      throw new Error(
+        `Elasticsearch bulk index had ${errors.length} error(s) for index ${TALENTPULSE_JOBS_INDEX}`,
+      );
+    }
+    indexedTotal += count;
   }
-  return count;
+  return indexedTotal;
 }
 
 async function main(): Promise<void> {

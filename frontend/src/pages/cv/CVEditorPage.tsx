@@ -2513,7 +2513,8 @@ export default function CVEditorPage() {
                           {cv.title || cv.fullName || "CV không tên"}
                         </p>
                         <p className="text-[10px] text-slate-400 mt-0.5">
-                          {cv.templateType === "template1" ? "Mẫu 1" : "Mẫu 2"}{" "}
+                          {getTemplateById(cvTemplates, cv.templateType)?.name ||
+                            cv.templateType}{" "}
                           &bull; {formatDate(cv.createdAt)}
                         </p>
                       </button>

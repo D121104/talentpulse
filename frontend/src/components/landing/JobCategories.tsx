@@ -1,9 +1,32 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Monitor, Megaphone, Landmark, Palette, TrendingUp, Users, HeartPulse, HardHat, ArrowRight } from 'lucide-react';
+import { LandingCategoryKey, useLandingStats } from '../../lib/landingStats';
 
 const icons = [Monitor, Megaphone, Landmark, Palette, TrendingUp, Users, HeartPulse, HardHat];
-const keys = ['it', 'marketing', 'finance', 'design', 'sales', 'hr', 'healthcare', 'engineering'] as const;
+const keys: readonly LandingCategoryKey[] = [
+  'it',
+  'marketing',
+  'finance',
+  'design',
+  'sales',
+  'hr',
+  'healthcare',
+  'engineering',
+];
+
+const searchKeywords: Record<LandingCategoryKey, string> = {
+  it: 'Công nghệ',
+  marketing: 'Marketing',
+  finance: 'Tài chính',
+  design: 'Thiết kế',
+  sales: 'Kinh doanh',
+  hr: 'Nhân sự',
+  healthcare: 'Y tế',
+  engineering: 'Kỹ thuật',
+};
+
 const colors = [
   'from-blue-500/10 to-blue-600/5 text-blue-600 dark:text-blue-400',
   'from-pink-500/10 to-pink-600/5 text-pink-600 dark:text-pink-400',
@@ -16,7 +39,9 @@ const colors = [
 ];
 
 export default function JobCategories() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { stats, loading } = useLandingStats();
+  const numberLocale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN';
 
   return (
     <section id="categories" className="bg-slate-50 dark:bg-slate-900 py-20 lg:py-28 overflow-hidden">
@@ -45,6 +70,9 @@ export default function JobCategories() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-5">
           {keys.map((key, i) => {
             const Icon = icons[i];
+            const count = stats?.categoryCounts?.[key];
+            const searchQuery = searchKeywords[key];
+
             return (
               <motion.div
                 key={key}
@@ -53,8 +81,8 @@ export default function JobCategories() {
                 viewport={{ once: true, margin: '-50px' }}
                 transition={{ duration: 0.5, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
               >
-                <a
-                  href="#"
+                <Link
+                  to={`/jobs?query=${encodeURIComponent(searchQuery)}`}
                   className="group relative flex flex-col items-start p-6 rounded-2xl bg-white dark:bg-slate-800/60 border border-gray-200/60 dark:border-slate-700/60 shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-pointer overflow-hidden"
                 >
                   {/* Hover Spotlight */}
@@ -66,11 +94,19 @@ export default function JobCategories() {
                   <h3 className="relative z-10 text-base font-bold text-slate-800 dark:text-white mb-1">
                     {t(`categories.items.${key}.name`)}
                   </h3>
-                  <p className="relative z-10 text-sm text-slate-500 dark:text-slate-400">
-                    {t(`categories.items.${key}.count`)}
-                  </p>
+                  {loading ? (
+                    <div className="relative z-10 h-5 w-24 rounded bg-slate-200 dark:bg-slate-700 animate-pulse" />
+                  ) : (
+                    <p className="relative z-10 text-sm text-slate-500 dark:text-slate-400 tabular-nums">
+                      {typeof count === 'number'
+                        ? t('categories.jobsCount', {
+                            formattedCount: count.toLocaleString(numberLocale),
+                          })
+                        : '—'}
+                    </p>
+                  )}
                   <ArrowRight className="relative z-10 w-4 h-4 text-primary mt-3 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-300" />
-                </a>
+                </Link>
               </motion.div>
             );
           })}

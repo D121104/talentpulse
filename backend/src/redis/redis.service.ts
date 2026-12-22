@@ -151,7 +151,11 @@ export class RedisService {
   }
 
   async invalidateCompaniesCache(): Promise<void> {
-    await this.invalidateByPrefixes(['companies:', 'company:']);
+    await this.invalidateByPrefixes([
+      'companies:',
+      'company:',
+      'jobs:landing-stats',
+    ]);
   }
 
   // User session management

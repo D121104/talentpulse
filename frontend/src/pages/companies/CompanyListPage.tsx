@@ -17,6 +17,7 @@ import {
   CompanyListItem,
   getCompaniesDirectoryApi,
 } from '../../lib/jobApi';
+import { useLandingStats } from '../../lib/landingStats';
 import { useAuth } from '../../auth/AuthContext';
 import { useToast } from '../../context/ToastContext';
 
@@ -34,6 +35,7 @@ export default function CompanyListPage() {
   const { user, accessToken } = useAuth();
   const { error } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { stats: landingStats } = useLandingStats();
 
   // Search query from URL or local state
   const initialSearch = searchParams.get('search') || '';
@@ -167,7 +169,16 @@ export default function CompanyListPage() {
               className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/10 px-3.5 py-1 text-xs font-bold text-primary dark:bg-primary/20 dark:text-primary-light mb-3 shadow-2xs"
             >
               <Sparkles className="h-3.5 w-3.5" />
-              <span>Hơn 500+ Doanh nghiệp & Tập đoàn công nghệ</span>
+              <span>
+                {(() => {
+                  const totalCompanies =
+                    landingStats?.activeCompanies ??
+                    (!submittedSearch && !activeScale && total > 0 ? total : null);
+                  return totalCompanies !== null
+                    ? `${totalCompanies.toLocaleString('vi-VN')} Doanh nghiệp đang tuyển dụng`
+                    : 'Danh bạ doanh nghiệp đang tuyển dụng';
+                })()}
+              </span>
             </motion.div>
 
             <motion.h1

@@ -78,6 +78,12 @@ export class JobsController {
     });
   }
 
+  @Get('landing-stats')
+  @ResponseMessage('Lấy thống kê công khai trên trang chủ')
+  async getLandingStats() {
+    return this.jobsService.getLandingStats();
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('recommended')
   @ResponseMessage('Lấy danh sách việc làm phù hợp với bạn')

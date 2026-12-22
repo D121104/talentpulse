@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CV - {{fullName}}</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.48;
+      color: #1E293B;
+      background: #FFFFFF;
+    }
+    .cv-container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 36px 42px;
+    }
+    .header {
+      margin-bottom: 22px;
+    }
+    .name {
+      font-size: 21pt;
+      font-weight: 800;
+      color: #0F172A;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+    .position {
+      font-size: 12pt;
+      font-weight: 500;
+      color: #334155;
+      margin-bottom: 12px;
+    }
+    .contact-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 9.8pt;
+    }
+    .contact-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .contact-label {
+      font-weight: 700;
+      color: #0F172A;
+      min-width: 96px;
+    }
+    .contact-value {
+      color: #334155;
+      word-break: break-word;
+    }
+    .section {
+      margin-bottom: 18px;
+    }
+    .section-title {
+      font-size: 11pt;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0F172A;
+      border-bottom: 1.5px solid #0F172A;
+      padding-bottom: 4px;
+      margin-bottom: 10px;
+    }
+    .objective {
+      text-align: justify;
+      color: #334155;
+      white-space: pre-line;
+    }
+    .grid-entry {
+      display: flex;
+      align-items: flex-start;
+      gap: 18px;
+      padding: 8px 0;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    .grid-entry:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+    .grid-left {
+      flex: 0 0 132px;
+      font-size: 9.5pt;
+      color: #334155;
+      font-weight: 500;
+      line-height: 1.4;
+    }
+    .grid-left-bold {
+      flex: 0 0 132px;
+      font-size: 9.8pt;
+      color: #0F172A;
+      font-weight: 700;
+      line-height: 1.4;
+    }
+    .grid-right {
+      flex: 1;
+      min-width: 0;
+    }
+    .entry-org {
+      font-weight: 700;
+      color: #0F172A;
+      font-size: 10.5pt;
+    }
+    .entry-role {
+      font-weight: 700;
+      color: #1E293B;
+      font-size: 10pt;
+      margin-top: 2px;
+    }
+    .entry-desc {
+      margin-top: 4px;
+      color: #334155;
+      font-size: 9.8pt;
+      white-space: pre-line;
+      text-align: justify;
+    }
+    .inline-meta {
+      color: #475569;
+      font-size: 9.5pt;
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <div class="cv-container">
+    <div class="header">
+      <div class="name">{{fullName}}</div>
+      {{#if position}}<div class="position">{{position}}</div>{{/if}}
+      <div class="contact-list">
+        {{#if phone}}
+        <div class="contact-row">
+          <span class="contact-label">Số điện thoại:</span>
+          <span class="contact-value">{{phone}}</span>
+        </div>
+        {{/if}}
+        {{#if email}}
+        <div class="contact-row">
+          <span class="contact-label">Email:</span>
+          <span class="contact-value">{{email}}</span>
+        </div>
+        {{/if}}
+        {{#if link}}
+        <div class="contact-row">
+          <span class="contact-label">Website:</span>
+          <span class="contact-value">{{link}}</span>
+        </div>
+        {{/if}}
+        {{#if address}}
+        <div class="contact-row">
+          <span class="contact-label">Địa chỉ:</span>
+          <span class="contact-value">{{address}}</span>
+        </div>
+        {{/if}}
+      </div>
+    </div>
+
+    {{#if careerObjective}}
+    <div class="section">
+      <div class="section-title">MỤC TIÊU NGHỀ NGHIỆP</div>
+      <div class="objective">{{careerObjective}}</div>
+    </div>
+    {{/if}}
+
+    {{#if education.length}}
+    <div class="section">
+      <div class="section-title">HỌC VẤN</div>
+      {{#each education}}
+      <div class="grid-entry">
+        <div class="grid-left">{{this.startDate}}{{#if this.endDate}} - {{this.endDate}}{{/if}}</div>
+        <div class="grid-right">
+          <div class="entry-org">{{this.schoolName}}</div>
+          {{#if this.major}}<div class="entry-role">{{this.major}}</div>{{/if}}
+          {{#if this.degree}}<div class="inline-meta">{{this.degree}}</div>{{/if}}
+          {{#if this.description}}<div class="entry-desc">{{this.description}}</div>{{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if workExperience.length}}
+    <div class="section">
+      <div class="section-title">KINH NGHIỆM LÀM VIỆC</div>
+      {{#each workExperience}}
+      <div class="grid-entry">
+        <div class="grid-left">{{this.startDate}}{{#if this.endDate}} - {{this.endDate}}{{/if}}</div>
+        <div class="grid-right">
+          <div class="entry-org">{{this.companyName}}</div>
+          {{#if this.position}}<div class="entry-role">{{this.position}}</div>{{/if}}
+          {{#if this.description}}<div class="entry-desc">{{this.description}}</div>{{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if activities.length}}
+    <div class="section">
+      <div class="section-title">HOẠT ĐỘNG</div>
+      {{#each activities}}
+      <div class="grid-entry">
+        <div class="grid-left">{{this.startDate}}{{#if this.endDate}} - {{this.endDate}}{{/if}}</div>
+        <div class="grid-right">
+          <div class="entry-org">{{this.organizationName}}</div>
+          {{#if this.position}}<div class="entry-role">{{this.position}}</div>{{/if}}
+          {{#if this.description}}<div class="entry-desc">{{this.description}}</div>{{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if projects.length}}
+    <div class="section">
+      <div class="section-title">DỰ ÁN</div>
+      {{#each projects}}
+      <div class="grid-entry">
+        <div class="grid-left">{{this.startDate}}{{#if this.endDate}} - {{this.endDate}}{{/if}}</div>
+        <div class="grid-right">
+          <div class="entry-org">{{this.projectName}}</div>
+          {{#if this.role}}<div class="entry-role">{{this.role}}</div>{{/if}}
+          {{#if this.description}}<div class="entry-desc">{{this.description}}</div>{{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if certificates.length}}
+    <div class="section">
+      <div class="section-title">CHỨNG CHỈ</div>
+      {{#each certificates}}
+      <div class="grid-entry">
+        <div class="grid-left">{{this.date}}</div>
+        <div class="grid-right">
+          <div class="entry-org">{{this.name}}</div>
+          {{#if this.issuer}}<div class="inline-meta">{{this.issuer}}</div>{{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if awards.length}}
+    <div class="section">
+      <div class="section-title">DANH HIỆU VÀ GIẢI THƯỞNG</div>
+      {{#each awards}}
+      <div class="grid-entry">
+        <div class="grid-left">{{this.date}}</div>
+        <div class="grid-right">
+          <div class="entry-org">{{this.name}}</div>
+          {{#if this.issuer}}<div class="inline-meta">{{this.issuer}}</div>{{/if}}
+          {{#if this.description}}<div class="entry-desc">{{this.description}}</div>{{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+
+    {{#if skills.length}}
+    <div class="section">
+      <div class="section-title">KỸ NĂNG</div>
+      {{#each skills}}
+      <div class="grid-entry">
+        <div class="grid-left-bold">{{this.name}}</div>
+        <div class="grid-right">
+          {{#if this.description}}<div class="entry-desc">{{this.description}}</div>{{/if}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+  </div>
+</body>
+</html>

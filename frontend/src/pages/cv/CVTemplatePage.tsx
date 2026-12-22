@@ -41,66 +41,85 @@ interface TemplateItem {
   isPremium?: boolean;
 }
 
+const BLACK_FIRST_COLORS = ['#0F172A', '#2563EB', '#0D9488', '#4F46E5', '#991B1B'];
+const BLUE_FIRST_COLORS = ['#2563EB', '#0F172A', '#0D9488', '#4F46E5', '#991B1B'];
+
+function resolveThemeColorId(hex: string): string {
+  switch (hex) {
+    case '#0F172A':
+      return 'midnight-slate';
+    case '#0D9488':
+      return 'emerald-teal';
+    case '#4F46E5':
+      return 'indigo-purple';
+    case '#991B1B':
+    case '#DC2626':
+      return 'deep-ruby';
+    default:
+      return 'primary-blue';
+  }
+}
+
 const TEMPLATES: TemplateItem[] = [
   {
+    id: 'template3',
+    title: 'Tối Giản Hiện Đại (Minimalist Executive)',
+    subtitle: 'Bố cục tối giản chuyên nghiệp với cột thời gian tách biệt và đường kẻ sắc nét',
+    category: 'modern',
+    tags: ['Hiện đại', 'Tối giản', 'Chuyên nghiệp'],
+    colors: BLACK_FIRST_COLORS,
+    recommendedRole: 'Phù hợp Kinh doanh, Quản lý, Kỹ thuật & Hành chính',
+    isPremium: false,
+  },
+  {
+    id: 'template3',
+    title: 'Tối Giản Hiện Đại (Minimalist Executive)',
+    subtitle: 'Phiên bản điểm nhấn xanh dương hiện đại, phân tách thông tin rõ ràng',
+    category: 'professional',
+    tags: ['Hiện đại', 'Tối giản', 'Chuyên nghiệp'],
+    colors: BLUE_FIRST_COLORS,
+    recommendedRole: 'Phù hợp Kinh doanh, Marketing, IT & Tài chính',
+    isPremium: false,
+  },
+  {
     id: 'template1',
-    title: 'Tiêu chuẩn',
+    title: 'Tiêu chuẩn ATS',
     subtitle: 'Bố cục 1 cột tối ưu ATS, rõ ràng và mạch lạc',
     category: 'ats',
-    tags: ['ATS', 'Đơn giản'],
-    colors: ['#0F172A', '#2563EB', '#475569', '#DC2626', '#0D9488'],
+    tags: ['ATS', 'Đơn giản', 'Harvard'],
+    colors: BLACK_FIRST_COLORS,
     recommendedRole: 'Phù hợp mọi ngành nghề & hệ thống ATS',
     isPremium: false,
   },
   {
     id: 'template1',
-    title: 'Tiêu chuẩn (ít kinh nghiệm)',
-    subtitle: 'Tập trung vào học vấn, kỹ năng và hoạt động ngoại khóa',
+    title: 'Tiêu chuẩn ATS',
+    subtitle: 'Bố cục 1 cột chuẩn mực với tông xanh chuyên nghiệp',
     category: 'simple',
     tags: ['ATS', 'Đơn giản', 'Chuyên nghiệp'],
-    colors: ['#475569', '#2563EB', '#0F172A', '#0D9488', '#991B1B'],
-    recommendedRole: 'Dành cho sinh viên mới tốt nghiệp hoặc thực tập sinh',
+    colors: BLUE_FIRST_COLORS,
+    recommendedRole: 'Dành cho sinh viên mới tốt nghiệp, kỹ sư & nhân sự',
     isPremium: false,
   },
   {
     id: 'template2',
-    title: 'Thanh lịch (Executive 2 Cột)',
+    title: 'Hiện đại 2 Cột (Modern Timeline)',
     subtitle: 'Bố cục 2 cột thanh lịch với dòng thời gian tinh tế',
-    category: 'professional',
-    tags: ['PREMIUM', 'Hiện đại', 'Chuyên nghiệp'],
-    colors: ['#DC2626', '#2563EB', '#0F172A', '#0D9488', '#4F46E5'],
+    category: 'impressive',
+    tags: ['PREMIUM', 'Hiện đại', 'Ấn tượng'],
+    colors: BLACK_FIRST_COLORS,
     recommendedRole: 'Phù hợp Quản lý, Marketing, HR & Kinh doanh',
     isPremium: true,
   },
   {
     id: 'template2',
-    title: 'Hiện đại (Modern Timeline Pro)',
-    subtitle: 'Đường phân cách trực quan nổi bật các mốc sự nghiệp',
-    category: 'modern',
-    tags: ['PREMIUM', 'Hiện đại', 'Ấn tượng'],
-    colors: ['#2563EB', '#0D9488', '#4F46E5', '#0F172A', '#991B1B'],
+    title: 'Hiện đại 2 Cột (Modern Timeline)',
+    subtitle: 'Bố cục 2 cột năng động với dòng thời gian trực quan',
+    category: 'harvard',
+    tags: ['PREMIUM', 'Hiện đại', 'Chuyên nghiệp'],
+    colors: BLUE_FIRST_COLORS,
     recommendedRole: 'Dành cho Lập trình viên, Designer & Project Manager',
     isPremium: true,
-  },
-  {
-    id: 'template1',
-    title: 'Kỹ sư Công nghệ (ATS Pro)',
-    subtitle: 'Tối ưu mật độ từ khóa kỹ thuật cho ngành Tech/IT',
-    category: 'impressive',
-    tags: ['ATS', 'Kỹ thuật', 'Chuyên nghiệp'],
-    colors: ['#2563EB', '#0F172A', '#0D9488', '#475569', '#DC2626'],
-    recommendedRole: 'Software Engineer, Data Engineer, DevOps & QA',
-    isPremium: false,
-  },
-  {
-    id: 'template1',
-    title: 'Harvard Classic Minimalist',
-    subtitle: 'Phong cách kinh điển Ivy League, tối giản và uy tín',
-    category: 'harvard',
-    tags: ['Harvard', 'Đơn giản', 'Trang trọng'],
-    colors: ['#0F172A', '#991B1B', '#2563EB', '#475569', '#0D9488'],
-    recommendedRole: 'Dành cho Luật, Tài chính, Tư vấn & Học thuật',
-    isPremium: false,
   },
 ];
 
@@ -214,7 +233,7 @@ export default function CVTemplatePage() {
     { id: 'ats', label: t('cv.atsCategory', 'ATS'), icon: FileText },
   ];
 
-  const handleUseTemplate = (template: TemplateItem) => {
+  const handleUseTemplate = (template: TemplateItem, activeColor: string) => {
     if (isMobileScreen) {
       setIsMobileNoticeOpen(true);
       return;
@@ -247,6 +266,7 @@ export default function CVTemplatePage() {
       state: {
         templateType: template.id,
         cvLanguage: selectedLanguage,
+        themeColorId: resolveThemeColorId(activeColor),
       },
     });
   };
@@ -423,17 +443,7 @@ export default function CVTemplatePage() {
                           }}
                           cvLanguage={selectedLanguage}
                           fontFamilyId={template.id === 'template1' ? 'times' : 'inter'}
-                          themeColorId={
-                            activeColor === '#0F172A'
-                              ? 'midnight-slate'
-                              : activeColor === '#0D9488'
-                              ? 'emerald-teal'
-                              : activeColor === '#4F46E5'
-                              ? 'indigo-purple'
-                              : activeColor === '#991B1B' || activeColor === '#DC2626'
-                              ? 'deep-ruby'
-                              : 'primary-blue'
-                          }
+                          themeColorId={resolveThemeColorId(activeColor)}
                           isPremium={true}
                         />
                       </div>
@@ -444,7 +454,7 @@ export default function CVTemplatePage() {
                       {template.isPremium && !isUserPremium ? (
                         <button
                           type="button"
-                          onClick={() => handleUseTemplate(template)}
+                          onClick={() => handleUseTemplate(template, activeColor)}
                           className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-6 py-3 text-xs sm:text-sm font-extrabold text-white shadow-2xl shadow-amber-500/40 transition hover:from-amber-600 hover:to-amber-700 hover:scale-105 active:scale-95 cursor-pointer"
                         >
                           <Crown className="h-4 w-4" />
@@ -453,7 +463,7 @@ export default function CVTemplatePage() {
                       ) : (
                         <button
                           type="button"
-                          onClick={() => handleUseTemplate(template)}
+                          onClick={() => handleUseTemplate(template, activeColor)}
                           className="flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-xs sm:text-sm font-extrabold text-white shadow-2xl shadow-primary/40 transition hover:bg-primary-dark hover:scale-105 active:scale-95 cursor-pointer"
                         >
                           <FileText className="h-4 w-4" />

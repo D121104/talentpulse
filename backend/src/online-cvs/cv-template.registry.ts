@@ -38,6 +38,17 @@ export const CV_TEMPLATE_REGISTRY: readonly CvTemplateDefinition[] = [
     defaultFontFamily: 'inter',
     isActive: true,
   },
+  {
+    id: 'template3',
+    name: 'Tối Giản Hiện Đại (Minimalist Executive)',
+    description:
+      'Bố cục tối giản chuyên nghiệp với cột thời gian tách biệt và đường kẻ sắc nét.',
+    accessTier: 'FREE',
+    isDefault: false,
+    aiTemplateType: 'template1',
+    defaultFontFamily: 'inter',
+    isActive: true,
+  },
 ] as const;
 
 export const ACTIVE_CV_TEMPLATE_IDS: readonly string[] = CV_TEMPLATE_REGISTRY

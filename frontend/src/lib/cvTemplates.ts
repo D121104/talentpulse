@@ -24,6 +24,17 @@ export const FALLBACK_CV_TEMPLATES: readonly CvTemplateDefinition[] = [
     defaultFontFamily: "inter",
     isActive: true,
   },
+  {
+    id: "template3",
+    name: "Tối Giản Hiện Đại (Minimalist Executive)",
+    description:
+      "Bố cục tối giản chuyên nghiệp với cột thời gian tách biệt và đường kẻ sắc nét.",
+    accessTier: "FREE",
+    isDefault: false,
+    aiTemplateType: "template1",
+    defaultFontFamily: "inter",
+    isActive: true,
+  },
 ];
 
 let cachedTemplates: CvTemplateDefinition[] | null = null;

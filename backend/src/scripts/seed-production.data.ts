@@ -749,6 +749,359 @@ export const SEED_COMPANIES: readonly SeedCompanySpec[] = [
     isPremium: false,
     workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:00)',
   },
+  // 31..52: Additional Vietnamese Enterprises across Tech, Healthcare, Finance, Manufacturing, Marketing & Real Estate
+  {
+    _id: '20000000-0000-4000-8000-000000000031',
+    name: 'Grab Vietnam Engineering',
+    industry: 'Công nghệ gọi xe & Siêu ứng dụng',
+    description:
+      'Grab Vietnam Engineering xây dựng các dịch vụ bản đồ số, thanh toán không tiền mặt, giao đồ ăn và vận hành mạng lưới đối tác tài xế tại Việt Nam.\n\nĐội ngũ kỹ sư làm việc trên kiến trúc phân tán quy mô khu vực, xử lý dữ liệu định vị thời gian thực và tối ưu hóa thuật toán ghép chuyến.',
+    address: 'TP.HCM: Tòa nhà Mapletree Business Centre, 1060 Nguyễn Văn Linh, Quận 7, TP.HCM',
+    lat: 10.7294,
+    lon: 106.7042,
+    website: 'https://www.grab.com/vn',
+    logo: 'https://ui-avatars.com/api/?name=GRAB&background=00B14F&color=fff&size=200&bold=true',
+    taxCode: '0312650437',
+    scale: '1000-5000 nhân viên',
+    isPremium: true,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 09:00 đến 18:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000032',
+    name: 'Shopee Vietnam Tech Hub',
+    industry: 'Thương mại điện tử',
+    description:
+      'Shopee Vietnam Tech Hub phát triển nền tảng sàn thương mại điện tử, hệ thống khuyến mãi flash sale, thanh toán và công cụ quản lý gian hàng quy mô hàng triệu đơn mỗi ngày.\n\nCông ty đề cao tốc độ thực thi, văn hóa đo lường dữ liệu và khả năng mở rộng hệ thống trong các sự kiện mua sắm lớn.',
+    address: 'Hà Nội: Tầng 28, Tòa nhà Capital Place, 29 Liễu Giai, Ba Đình, Hà Nội',
+    lat: 21.0319,
+    lon: 105.8141,
+    website: 'https://shopee.vn',
+    logo: 'https://ui-avatars.com/api/?name=SPE&background=EE4D2D&color=fff&size=200&bold=true',
+    taxCode: '0106773786',
+    scale: '5000+ nhân viên',
+    isPremium: true,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 09:00 đến 18:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000033',
+    name: 'Samsung R&D Vietnam (SRV)',
+    industry: 'Nghiên cứu & Phát triển Phần mềm',
+    description:
+      'Trung tâm Nghiên cứu và Phát triển Samsung Việt Nam là trung tâm R&D lớn nhất của Samsung tại Đông Nam Á, tập trung phát triển phần mềm thiết bị di động, AI, 5G và bảo mật.\n\nKỹ sư tại SRV có cơ hội tham gia trực tiếp các sản phẩm toàn cầu cùng chuyên gia từ Hàn Quốc và nhiều quốc gia khác.',
+    address: 'Hà Nội: Khu đô thị Tây Hồ Tây, Xuân Tảo, Bắc Từ Liêm, Hà Nội',
+    lat: 21.0558,
+    lon: 105.7924,
+    website: 'https://www.samsung.com/vn',
+    logo: 'https://ui-avatars.com/api/?name=SRV&background=1428A0&color=fff&size=200&bold=true',
+    taxCode: '0103152390',
+    scale: '2000-5000 nhân viên',
+    isPremium: true,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000034',
+    name: 'Vinmec Healthcare Digital',
+    industry: 'Y tế & Chăm sóc sức khỏe',
+    description:
+      'Hệ thống Y tế Vinmec kết hợp mạng lưới bệnh viện đa khoa quốc tế với nền tảng bệnh án điện tử, đặt lịch khám từ xa và chăm sóc sức khỏe chủ động.\n\nChúng tôi tuyển dụng đồng thời đội ngũ y bác sĩ, điều dưỡng, dược sĩ lâm sàng và kỹ sư công nghệ y tế nhằm nâng cao trải nghiệm người bệnh.',
+    address: 'Hà Nội: Số 458 Minh Khai, Vĩnh Tuy, Hai Bà Trưng, Hà Nội',
+    lat: 20.9963,
+    lon: 105.8682,
+    website: 'https://www.vinmec.com',
+    logo: 'https://ui-avatars.com/api/?name=VM&background=0EA5E9&color=fff&size=200&bold=true',
+    taxCode: '0105392496',
+    scale: '2000-5000 nhân viên',
+    isPremium: true,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000035',
+    name: 'FPT Long Châu PharmaTech',
+    industry: 'Dược phẩm & Chuỗi nhà thuốc số',
+    description:
+      'FPT Long Châu vận hành chuỗi nhà thuốc và trung tâm tiêm chủng phủ khắp 63 tỉnh thành cùng hệ thống tư vấn dược sĩ trực tuyến và quản lý tồn kho thông minh.\n\nĐội ngũ chuyên môn y dược và công nghệ phối hợp chặt chẽ để đảm bảo cung ứng thuốc chính xác, an toàn và kịp thời.',
+    address: 'TP.HCM: Số 379-381 Hai Bà Trưng, Võ Thị Sáu, Quận 3, TP.HCM',
+    lat: 10.7897,
+    lon: 106.6881,
+    website: 'https://nhathuoclongchau.com.vn',
+    logo: 'https://ui-avatars.com/api/?name=LC&background=0284C7&color=fff&size=200&bold=true',
+    taxCode: '0315275368',
+    scale: '5000+ nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000036',
+    name: 'Vingroup BigData & Cloud',
+    industry: 'Trí tuệ nhân tạo & Dữ liệu lớn',
+    description:
+      'Đơn vị nền tảng dữ liệu và điện toán đám mây phát triển trợ lý ảo, xử lý ngôn ngữ tiếng Việt và giải pháp phân tích dữ liệu cho hệ sinh thái đô thị, bán lẻ và công nghiệp.\n\nCác nhóm kỹ sư tập trung vào chất lượng mô hình, kiến trúc dữ liệu sạch và tối ưu chi phí vận hành hạ tầng GPU.',
+    address: 'Hà Nội: Tòa nhà Symphony, Chu Huy Mân, Vinhomes Riverside, Long Biên, Hà Nội',
+    lat: 21.0454,
+    lon: 105.9154,
+    website: 'https://vingroup.net',
+    logo: 'https://ui-avatars.com/api/?name=VG&background=DC2626&color=fff&size=200&bold=true',
+    taxCode: '0101245486',
+    scale: '1000-5000 nhân viên',
+    isPremium: true,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000037',
+    name: 'KMS Technology Vietnam',
+    industry: 'IT - Phần mềm & Tư vấn QA',
+    description:
+      'KMS Technology cung cấp dịch vụ phát triển phần mềm, kiểm thử tự động, phân tích dữ liệu và tư vấn chuyển đổi số cho đối tác doanh nghiệp tại Hoa Kỳ và châu Âu.\n\nCông ty chú trọng phát triển năng lực kỹ thuật bền vững, cộng đồng chia sẻ chuyên môn và lộ trình thăng tiến minh bạch.',
+    address: 'TP.HCM: Số 2 Tản Viên, Phường 2, Quận Tân Bình, TP.HCM',
+    lat: 10.8087,
+    lon: 106.6665,
+    website: 'https://kms-technology.com',
+    logo: 'https://ui-avatars.com/api/?name=KMS&background=0369A1&color=fff&size=200&bold=true',
+    taxCode: '0309131582',
+    scale: '1000-5000 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000038',
+    name: 'NashTech Global Vietnam',
+    industry: 'Giải pháp Công nghệ & BPO',
+    description:
+      'NashTech phát triển phần mềm doanh nghiệp, giải pháp cloud, tự động hóa kiểm thử và dữ liệu cho khách hàng tại Anh, châu Âu và khu vực châu Á - Thái Bình Dương.\n\nĐội ngũ kỹ sư tại Hà Nội và TP.HCM được đào tạo bài bản theo chuẩn quốc tế với nhiều dự án dài hạn ổn định.',
+    address: 'TP.HCM: Tầng 6, Tòa nhà Etown 1, 364 Cộng Hòa, Tân Bình, TP.HCM',
+    lat: 10.8018,
+    lon: 106.6413,
+    website: 'https://nashtechglobal.com',
+    logo: 'https://ui-avatars.com/api/?name=NT&background=BE123C&color=fff&size=200&bold=true',
+    taxCode: '0302175083',
+    scale: '2000-5000 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000039',
+    name: 'VPBank Digital Transformation',
+    industry: 'Ngân hàng & Tài chính số',
+    description:
+      'Khối Chuyển đổi số VPBank xây dựng hệ sinh thái ngân hàng bán lẻ, phê duyệt tín dụng tức thì và nền tảng phục vụ hộ kinh doanh cùng doanh nghiệp vừa và nhỏ.\n\nMôi trường làm việc kết hợp giữa kỷ luật an toàn tài chính và tốc độ phát triển sản phẩm công nghệ.',
+    address: 'Hà Nội: Số 89 Láng Hạ, Láng Hạ, Đống Đa, Hà Nội',
+    lat: 21.0159,
+    lon: 105.8147,
+    website: 'https://www.vpbank.com.vn',
+    logo: 'https://ui-avatars.com/api/?name=VPB&background=008446&color=fff&size=200&bold=true',
+    taxCode: '0100233583',
+    scale: '10000+ nhân viên',
+    isPremium: true,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000040',
+    name: 'Cake by VPBank Digital Bank',
+    industry: 'Ngân hàng thuần số & Fintech',
+    description:
+      'Cake by VPBank là ngân hàng thuần số ứng dụng AI trong định danh điện tử, chấm điểm tín dụng và cá nhân hóa sản phẩm tiết kiệm, thẻ tín dụng và đầu tư vi mô.\n\nĐội ngũ sản phẩm tinh gọn làm chủ hoàn toàn kiến trúc cloud-native với chu kỳ phát hành linh hoạt.',
+    address: 'Hà Nội: Tòa nhà VPBank Tower, 89 Láng Hạ, Đống Đa, Hà Nội',
+    lat: 21.0161,
+    lon: 105.8151,
+    website: 'https://cake.vn',
+    logo: 'https://ui-avatars.com/api/?name=CAKE&background=EC4899&color=fff&size=200&bold=true',
+    taxCode: '0109551201',
+    scale: '200-500 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 09:00 đến 18:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000041',
+    name: 'Sun* Inc. Vietnam Studio',
+    industry: 'Digital Creative Studio & Phần mềm',
+    description:
+      'Sun* Inc. đồng hành cùng doanh nghiệp Nhật Bản và Việt Nam từ giai đoạn lên ý tưởng sản phẩm, thiết kế UI/UX, phát triển web/mobile đến vận hành mở rộng.\n\nChúng tôi tạo môi trường cởi mở cho lập trình viên, designer và product manager cùng sáng tạo các sản phẩm có giá trị thực tế.',
+    address: 'Hà Nội: Tầng 13, Keangnam Landmark 72, Phạm Hùng, Nam Từ Liêm, Hà Nội',
+    lat: 21.0168,
+    lon: 105.7838,
+    website: 'https://sun-asterisk.vn',
+    logo: 'https://ui-avatars.com/api/?name=SUN&background=E11D48&color=fff&size=200&bold=true',
+    taxCode: '0106072546',
+    scale: '1000-5000 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000042',
+    name: 'Axon Active Vietnam',
+    industry: 'Agile Software Development',
+    description:
+      'Axon Active phát triển phần mềm theo mô hình đội ngũ Agile chuyên trách cho các doanh nghiệp châu Âu và Thụy Sĩ trong lĩnh vực y tế, tài chính và bảo hiểm.\n\nVăn phòng tại TP.HCM, Đà Nẵng và Cần Thơ duy trì văn hóa tự chủ, chất lượng kỹ thuật cao và cân bằng công việc.',
+    address: 'Đà Nẵng: Tầng 10, Tòa nhà PVFCco, 2A đường 30/4, Hải Châu, Đà Nẵng',
+    lat: 16.0389,
+    lon: 108.2219,
+    website: 'https://www.axonactive.com',
+    logo: 'https://ui-avatars.com/api/?name=AXON&background=2563EB&color=fff&size=200&bold=true',
+    taxCode: '0305749134',
+    scale: '500-1000 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000043',
+    name: 'Rikkeisoft Technology',
+    industry: 'IT - Phần mềm & Chuyển đổi số',
+    description:
+      'Rikkeisoft cung cấp giải pháp phần mềm, điện toán đám mây, AI và nhúng ô tô cho khách hàng tại Nhật Bản, Hoa Kỳ và khu vực APAC.\n\nVới quy mô hàng nghìn kỹ sư tại Việt Nam và quốc tế, công ty liên tục mở rộng các vị trí phát triển, thiết kế hệ thống và quản trị dự án.',
+    address: 'Hà Nội: Tầng 21, Tòa nhà Handico, Phạm Hùng, Nam Từ Liêm, Hà Nội',
+    lat: 21.0163,
+    lon: 105.7812,
+    website: 'https://rikkeisoft.com',
+    logo: 'https://ui-avatars.com/api/?name=RK&background=B91C1C&color=fff&size=200&bold=true',
+    taxCode: '0105851193',
+    scale: '2000-5000 nhân viên',
+    isPremium: true,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000044',
+    name: 'CMC Global Technology',
+    industry: 'Dịch vụ CNTT & Cloud',
+    description:
+      'CMC Global là đơn vị thành viên của Tập đoàn Công nghệ CMC chuyên cung cấp dịch vụ phát triển phần mềm, di trú đám mây, kiểm thử và bảo mật cho đối tác toàn cầu.\n\nĐội ngũ nhân sự làm việc trong các trung tâm giao hàng đạt chuẩn bảo mật quốc tế tại Hà Nội, Đà Nẵng và TP.HCM.',
+    address: 'Hà Nội: Tòa nhà CMC, số 11 Duy Tân, Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
+    lat: 21.0312,
+    lon: 105.7831,
+    website: 'https://cmcglobal.com.vn',
+    logo: 'https://ui-avatars.com/api/?name=CMC&background=0284C7&color=fff&size=200&bold=true',
+    taxCode: '0107772255',
+    scale: '2000-5000 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000045',
+    name: 'An Cường Interior & Manufacturing',
+    industry: 'Sản xuất Vật liệu & Thiết kế Nội thất',
+    description:
+      'Công ty Cổ phần Gỗ An Cường là nhà sản xuất vật liệu, giải pháp và nội thất làm từ gỗ công nghiệp hàng đầu Việt Nam và khu vực Đông Nam Á.\n\nNhà máy tự động hóa tại Bình Dương và showroom trên toàn quốc tuyển dụng kỹ sư sản xuất, thiết kế nội thất 3D, an toàn HSE và kinh doanh dự án.',
+    address: 'Bình Dương: Đường ĐT 747B, Khu phố Phước Hải, Tân Uyên, Bình Dương',
+    lat: 11.0389,
+    lon: 106.7592,
+    website: 'https://www.ancuong.com',
+    logo: 'https://ui-avatars.com/api/?name=AC&background=78350F&color=fff&size=200&bold=true',
+    taxCode: '3700748131',
+    scale: '2000-5000 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000046',
+    name: 'Thế Giới Di Động Retail Tech',
+    industry: 'Bán lẻ & Thương mại đa kênh',
+    description:
+      'Khối Công nghệ và Bán lẻ của Thế Giới Di Động vận hành hệ thống hơn 5.000 điểm bán thiết bị công nghệ, điện máy và bách hóa trên toàn quốc.\n\nHệ thống nội bộ xử lý chuỗi cung ứng, tồn kho theo thời gian thực, thanh toán và chăm sóc khách hàng quy mô hàng chục triệu lượt giao dịch.',
+    address: 'TP.HCM: Lô T2-1.2, Đường D1, Khu Công nghệ cao, TP. Thủ Đức, TP.HCM',
+    lat: 10.8552,
+    lon: 106.7858,
+    website: 'https://mwg.vn',
+    logo: 'https://ui-avatars.com/api/?name=MWG&background=EAB308&color=111827&size=200&bold=true',
+    taxCode: '0306731335',
+    scale: '30000+ nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000047',
+    name: 'VNG Cloud Infrastructure',
+    industry: 'Điện toán đám mây & Hạ tầng số',
+    description:
+      'VNG Cloud cung cấp dịch vụ máy chủ ảo, lưu trữ đối tượng, Kubernetes quản lý và giải pháp bảo mật mạng đạt chuẩn trung tâm dữ liệu Tier III tại Việt Nam.\n\nKỹ sư hạ tầng và phát triển nền tảng làm việc trực tiếp với bài toán ảo hóa, mạng SDN và tự động hóa vận hành cloud.',
+    address: 'TP.HCM: Đường số 13, KCX Tân Thuận, Tân Thuận Đông, Quận 7, TP.HCM',
+    lat: 10.7579,
+    lon: 106.7445,
+    website: 'https://vngcloud.vn',
+    logo: 'https://ui-avatars.com/api/?name=VCLOUD&background=0F172A&color=fff&size=200&bold=true',
+    taxCode: '0315912801',
+    scale: '200-500 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000048',
+    name: 'Adsota Digital Marketing Agency',
+    industry: 'Marketing, Media & Sáng tạo',
+    description:
+      'Adsota cung cấp dịch vụ truyền thông số, tối ưu quảng cáo hiệu suất, sáng tạo nội dung đa nền tảng và tư vấn chiến lược tăng trưởng cho thương hiệu tại Đông Nam Á.\n\nĐội ngũ chuyên viên truyền thông, thiết kế đồ họa và phân tích dữ liệu phối hợp linh hoạt trên nhiều ngành hàng tiêu dùng và công nghệ.',
+    address: 'Hà Nội: Tầng 5, Tòa nhà 101 Láng Hạ, Đống Đa, Hà Nội',
+    lat: 21.0138,
+    lon: 105.8129,
+    website: 'https://adsota.com',
+    logo: 'https://ui-avatars.com/api/?name=ADS&background=7C3AED&color=fff&size=200&bold=true',
+    taxCode: '0107909248',
+    scale: '50-200 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 09:00 đến 18:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000049',
+    name: 'Prep EdTech Learning',
+    industry: 'Giáo dục trực tuyến & EdTech',
+    description:
+      'Prep phát triển nền tảng học và luyện thi ngoại ngữ tích hợp AI chấm chữa phát âm, viết luận và lộ trình học tập cá nhân hóa cho hàng trăm nghìn học viên.\n\nCông ty kết hợp chuyên gia học thuật, thiết kế trải nghiệm học tập và kỹ sư phần mềm để tạo ra sản phẩm giáo dục chất lượng cao.',
+    address: 'Hà Nội: Tòa nhà Vinaconex 1, số 289A Khuất Duy Tiến, Cầu Giấy, Hà Nội',
+    lat: 21.0056,
+    lon: 105.7929,
+    website: 'https://prepedu.com',
+    logo: 'https://ui-avatars.com/api/?name=PREP&background=2563EB&color=fff&size=200&bold=true',
+    taxCode: '0109244056',
+    scale: '200-500 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 09:00 đến 18:00)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000050',
+    name: 'J&T Express Logistics Vietnam',
+    industry: 'Vận chuyển & Logistics',
+    description:
+      'J&T Express vận hành mạng lưới bưu cục, trung tâm khai thác phân loại tự động và dịch vụ giao nhận thương mại điện tử trên 63 tỉnh thành.\n\nChúng tôi tuyển dụng kỹ sư vận hành kho thông minh, chuyên viên phân tích tuyến đường, nhân sự vận hành và chăm sóc khách hàng doanh nghiệp.',
+    address: 'TP.HCM: Số 199 Điện Biên Phủ, Phường 15, Bình Thạnh, TP.HCM',
+    lat: 10.7998,
+    lon: 106.7068,
+    website: 'https://jtexpress.vn',
+    logo: 'https://ui-avatars.com/api/?name=JT&background=DC2626&color=fff&size=200&bold=true',
+    taxCode: '0313617136',
+    scale: '10000+ nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000051',
+    name: 'Đất Xanh Real Estate Services',
+    industry: 'Bất động sản & Dịch vụ Thương mại',
+    description:
+      'Đất Xanh Services cung cấp dịch vụ tư vấn phân phối dự án bất động sản, quản lý vận hành tòa nhà và công nghệ môi giới trực tuyến tại các đô thị trọng điểm.\n\nHệ thống sàn giao dịch quy mô lớn tạo cơ hội nghề nghiệp cho chuyên viên kinh doanh, phân tích thị trường, marketing dự án và pháp chế.',
+    address: 'TP.HCM: Số 2W Ung Văn Khiêm, Phường 25, Bình Thạnh, TP.HCM',
+    lat: 10.8035,
+    lon: 106.7169,
+    website: 'https://datxanhservices.vn',
+    logo: 'https://ui-avatars.com/api/?name=DXS&background=047857&color=fff&size=200&bold=true',
+    taxCode: '0310984015',
+    scale: '1000-5000 nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:30 đến 17:30)',
+  },
+  {
+    _id: '20000000-0000-4000-8000-000000000052',
+    name: 'FPT Telecom Infrastructure',
+    industry: 'Viễn thông & Hạ tầng Internet',
+    description:
+      'FPT Telecom cung cấp dịch vụ Internet cáp quang, truyền hình, trung tâm dữ liệu và giải pháp camera an ninh thông minh cho hộ gia đình và doanh nghiệp toàn quốc.\n\nĐội ngũ kỹ sư mạng, kỹ sư phần mềm nhúng, thiết kế UI/UX và kinh doanh B2B cùng phối hợp phát triển hạ tầng kết nối số.',
+    address: 'Hà Nội: Tòa nhà FPT, số 17 Duy Tân, Dịch Vọng Hậu, Cầu Giấy, Hà Nội',
+    lat: 21.0309,
+    lon: 105.7834,
+    website: 'https://fpt.vn',
+    logo: 'https://ui-avatars.com/api/?name=FTEL&background=EA580C&color=fff&size=200&bold=true',
+    taxCode: '0101778163',
+    scale: '10000+ nhân viên',
+    isPremium: false,
+    workingHours: 'Thứ 2 - Thứ 6 (từ 08:00 đến 17:30)',
+  },
 ];
 
 export const SEED_USERS: readonly SeedUserSpec[] = [
@@ -1287,6 +1640,58 @@ export const SEED_USERS: readonly SeedUserSpec[] = [
     isPremium: false,
     premiumPlan: PremiumPlan.FREE,
   },
+  // 6. HR accounts for companies 31..52
+  ...SEED_COMPANIES.slice(30).map((company, idx): SeedUserSpec => ({
+    _id: `10000000-0000-4000-8000-0000000000${String(61 + idx).padStart(2, '0')}`,
+    email: `hr.company${31 + idx}@talentpulse.vn`,
+    name: `Quản lý Tuyển dụng (${company.name})`,
+    role: Role.HR,
+    passwordKind: 'demo',
+    gender: idx % 2 === 0 ? 'female' : 'male',
+    age: 28 + (idx % 8),
+    address: company.address.split(':').slice(1).join(':').trim() || company.address,
+    isVerified: true,
+    isPremium: company.isPremium,
+    premiumPlan: company.isPremium ? PremiumPlan.HR_PREMIUM : PremiumPlan.FREE,
+    packageCode: company.isPremium ? 'HR_ANNUAL' : undefined,
+    companyId: company._id,
+  })),
+  // 7. Additional 20 verified candidates across diverse domains (total 26 candidates)
+  ...[
+    { id: '0101', email: 'hoanglong.fe@talentpulse.vn', name: 'Lê Hoàng Long', gender: 'male', age: 26, address: 'Cầu Giấy, Hà Nội', isPremium: true, pkg: 'CANDIDATE_ANNUAL' },
+    { id: '0102', email: 'minhanh.be@talentpulse.vn', name: 'Trần Thị Minh Anh', gender: 'female', age: 25, address: 'Quận 1, TP.HCM', isPremium: true, pkg: 'CANDIDATE_SEMI_ANNUAL' },
+    { id: '0103', email: 'quangduc.devops@talentpulse.vn', name: 'Phạm Quang Đức', gender: 'male', age: 28, address: 'Thanh Xuân, Hà Nội', isPremium: false },
+    { id: '0104', email: 'haidang.mobile@talentpulse.vn', name: 'Vũ Hải Đăng', gender: 'male', age: 25, address: 'Bình Thạnh, TP.HCM', isPremium: false },
+    { id: '0105', email: 'thutrang.ai@talentpulse.vn', name: 'Nguyễn Thu Trang', gender: 'female', age: 24, address: 'Đống Đa, Hà Nội', isPremium: true, pkg: 'CANDIDATE_MONTHLY' },
+    { id: '0106', email: 'tuankiet.qa@talentpulse.vn', name: 'Đặng Tuấn Kiệt', gender: 'male', age: 27, address: 'Tân Bình, TP.HCM', isPremium: false },
+    { id: '0107', email: 'hoangnam.sales@talentpulse.vn', name: 'Nguyễn Hoàng Nam', gender: 'male', age: 30, address: 'Quận 2, TP.HCM', isPremium: true, pkg: 'CANDIDATE_ANNUAL' },
+    { id: '0108', email: 'bichngoc.b2b@talentpulse.vn', name: 'Đỗ Thị Bích Ngọc', gender: 'female', age: 26, address: 'Hai Bà Trưng, Hà Nội', isPremium: false },
+    { id: '0109', email: 'quochuy.mkt@talentpulse.vn', name: 'Trần Quốc Huy', gender: 'male', age: 27, address: 'Ba Đình, Hà Nội', isPremium: true, pkg: 'CANDIDATE_MONTHLY' },
+    { id: '0110', email: 'ngocanh.content@talentpulse.vn', name: 'Phan Ngọc Ánh', gender: 'female', age: 25, address: 'Quận 3, TP.HCM', isPremium: false },
+    { id: '0111', email: 'maihuong.acc@talentpulse.vn', name: 'Bùi Thị Mai Hương', gender: 'female', age: 28, address: 'Nam Từ Liêm, Hà Nội', isPremium: false },
+    { id: '0112', email: 'quocbao.fin@talentpulse.vn', name: 'Lâm Quốc Bảo', gender: 'male', age: 27, address: 'Quận 7, TP.HCM', isPremium: false },
+    { id: '0113', email: 'thaonhi.design@talentpulse.vn', name: 'Dương Thảo Nhi', gender: 'female', age: 27, address: 'Quận 4, TP.HCM', isPremium: true, pkg: 'CANDIDATE_SEMI_ANNUAL' },
+    { id: '0114', email: 'trongphuc.graphic@talentpulse.vn', name: 'Đinh Trọng Phúc', gender: 'male', age: 25, address: 'Long Biên, Hà Nội', isPremium: false },
+    { id: '0115', email: 'thuytrang.hr@talentpulse.vn', name: 'Phạm Thùy Trang', gender: 'female', age: 28, address: 'Cầu Giấy, Hà Nội', isPremium: false },
+    { id: '0116', email: 'minhtuan.ta@talentpulse.vn', name: 'Nguyễn Minh Tuấn', gender: 'male', age: 26, address: 'Hải Châu, Đà Nẵng', isPremium: false },
+    { id: '0117', email: 'lananh.health@talentpulse.vn', name: 'Trần Thị Lan Anh', gender: 'female', age: 29, address: 'Hai Bà Trưng, Hà Nội', isPremium: false },
+    { id: '0118', email: 'ducthinh.pharma@talentpulse.vn', name: 'Hoàng Đức Thịnh', gender: 'male', age: 27, address: 'Quận 10, TP.HCM', isPremium: false },
+    { id: '0119', email: 'vanhung.hse@talentpulse.vn', name: 'Lê Văn Hưng', gender: 'male', age: 31, address: 'Tân Uyên, Bình Dương', isPremium: false },
+    { id: '0120', email: 'quocviet.qs@talentpulse.vn', name: 'Chu Quốc Việt', gender: 'male', age: 28, address: 'Thủ Đức, TP.HCM', isPremium: false },
+  ].map((cand): SeedUserSpec => ({
+    _id: `10000000-0000-4000-8000-00000000${cand.id}`,
+    email: cand.email,
+    name: cand.name,
+    role: Role.USER,
+    passwordKind: 'demo',
+    gender: cand.gender,
+    age: cand.age,
+    address: cand.address,
+    isVerified: true,
+    isPremium: cand.isPremium,
+    premiumPlan: cand.isPremium ? PremiumPlan.CANDIDATE_PREMIUM : PremiumPlan.FREE,
+    packageCode: cand.pkg,
+  })),
 ];
 
 export function formatSeedJobDescription(
@@ -3376,7 +3781,7 @@ function responsibilitiesFor(job: RawJobSpec): string[] {
   }
 }
 
-export const SEED_JOBS: readonly SeedJobInput[] = RAW_JOBS.map((raw) => {
+const BASE_SEED_JOBS: SeedJobInput[] = RAW_JOBS.map((raw) => {
   const companyId = `20000000-0000-4000-8000-0000000000${String(raw.companyIndex).padStart(2, '0')}`;
   const jobId = `30000000-0000-4000-8000-${String(raw.companyIndex).padStart(2, '0')}000000000${raw.slot}`;
   return {
@@ -3410,6 +3815,497 @@ export const SEED_JOBS: readonly SeedJobInput[] = RAW_JOBS.map((raw) => {
     lonOverride: raw.lonOverride,
   };
 });
+
+interface ScaleJobBlueprint {
+  title: string;
+  categories: string[];
+  skills: string[];
+  salary: number;
+  level: string;
+  workingModel: string;
+  education: string;
+  industryKnowledge: string;
+  exp: string;
+  summaryPoints: string[];
+  requirementPoints: string[];
+}
+
+const SCALE_JOB_BLUEPRINTS: readonly ScaleJobBlueprint[] = [
+  {
+    title: 'Backend Engineer (Node.js / TypeScript)',
+    categories: ['Công nghệ Thông tin', 'Backend'],
+    skills: ['TypeScript', 'Node.js', 'NestJS', 'PostgreSQL', 'Redis', 'Docker'],
+    salary: 32000000,
+    level: 'MIDDLE',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'IT - Phần mềm, Kiến trúc REST API và hệ thống dữ liệu',
+    exp: 'Từ 2 năm kinh nghiệm phát triển backend với Node.js/TypeScript.',
+    summaryPoints: [
+      'Thiết kế và phát triển REST API, xử lý giao dịch ổn định với PostgreSQL và Redis.',
+      'Viết unit test, tối ưu truy vấn và tham gia review code cùng đội kỹ thuật.',
+    ],
+    requirementPoints: [
+      'Thành thạo TypeScript, NestJS hoặc Express và SQL.',
+      'Hiểu rõ Docker, Redis caching và quy trình CI/CD.',
+    ],
+  },
+  {
+    title: 'Frontend Developer (React / TypeScript)',
+    categories: ['Công nghệ Thông tin', 'Frontend'],
+    skills: ['React', 'TypeScript', 'Next.js', 'Tailwind CSS', 'REST API', 'Git'],
+    salary: 28000000,
+    level: 'MIDDLE',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'IT - Phần mềm, Giao diện web và tối ưu trải nghiệm người dùng',
+    exp: 'Từ 2 năm kinh nghiệm ReactJS và TypeScript.',
+    summaryPoints: [
+      'Phát triển giao diện web responsive trên nền tảng React/Next.js và Tailwind CSS.',
+      'Phối hợp với Backend và UI/UX Designer hoàn thiện luồng nghiệp vụ và tối ưu tốc độ tải trang.',
+    ],
+    requirementPoints: [
+      'Nắm vững React Hooks, TypeScript và quản lý state.',
+      'Có kinh nghiệm tích hợp API và tối ưu hiệu năng trình duyệt.',
+    ],
+  },
+  {
+    title: 'Java Spring Boot Developer',
+    categories: ['Công nghệ Thông tin', 'Backend'],
+    skills: ['Java', 'Spring Boot', 'PostgreSQL', 'Kafka', 'Docker', 'Microservices'],
+    salary: 36000000,
+    level: 'SENIOR',
+    workingModel: 'Onsite',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'IT - Phần mềm, Hệ thống giao dịch tải cao',
+    exp: 'Từ 3 năm kinh nghiệm Java và Spring Boot.',
+    summaryPoints: [
+      'Xây dựng các microservice ổn định bằng Java Spring Boot và message queue Kafka.',
+      'Tối ưu hiệu năng truy vấn, bảo đảm an toàn dữ liệu và khả năng mở rộng.',
+    ],
+    requirementPoints: [
+      'Thành thạo Java 17+, Spring Boot, JPA và SQL.',
+      'Kinh nghiệm vận hành hệ thống với Docker/Kubernetes.',
+    ],
+  },
+  {
+    title: 'Fullstack Engineer (React / NestJS)',
+    categories: ['Công nghệ Thông tin', 'Fullstack'],
+    skills: ['React', 'TypeScript', 'NestJS', 'PostgreSQL', 'Docker', 'AWS'],
+    salary: 35000000,
+    level: 'SENIOR',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'IT - Phần mềm, Phát triển sản phẩm web toàn diện',
+    exp: 'Từ 3 năm kinh nghiệm phát triển fullstack.',
+    summaryPoints: [
+      'Phụ trách từ thiết kế API backend đến xây dựng giao diện React/TypeScript.',
+      'Đề xuất giải pháp kỹ thuật và tham gia tối ưu hiệu năng hệ thống.',
+    ],
+    requirementPoints: [
+      'Thành thạo cả frontend React và backend Node.js/NestJS.',
+      'Am hiểu PostgreSQL, Git và quy trình triển khai cloud.',
+    ],
+  },
+  {
+    title: 'Data Engineer (Python / SQL / Spark)',
+    categories: ['Công nghệ Thông tin', 'Data'],
+    skills: ['Python', 'SQL', 'PostgreSQL', 'Apache Spark', 'Airflow', 'ETL'],
+    salary: 34000000,
+    level: 'MIDDLE',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Kỹ thuật dữ liệu, Kho dữ liệu doanh nghiệp',
+    exp: 'Từ 2 năm kinh nghiệm xây dựng pipeline dữ liệu.',
+    summaryPoints: [
+      'Thiết kế, vận hành luồng ETL/ELT phục vụ báo cáo quản trị và mô hình AI.',
+      'Giám sát chất lượng dữ liệu và tối ưu chi phí truy vấn.',
+    ],
+    requirementPoints: [
+      'Thành thạo SQL, Python và công cụ điều phối như Airflow.',
+      'Kinh nghiệm làm việc với kho dữ liệu lớn và tối ưu truy vấn.',
+    ],
+  },
+  {
+    title: 'DevOps & Cloud Engineer (AWS / Kubernetes)',
+    categories: ['Công nghệ Thông tin', 'DevOps'],
+    skills: ['AWS', 'Kubernetes', 'Docker', 'Terraform', 'CI/CD', 'Linux'],
+    salary: 38000000,
+    level: 'SENIOR',
+    workingModel: 'Onsite',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Điện toán đám mây, Hạ tầng và Giám sát hệ thống',
+    exp: 'Từ 3 năm kinh nghiệm DevOps/SRE.',
+    summaryPoints: [
+      'Quản trị cụm Kubernetes, tự động hóa hạ tầng bằng Terraform và pipeline CI/CD.',
+      'Thiết lập giám sát, cảnh báo và đảm bảo SLA hệ thống.',
+    ],
+    requirementPoints: [
+      'Thành thạo Linux, Docker, Kubernetes và AWS/GCP.',
+      'Kinh nghiệm vận hành hệ thống giám sát Prometheus/Grafana.',
+    ],
+  },
+  {
+    title: 'QA Automation Engineer (Playwright / Postman)',
+    categories: ['Công nghệ Thông tin', 'QA / Tester'],
+    skills: ['Playwright', 'Selenium', 'Postman', 'SQL', 'TypeScript', 'Git'],
+    salary: 24000000,
+    level: 'MIDDLE',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Đảm bảo chất lượng phần mềm và kiểm thử tự động',
+    exp: 'Từ 2 năm kinh nghiệm kiểm thử phần mềm.',
+    summaryPoints: [
+      'Thiết kế kịch bản kiểm thử chức năng, API và viết bộ test tự động bằng Playwright.',
+      'Phối hợp với đội phát triển tái hiện và xác minh lỗi trước khi phát hành.',
+    ],
+    requirementPoints: [
+      'Thành thạo kiểm thử API với Postman và truy vấn SQL.',
+      'Có kinh nghiệm xây dựng kịch bản kiểm thử tự động.',
+    ],
+  },
+  {
+    title: 'Mobile Developer (Flutter / iOS / Android)',
+    categories: ['Công nghệ Thông tin', 'Mobile'],
+    skills: ['Flutter', 'Dart', 'Swift', 'Kotlin', 'REST API', 'Firebase'],
+    salary: 29000000,
+    level: 'MIDDLE',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Phát triển ứng dụng di động đa nền tảng',
+    exp: 'Từ 2 năm kinh nghiệm phát triển ứng dụng di động.',
+    summaryPoints: [
+      'Phát triển tính năng ứng dụng di động trên Flutter/iOS/Android kết nối API backend.',
+      'Tối ưu tốc độ phản hồi giao diện và kiểm thử trước khi phát hành store.',
+    ],
+    requirementPoints: [
+      'Nắm vững Flutter hoặc Swift/Kotlin và quản lý trạng thái ứng dụng.',
+      'Kinh nghiệm tối ưu bộ nhớ và xử lý thông báo đẩy.',
+    ],
+  },
+  {
+    title: 'UI/UX Product Designer (Figma)',
+    categories: ['Thiết kế & Sáng tạo', 'UI/UX Design'],
+    skills: ['UI/UX', 'Figma', 'Design System', 'Wireframing', 'Prototyping'],
+    salary: 26000000,
+    level: 'MIDDLE',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Thiết kế sản phẩm số và trải nghiệm người dùng',
+    exp: 'Từ 2 năm kinh nghiệm thiết kế UI/UX sản phẩm web/app.',
+    summaryPoints: [
+      'Nghiên cứu hành vi người dùng, dựng wireframe, prototype và duy trì Design System trên Figma.',
+      'Phối hợp chặt với Frontend và Product Manager kiểm tra độ hoàn thiện giao diện.',
+    ],
+    requirementPoints: [
+      'Thành thạo Figma Auto Layout, Component Variants và Design Tokens.',
+      'Có portfolio sản phẩm web hoặc mobile thực tế.',
+    ],
+  },
+  {
+    title: 'Graphic & Brand Designer',
+    categories: ['Thiết kế & Sáng tạo', 'Thiết kế đồ họa'],
+    skills: ['Photoshop', 'Illustrator', 'Figma', 'After Effects', 'Typography'],
+    salary: 18000000,
+    level: 'JUNIOR',
+    workingModel: 'Onsite',
+    education: 'Cao đẳng trở lên',
+    industryKnowledge: 'Thiết kế nhận diện thương hiệu và ấn phẩm truyền thông',
+    exp: 'Từ 1 năm kinh nghiệm thiết kế đồ họa.',
+    summaryPoints: [
+      'Thiết kế bộ nhận diện thương hiệu, ấn phẩm digital và tài liệu truyền thông nội bộ.',
+      'Phối hợp với đội Marketing sản xuất hình ảnh đồng bộ theo từng chiến dịch.',
+    ],
+    requirementPoints: [
+      'Thành thạo Adobe Photoshop, Illustrator và Figma.',
+      'Tư duy bố cục, màu sắc rõ ràng và đúng tiến độ.',
+    ],
+  },
+  {
+    title: 'Digital Performance Marketing Specialist',
+    categories: ['Marketing & Truyền thông', 'Digital Marketing'],
+    skills: ['Digital Marketing', 'Google Ads', 'Facebook Ads', 'GA4', 'SEO'],
+    salary: 22000000,
+    level: 'MIDDLE',
+    workingModel: 'Onsite',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Quảng cáo số và tối ưu chuyển đổi đa kênh',
+    exp: 'Từ 2 năm kinh nghiệm triển khai chiến dịch quảng cáo số.',
+    summaryPoints: [
+      'Lập kế hoạch, triển khai và tối ưu ngân sách quảng cáo Google, Meta và TikTok.',
+      'Theo dõi phễu chuyển đổi và lập báo cáo hiệu quả chiến dịch hàng tuần.',
+    ],
+    requirementPoints: [
+      'Thành thạo trình quản lý quảng cáo, Google Analytics 4 và phân tích số liệu.',
+      'Tư duy thử nghiệm A/B landing page và thông điệp rõ ràng.',
+    ],
+  },
+  {
+    title: 'Content Marketing & SEO Executive',
+    categories: ['Marketing & Truyền thông', 'Content'],
+    skills: ['Content Marketing', 'SEO', 'Copywriting', 'Google Search Console', 'Social Media'],
+    salary: 16000000,
+    level: 'JUNIOR',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Nội dung số, SEO và truyền thông thương hiệu',
+    exp: 'Từ 1 năm kinh nghiệm viết nội dung chuẩn SEO hoặc quản trị kênh truyền thông.',
+    summaryPoints: [
+      'Nghiên cứu từ khóa, xây dựng bài viết chuyên môn và nội dung mạng xã hội.',
+      'Phối hợp đội thiết kế sản xuất tài liệu truyền thông cho sản phẩm và tuyển dụng.',
+    ],
+    requirementPoints: [
+      'Kỹ năng viết tiếng Việt mạch lạc, chuẩn xác và tư duy cấu trúc bài viết SEO.',
+      'Biết sử dụng Google Search Console hoặc Ahrefs là lợi thế.',
+    ],
+  },
+  {
+    title: 'Chuyên viên Kinh doanh B2B (Account Executive)',
+    categories: ['Kinh doanh & Bán hàng', 'Sales B2B'],
+    skills: ['Kinh doanh B2B', 'Đàm phán', 'CRM', 'Tư vấn giải pháp', 'Thuyết trình'],
+    salary: 24000000,
+    level: 'MIDDLE',
+    workingModel: 'Onsite',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Phát triển khách hàng doanh nghiệp và quản lý hợp đồng',
+    exp: 'Từ 2 năm kinh nghiệm bán hàng B2B.',
+    summaryPoints: [
+      'Tìm kiếm, tiếp cận và tư vấn giải pháp phù hợp cho khách hàng doanh nghiệp.',
+      'Quản lý quy trình báo giá, đàm phán hợp đồng và chăm sóc sau bán.',
+    ],
+    requirementPoints: [
+      'Kỹ năng giao tiếp, đàm phán và trình bày giải pháp rõ ràng.',
+      'Sử dụng thành thạo phần mềm CRM theo dõi tiến độ cơ hội bán hàng.',
+    ],
+  },
+  {
+    title: 'Chuyên viên Tư vấn Khách hàng & Phát triển Thị trường',
+    categories: ['Kinh doanh & Bán hàng', 'Tư vấn'],
+    skills: ['Bán hàng', 'Chăm sóc khách hàng', 'Giao tiếp', 'CRM', 'Excel'],
+    salary: 17000000,
+    level: 'JUNIOR',
+    workingModel: 'Onsite',
+    education: 'Cao đẳng trở lên',
+    industryKnowledge: 'Tư vấn sản phẩm và chăm sóc khách hàng',
+    exp: 'Từ 1 năm kinh nghiệm tư vấn hoặc chăm sóc khách hàng.',
+    summaryPoints: [
+      'Tiếp nhận nhu cầu khách hàng, tư vấn gói dịch vụ và hỗ trợ ký kết hợp đồng.',
+      'Phối hợp bộ phận vận hành giải đáp thắc mắc và duy trì mức độ hài lòng.',
+    ],
+    requirementPoints: [
+      'Tác phong chuyên nghiệp, lắng nghe tốt và chủ động theo sát khách hàng.',
+      'Thành thạo tin học văn phòng và công cụ quản lý khách hàng.',
+    ],
+  },
+  {
+    title: 'Kế toán Tổng hợp & Báo cáo Thuế',
+    categories: ['Tài chính & Kế toán', 'Kế toán'],
+    skills: ['Kế toán tổng hợp', 'Báo cáo tài chính', 'Thuế', 'MISA', 'Excel'],
+    salary: 21000000,
+    level: 'MIDDLE',
+    workingModel: 'Onsite',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Kế toán doanh nghiệp, chuẩn mực VAS và quản trị thuế',
+    exp: 'Từ 2 năm kinh nghiệm kế toán tổng hợp.',
+    summaryPoints: [
+      'Hạch toán chứng từ, kiểm soát công nợ và lập báo cáo thuế định kỳ.',
+      'Phối hợp lập báo cáo tài chính tháng, quý, năm và làm việc với kiểm toán.',
+    ],
+    requirementPoints: [
+      'Tốt nghiệp chuyên ngành Kế toán, Tài chính hoặc Kiểm toán.',
+      'Thành thạo phần mềm kế toán MISA/SAP và Excel nâng cao.',
+    ],
+  },
+  {
+    title: 'Chuyên viên Phân tích Tài chính (FP&A)',
+    categories: ['Tài chính & Kế toán', 'Ngân hàng'],
+    skills: ['Phân tích tài chính', 'Financial Modeling', 'Excel', 'SQL', 'Power BI'],
+    salary: 28000000,
+    level: 'SENIOR',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Hoạch định ngân sách và phân tích hiệu quả kinh doanh',
+    exp: 'Từ 3 năm kinh nghiệm phân tích tài chính doanh nghiệp.',
+    summaryPoints: [
+      'Xây dựng mô hình dự báo doanh thu, chi phí và phân tích sai lệch ngân sách.',
+      'Cung cấp báo cáo quản trị hỗ trợ ban điều hành ra quyết định.',
+    ],
+    requirementPoints: [
+      'Thành thạo lập mô hình tài chính trên Excel và trực quan hóa dữ liệu.',
+      'Tư duy số liệu sắc bén và hiểu biết sâu về báo cáo tài chính.',
+    ],
+  },
+  {
+    title: 'Chuyên viên Tuyển dụng & Nhân sự (Talent Acquisition)',
+    categories: ['Nhân sự & Hành chính', 'Tuyển dụng'],
+    skills: ['Tuyển dụng', 'Sourcing', 'Phỏng vấn', 'Employer Branding', 'ATS'],
+    salary: 19000000,
+    level: 'MIDDLE',
+    workingModel: 'Hybrid',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Thu hút nhân tài và quy trình tuyển dụng doanh nghiệp',
+    exp: 'Từ 2 năm kinh nghiệm tuyển dụng.',
+    summaryPoints: [
+      'Thực hiện tuyển dụng end-to-end từ tiếp nhận yêu cầu, tìm kiếm hồ sơ đến mời nhận việc.',
+      'Phối hợp trưởng bộ phận xây dựng tiêu chí đánh giá và cải thiện trải nghiệm ứng viên.',
+    ],
+    requirementPoints: [
+      'Thành thạo các kênh tìm kiếm ứng viên và kỹ năng phỏng vấn hành vi.',
+      'Giao tiếp khéo léo, tổ chức công việc khoa học.',
+    ],
+  },
+  {
+    title: 'HR Business Partner & C&B Specialist',
+    categories: ['Nhân sự & Hành chính', 'C&B'],
+    skills: ['C&B', 'HRBP', 'Luật lao động', 'BHXH', 'Excel'],
+    salary: 23000000,
+    level: 'MIDDLE',
+    workingModel: 'Onsite',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Chính sách đãi ngộ, tiền lương và quan hệ lao động',
+    exp: 'Từ 2 năm kinh nghiệm C&B hoặc HRBP.',
+    summaryPoints: [
+      'Quản lý bảng lương, phúc lợi, bảo hiểm bắt buộc và tuân thủ luật lao động.',
+      'Tư vấn chính sách nhân sự, đánh giá hiệu suất và gắn kết đội ngũ.',
+    ],
+    requirementPoints: [
+      'Nắm vững Bộ luật Lao động, quy định thuế TNCN và BHXH.',
+      'Cẩn thận với số liệu, bảo mật thông tin và thành thạo Excel.',
+    ],
+  },
+  {
+    title: 'Chuyên viên Vận hành & Quản lý Chất lượng Y tế',
+    categories: ['Y tế & Sức khỏe', 'Y tế số'],
+    skills: ['Quản lý chất lượng y tế', 'HIS/EMR', 'An toàn người bệnh', 'Phân tích quy trình', 'Excel'],
+    salary: 22000000,
+    level: 'MIDDLE',
+    workingModel: 'Onsite',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Quản lý dịch vụ y tế, chăm sóc sức khỏe và tiêu chuẩn phòng khám',
+    exp: 'Từ 2 năm kinh nghiệm trong lĩnh vực y tế, dược phẩm hoặc dịch vụ sức khỏe.',
+    summaryPoints: [
+      'Giám sát quy trình tiếp nhận, chăm sóc bệnh nhân và phối hợp triển khai phần mềm HIS/EMR.',
+      'Theo dõi chỉ số chất lượng dịch vụ y tế và đào tạo quy chuẩn an toàn cho nhân viên.',
+    ],
+    requirementPoints: [
+      'Tốt nghiệp ngành Y tế Công cộng, Quản lý Bệnh viện, Dược hoặc Điều dưỡng.',
+      'Am hiểu quy trình vận hành phòng khám/bệnh viện và tiêu chuẩn an toàn y khoa.',
+    ],
+  },
+  {
+    title: 'Kỹ sư An toàn Lao động & Kỹ thuật Vận hành (HSE / Engineering)',
+    categories: ['Kỹ thuật & Xây dựng', 'An toàn & Bảo hộ lao động'],
+    skills: ['HSE', 'ISO 45001', 'AutoCAD', 'Đánh giá rủi ro', 'Quản lý vận hành'],
+    salary: 25000000,
+    level: 'MIDDLE',
+    workingModel: 'Onsite',
+    education: 'Đại học trở lên',
+    industryKnowledge: 'Kỹ thuật công nghiệp, xây dựng và an toàn sức khỏe môi trường',
+    exp: 'Từ 2 năm kinh nghiệm kỹ thuật hiện trường hoặc HSE.',
+    summaryPoints: [
+      'Kiểm tra điều kiện an toàn thiết bị, đánh giá rủi ro tại công trường và nhà máy.',
+      'Phối hợp lập biện pháp thi công an toàn và báo cáo chỉ số tuân thủ định kỳ.',
+    ],
+    requirementPoints: [
+      'Tốt nghiệp khối ngành Kỹ thuật, Xây dựng hoặc Bảo hộ lao động.',
+      'Hiểu rõ tiêu chuẩn ISO 45001 và kỹ năng đọc bản vẽ kỹ thuật.',
+    ],
+  },
+];
+
+const SCALE_HUB_LOCATIONS = [
+  { label: 'Cầu Giấy, Hà Nội', lat: 21.0285, lon: 105.783 },
+  { label: 'Quận 1, TP. Hồ Chí Minh', lat: 10.7769, lon: 106.7009 },
+  { label: 'Quận 7, TP. Hồ Chí Minh', lat: 10.7289, lon: 106.7218 },
+  { label: 'Hải Châu, Đà Nẵng', lat: 16.0544, lon: 108.2022 },
+  { label: 'Đống Đa, Hà Nội', lat: 21.0159, lon: 105.8147 },
+  { label: 'Bình Thạnh, TP. Hồ Chí Minh', lat: 10.8004, lon: 106.7098 },
+];
+
+function buildExpandedProductionJobs(): SeedJobInput[] {
+  const existingByCompany = new Map<string, number>();
+  for (const job of BASE_SEED_JOBS) {
+    existingByCompany.set(
+      job.companyId,
+      (existingByCompany.get(job.companyId) ?? 0) + 1,
+    );
+  }
+
+  const expanded: SeedJobInput[] = [];
+  const targetPerCompany = 20;
+
+  SEED_COMPANIES.forEach((company, companyIdx) => {
+    const companyNumber = companyIdx + 1;
+    const baseCount = existingByCompany.get(company._id) ?? 0;
+
+    for (let slot = baseCount + 1; slot <= targetPerCompany; slot += 1) {
+      const slotOffset = slot - baseCount - 1;
+      const blueprint =
+        SCALE_JOB_BLUEPRINTS[
+          (companyIdx * 3 + slotOffset) % SCALE_JOB_BLUEPRINTS.length
+        ];
+      const levelCycle = ['INTERN', 'FRESHER', 'JUNIOR', 'MIDDLE', 'SENIOR', 'LEAD'];
+      const chosenLevel =
+        slotOffset % 5 === 0
+          ? levelCycle[(companyIdx + slotOffset) % levelCycle.length]
+          : blueprint.level;
+      const salaryMultiplier =
+        chosenLevel === 'INTERN'
+          ? 0.3
+          : chosenLevel === 'FRESHER'
+          ? 0.45
+          : chosenLevel === 'JUNIOR'
+          ? 0.7
+          : chosenLevel === 'LEAD'
+          ? 1.35
+          : 1;
+      const adjustedSalary = Math.max(
+        7000000,
+        Math.round((blueprint.salary * salaryMultiplier) / 1000000) * 1000000,
+      );
+      const hub =
+        SCALE_HUB_LOCATIONS[
+          (companyIdx + slotOffset) % SCALE_HUB_LOCATIONS.length
+        ];
+      const useCompanyGeo = slotOffset % 3 !== 2;
+
+      expanded.push({
+        _id: `30000000-0000-4000-8000-${String(companyNumber).padStart(2, '0')}00000000${String(slot).padStart(2, '0')}`,
+        companyId: company._id,
+        name: `${blueprint.title} — ${company.name.split(' ')[0]}`,
+        skills: [...blueprint.skills],
+        salary: adjustedSalary,
+        level: chosenLevel,
+        workingModel: blueprint.workingModel,
+        education: blueprint.education,
+        quantity: 1 + ((companyIdx + slotOffset) % 4),
+        categories: [...blueprint.categories],
+        industryKnowledge: `${company.industry} — ${blueprint.industryKnowledge}`,
+        benefits: DEFAULT_BENEFITS,
+        allowances: DEFAULT_ALLOWANCES,
+        summaryPoints: [...blueprint.summaryPoints],
+        requirementPoints: [...blueprint.requirementPoints],
+        perkPoints: DEFAULT_PERKS,
+        degreeRequirement: `${blueprint.education}, chuyên ngành phù hợp với vị trí ứng tuyển.`,
+        experienceRequirement: blueprint.exp,
+        languageRequirement: 'Đọc hiểu tài liệu chuyên môn tiếng Anh tốt.',
+        isHot: company.isPremium && slotOffset % 7 === 0,
+        isFeatured: slotOffset % 6 === 1,
+        isUrgent: slotOffset % 8 === 2,
+        locationOverride: useCompanyGeo ? undefined : hub.label,
+        latOverride: useCompanyGeo ? undefined : hub.lat,
+        lonOverride: useCompanyGeo ? undefined : hub.lon,
+      });
+    }
+  });
+
+  return expanded;
+}
+
+export const SEED_JOBS: readonly SeedJobInput[] = [
+  ...BASE_SEED_JOBS,
+  ...buildExpandedProductionJobs(),
+];
 
 export const SEED_ONLINE_CVS: readonly SeedOnlineCvSpec[] = [
   {
@@ -3592,6 +4488,63 @@ export const SEED_ONLINE_CVS: readonly SeedOnlineCvSpec[] = [
     isPrimary: true,
     isSearchable: true,
   },
+  ...[
+    { cvId: '0005', userId: '0101', name: 'Lê Hoàng Long', email: 'hoanglong.fe@talentpulse.vn', address: 'Cầu Giấy, Hà Nội', pos: 'Senior Frontend Developer (React / Next.js)', sal: 32000000, skills: ['React', 'Next.js', 'TypeScript', 'Tailwind CSS', 'GraphQL'], school: 'Đại học Bách khoa Hà Nội', major: 'Công nghệ Thông tin', prev: 'Sapo Retail Technology', tpl: 'template2' as const },
+    { cvId: '0006', userId: '0102', name: 'Trần Thị Minh Anh', email: 'minhanh.be@talentpulse.vn', address: 'Quận 1, TP.HCM', pos: 'Backend Engineer (NestJS / Golang)', sal: 30000000, skills: ['NestJS', 'Golang', 'PostgreSQL', 'Redis', 'Docker'], school: 'Đại học Khoa học Tự nhiên TP.HCM', major: 'Khoa học Máy tính', prev: 'Tiki Technology', tpl: 'template2' as const },
+    { cvId: '0007', userId: '0103', name: 'Phạm Quang Đức', email: 'quangduc.devops@talentpulse.vn', address: 'Thanh Xuân, Hà Nội', pos: 'Senior DevOps & Cloud Engineer', sal: 38000000, skills: ['AWS', 'Kubernetes', 'Docker', 'Terraform', 'Prometheus'], school: 'Học viện Công nghệ Bưu chính Viễn thông', major: 'An toàn Thông tin', prev: 'CMC Global Technology', tpl: 'template1' as const },
+    { cvId: '0008', userId: '0104', name: 'Vũ Hải Đăng', email: 'haidang.mobile@talentpulse.vn', address: 'Bình Thạnh, TP.HCM', pos: 'Mobile Developer (Flutter / React Native)', sal: 26000000, skills: ['Flutter', 'Dart', 'React Native', 'TypeScript', 'REST API'], school: 'Đại học FPT TP.HCM', major: 'Kỹ thuật Phần mềm', prev: 'Amanotes Vietnam', tpl: 'template1' as const },
+    { cvId: '0009', userId: '0105', name: 'Nguyễn Thu Trang', email: 'thutrang.ai@talentpulse.vn', address: 'Đống Đa, Hà Nội', pos: 'AI / NLP Engineer', sal: 35000000, skills: ['Python', 'FastAPI', 'PyTorch', 'LangChain', 'Qdrant'], school: 'Đại học Công nghệ - ĐHQGHN', major: 'Khoa học Dữ liệu', prev: 'VinAI Vision Systems', tpl: 'template2' as const },
+    { cvId: '0010', userId: '0106', name: 'Đặng Tuấn Kiệt', email: 'tuankiet.qa@talentpulse.vn', address: 'Tân Bình, TP.HCM', pos: 'QA Automation Engineer', sal: 24000000, skills: ['Playwright', 'Selenium', 'TypeScript', 'Postman', 'SQL'], school: 'Đại học Công nghiệp TP.HCM', major: 'Hệ thống Thông tin', prev: 'NashTech Global Vietnam', tpl: 'template1' as const },
+    { cvId: '0011', userId: '0107', name: 'Nguyễn Hoàng Nam', email: 'hoangnam.sales@talentpulse.vn', address: 'Quận 2, TP.HCM', pos: 'Trưởng nhóm Kinh doanh Bất động sản', sal: 28000000, skills: ['Bất động sản', 'Kinh doanh B2B', 'Đàm phán', 'CRM', 'Tư vấn khách hàng'], school: 'Đại học Kinh tế TP.HCM', major: 'Quản trị Kinh doanh', prev: 'Đất Xanh Real Estate Services', tpl: 'template2' as const },
+    { cvId: '0012', userId: '0108', name: 'Đỗ Thị Bích Ngọc', email: 'bichngoc.b2b@talentpulse.vn', address: 'Hai Bà Trưng, Hà Nội', pos: 'Account Executive B2B', sal: 22000000, skills: ['Bán hàng B2B', 'CRM', 'Đàm phán', 'Thuyết trình', 'Quản lý hợp đồng'], school: 'Đại học Ngoại thương', major: 'Kinh tế Quốc tế', prev: 'MISA Software', tpl: 'template1' as const },
+    { cvId: '0013', userId: '0109', name: 'Trần Quốc Huy', email: 'quochuy.mkt@talentpulse.vn', address: 'Ba Đình, Hà Nội', pos: 'Performance Marketing Lead', sal: 27000000, skills: ['Digital Marketing', 'Google Ads', 'Facebook Ads', 'GA4', 'SEO'], school: 'Đại học Thương mại', major: 'Marketing', prev: 'Adsota Digital Marketing Agency', tpl: 'template2' as const },
+    { cvId: '0014', userId: '0110', name: 'Phan Ngọc Ánh', email: 'ngocanh.content@talentpulse.vn', address: 'Quận 3, TP.HCM', pos: 'Content & Social Media Strategist', sal: 18000000, skills: ['Content Marketing', 'SEO Content', 'Copywriting', 'Social Media', 'Canva'], school: 'Đại học KHXH&NV TP.HCM', major: 'Báo chí & Truyền thông', prev: 'Tiki Technology', tpl: 'template1' as const },
+    { cvId: '0015', userId: '0111', name: 'Bùi Thị Mai Hương', email: 'maihuong.acc@talentpulse.vn', address: 'Nam Từ Liêm, Hà Nội', pos: 'Kế toán Tổng hợp (Senior Accountant)', sal: 22000000, skills: ['Kế toán tổng hợp', 'Báo cáo tài chính', 'Thuế', 'MISA', 'Excel'], school: 'Học viện Tài chính', major: 'Kế toán Doanh nghiệp', prev: 'Tập đoàn Hòa Phát', tpl: 'template1' as const },
+    { cvId: '0016', userId: '0112', name: 'Lâm Quốc Bảo', email: 'quocbao.fin@talentpulse.vn', address: 'Quận 7, TP.HCM', pos: 'Financial Analyst (FP&A)', sal: 29000000, skills: ['Phân tích tài chính', 'Financial Modeling', 'Excel', 'SQL', 'Power BI'], school: 'Đại học Kinh tế - Luật TP.HCM', major: 'Tài chính Doanh nghiệp', prev: 'Chứng khoán SSI', tpl: 'template1' as const },
+    { cvId: '0017', userId: '0113', name: 'Dương Thảo Nhi', email: 'thaonhi.design@talentpulse.vn', address: 'Quận 4, TP.HCM', pos: 'Senior UI/UX Product Designer', sal: 30000000, skills: ['UI/UX', 'Figma', 'Design System', 'User Research', 'Prototyping'], school: 'Đại học Kiến trúc TP.HCM', major: 'Thiết kế Đồ họa', prev: 'MoMo Fintech', tpl: 'template2' as const },
+    { cvId: '0018', userId: '0114', name: 'Đinh Trọng Phúc', email: 'trongphuc.graphic@talentpulse.vn', address: 'Long Biên, Hà Nội', pos: 'Graphic & Brand Designer', sal: 18000000, skills: ['Photoshop', 'Illustrator', 'Figma', 'After Effects', 'Brand Design'], school: 'Đại học Mỹ thuật Công nghiệp', major: 'Thiết kế Đồ họa', prev: 'Sun* Inc. Vietnam Studio', tpl: 'template1' as const },
+    { cvId: '0019', userId: '0115', name: 'Phạm Thùy Trang', email: 'thuytrang.hr@talentpulse.vn', address: 'Cầu Giấy, Hà Nội', pos: 'HR Business Partner (HRBP)', sal: 25000000, skills: ['Tuyển dụng', 'HRBP', 'C&B', 'Luật lao động', 'Đánh giá KPI'], school: 'Đại học Lao động - Xã hội', major: 'Quản trị Nhân lực', prev: 'Navigos Group Việt Nam', tpl: 'template1' as const },
+    { cvId: '0020', userId: '0116', name: 'Nguyễn Minh Tuấn', email: 'minhtuan.ta@talentpulse.vn', address: 'Hải Châu, Đà Nẵng', pos: 'Tech Talent Acquisition Specialist', sal: 20000000, skills: ['IT Recruitment', 'Sourcing', 'Employer Branding', 'ATS', 'Phỏng vấn'], school: 'Đại học Kinh tế - ĐH Đà Nẵng', major: 'Quản trị Nhân lực', prev: 'Da Nang Cloud Lab', tpl: 'template1' as const },
+    { cvId: '0021', userId: '0117', name: 'Trần Thị Lan Anh', email: 'lananh.health@talentpulse.vn', address: 'Hai Bà Trưng, Hà Nội', pos: 'Chuyên viên Quản lý Chất lượng Bệnh viện', sal: 22000000, skills: ['Quản lý chất lượng y tế', 'HIS/EMR', 'An toàn người bệnh', 'Excel', 'Đào tạo'], school: 'Đại học Y tế Công cộng', major: 'Quản lý Bệnh viện', prev: 'Vinmec Healthcare Digital', tpl: 'template1' as const },
+    { cvId: '0022', userId: '0118', name: 'Hoàng Đức Thịnh', email: 'ducthinh.pharma@talentpulse.vn', address: 'Quận 10, TP.HCM', pos: 'Dược sĩ Lâm sàng & Vận hành Dược', sal: 21000000, skills: ['Dược lâm sàng', 'GPP', 'Quản lý tồn kho thuốc', 'Tư vấn thuốc', 'ERP'], school: 'Đại học Y Dược TP.HCM', major: 'Dược học', prev: 'FPT Long Châu PharmaTech', tpl: 'template1' as const },
+    { cvId: '0023', userId: '0119', name: 'Lê Văn Hưng', email: 'vanhung.hse@talentpulse.vn', address: 'Tân Uyên, Bình Dương', pos: 'Kỹ sư An toàn Lao động (HSE Lead)', sal: 26000000, skills: ['HSE', 'ISO 45001', 'Đánh giá rủi ro', 'An toàn công trường', 'PCCC'], school: 'Đại học Bách khoa TP.HCM', major: 'Kỹ thuật An toàn & Môi trường', prev: 'Coteccons', tpl: 'template1' as const },
+    { cvId: '0024', userId: '0120', name: 'Chu Quốc Việt', email: 'quocviet.qs@talentpulse.vn', address: 'Thủ Đức, TP.HCM', pos: 'Kỹ sư Dự toán & Đấu thầu (QS)', sal: 24000000, skills: ['Dự toán xây dựng', 'AutoCAD', 'Revit', 'Bóc tách khối lượng', 'Hợp đồng FIDIC'], school: 'Đại học Xây dựng Hà Nội', major: 'Kinh tế Xây dựng', prev: 'Coteccons', tpl: 'template1' as const },
+  ].map((item): SeedOnlineCvSpec => ({
+    _id: `40000000-0000-4000-8000-00000000${item.cvId}`,
+    userId: `10000000-0000-4000-8000-00000000${item.userId}`,
+    templateType: item.tpl,
+    title: `CV - ${item.name} - ${item.pos}`,
+    fullName: item.name,
+    position: item.pos,
+    phone: '0912000111',
+    email: item.email,
+    link: `linkedin.com/in/tp-${item.userId}`,
+    address: item.address,
+    careerObjective: `Chuyên viên ${item.pos} với kinh nghiệm thực tiễn tại ${item.prev}, hướng tới hiệu quả công việc rõ ràng và phát triển bền vững.`,
+    expectedSalaryVndMonthly: item.sal,
+    skills: item.skills.map((s) => ({ name: s, description: 'Thành thạo' })),
+    education: [
+      {
+        degree: 'Cử nhân / Kỹ sư',
+        schoolName: item.school,
+        major: item.major,
+        startDate: '2017-09',
+        endDate: '2021-06',
+      },
+    ],
+    workExperience: [
+      {
+        companyName: item.prev,
+        position: item.pos,
+        startDate: '2022-01',
+        endDate: 'Hiện tại',
+        description: `Đảm nhận vị trí ${item.pos} tại ${item.prev}.`,
+      },
+    ],
+    certificates: [],
+    isPrimary: true,
+    isSearchable: true,
+  })),
 ];
 
 export const SEED_SKILLS: readonly string[] = Array.from(

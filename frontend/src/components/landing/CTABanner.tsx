@@ -1,9 +1,20 @@
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { ArrowRight, Briefcase } from 'lucide-react';
+import { useLandingStats } from '../../lib/landingStats';
 
 export default function CTABanner() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { stats } = useLandingStats();
+  const numberLocale = i18n.language?.startsWith('en') ? 'en-US' : 'vi-VN';
+
+  const subtitleText =
+    stats && stats.activeJobs > 0
+      ? t('cta.subtitleDynamic', {
+          formattedCount: stats.activeJobs.toLocaleString(numberLocale),
+        })
+      : t('cta.subtitle');
 
   return (
     <section className="bg-white dark:bg-slate-950 py-16 lg:py-20">
@@ -33,22 +44,22 @@ export default function CTABanner() {
               {t('cta.title')}
             </h2>
             <p className="text-base text-white/70 mb-8 max-w-lg mx-auto leading-relaxed">
-              {t('cta.subtitle')}
+              {subtitleText}
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
-              <a
-                href="/register"
+              <Link
+                to="/register"
                 className="flex items-center gap-2 px-7 py-3.5 bg-white text-primary font-bold text-sm rounded-xl hover:bg-white/90 transition-all duration-300 active:scale-95 cursor-pointer shadow-lg shadow-black/10"
               >
                 {t('cta.btnCandidate')}
                 <ArrowRight className="w-4 h-4" />
-              </a>
-              <a
-                href="/register?role=hr"
+              </Link>
+              <Link
+                to="/register?role=hr"
                 className="flex items-center gap-2 px-7 py-3.5 bg-white/10 backdrop-blur-sm text-white font-bold text-sm rounded-xl border border-white/20 hover:bg-white/20 transition-all duration-300 active:scale-95 cursor-pointer"
               >
                 {t('cta.btnEmployer')}
-              </a>
+              </Link>
             </div>
           </div>
         </motion.div>

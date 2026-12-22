@@ -13,6 +13,7 @@ import {
 import { OnlineCVsController } from '../../src/online-cvs/online-cvs.controller';
 import { OnlineCVsService } from '../../src/online-cvs/online-cvs.service';
 import { OnlineCvGenerationMode } from '../../src/online-cvs/entities/online-cv.entity';
+import { generateCvHtml } from '../../src/online-cvs/online-cv-template.utils';
 import { Role } from '../../src/decorator/customize';
 
 describe('CV template registry', () => {
@@ -20,9 +21,10 @@ describe('CV template registry', () => {
     const active = getActiveCvTemplates();
     const defaultTpl = getDefaultFreeCvTemplate();
 
-    expect(active.length).toBeGreaterThanOrEqual(2);
+    expect(active.length).toBeGreaterThanOrEqual(3);
     expect(ACTIVE_CV_TEMPLATE_IDS).toContain('template1');
     expect(ACTIVE_CV_TEMPLATE_IDS).toContain('template2');
+    expect(ACTIVE_CV_TEMPLATE_IDS).toContain('template3');
     expect(defaultTpl.accessTier).toBe('FREE');
     expect(defaultTpl.isDefault).toBe(true);
     expect(defaultTpl.id).toBe('template1');
@@ -31,17 +33,62 @@ describe('CV template registry', () => {
   it('classifies template access tiers and validates unknown IDs', () => {
     expect(isValidActiveCvTemplate('template1')).toBe(true);
     expect(isValidActiveCvTemplate('template2')).toBe(true);
+    expect(isValidActiveCvTemplate('template3')).toBe(true);
     expect(isValidActiveCvTemplate('unknown-template')).toBe(false);
 
     expect(isPremiumCvTemplate('template1')).toBe(false);
     expect(isPremiumCvTemplate('template2')).toBe(true);
+    expect(isPremiumCvTemplate('template3')).toBe(false);
     expect(isPremiumCvTemplate('unknown-template')).toBe(false);
   });
 
   it('maps template IDs to AI service template types with safe fallback', () => {
     expect(resolveAiTemplateType('template1')).toBe('template1');
     expect(resolveAiTemplateType('template2')).toBe('template2');
+    expect(resolveAiTemplateType('template3')).toBe('template1');
     expect(resolveAiTemplateType('unknown-template')).toBe('template1');
+  });
+
+  it('renders template3 Handlebars fallback HTML with structured executive rows', () => {
+    const html = generateCvHtml({
+      templateType: 'template3',
+      fullName: 'Lê Quang Dũng',
+      position: 'Business Development Executive',
+      phone: '0123456789',
+      email: 'dung@example.com',
+      link: 'linkedin.com/in/dung',
+      address: 'Hoàng Mai, Hà Nội',
+      careerObjective: 'Phát triển thị trường B2B.',
+      education: [
+        {
+          schoolName: 'Đại học Ngoại Thương',
+          major: 'Quản trị Kinh doanh',
+          startDate: '2016',
+          endDate: '2020',
+          description: 'GPA 3.7/4.0',
+        },
+      ],
+      workExperience: [
+        {
+          companyName: 'Công ty TNHH ABC',
+          position: 'Business Development Executive',
+          startDate: '03/2022',
+          endDate: '02/2025',
+          description: 'Tăng 15% doanh thu.',
+        },
+      ],
+      skills: [{ name: 'Kỹ năng cứng', description: 'Nghiên cứu thị trường' }],
+      activities: [],
+      projects: [],
+      certificates: [{ name: 'Sales Enablement', date: '2024', issuer: 'HubSpot' }],
+      awards: [{ name: 'Top 3 Nhân viên xuất sắc', date: '2024' }],
+    } as any);
+
+    expect(html).toContain('Lê Quang Dũng');
+    expect(html).toContain('Business Development Executive');
+    expect(html).toContain('Công ty TNHH ABC');
+    expect(html).toContain('Sales Enablement');
+    expect(html).toContain('Top 3 Nhân viên xuất sắc');
   });
 
   it('exposes active templates via controller getTemplates()', () => {
@@ -177,6 +224,25 @@ describe('OnlineCVsService premium enforcement', () => {
         freeUser,
       ),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('allows non-premium candidate to create and export template3 without Premium', async () => {
+    const { service, onlineCVRepo } = buildService(false, {
+      templateType: 'template3',
+    });
+
+    const created = await service.create(
+      { templateType: 'template3', fullName: 'Free Candidate' } as any,
+      freeUser,
+    );
+    expect(created.templateType).toBe('template3');
+    expect(onlineCVRepo.save).toHaveBeenCalled();
+
+    const exported = await service.exportToPdf(
+      '33333333-3333-4333-8333-333333333333',
+      freeUser,
+    );
+    expect(exported).toEqual({ pdfUrl: 'https://example.com/cv.pdf' });
   });
 
   it('rejects PDF export of a saved premium template when user is no longer premium', async () => {

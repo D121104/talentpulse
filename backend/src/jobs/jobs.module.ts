@@ -6,6 +6,7 @@ import { JobsController } from './jobs.controller';
 import { Job } from './entities/job.entity';
 import { JobApplicantView } from './entities/job-applicant-view.entity';
 import { Company } from 'src/companies/entities/company.entity';
+import { User } from 'src/users/entities/user.entity';
 import { Application } from 'src/applications/entities/application.entity';
 import { UserCV } from 'src/usercvs/entities/usercv.entity';
 import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
@@ -27,6 +28,7 @@ import { ModerationModule } from 'src/moderation/moderation.module';
       Job,
       JobApplicantView,
       Company,
+      User,
       Application,
       UserCV,
       OnlineCV,
