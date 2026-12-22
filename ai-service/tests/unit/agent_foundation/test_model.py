@@ -17,6 +17,7 @@ class StructuredFakeProvider:
         self.response = response
         self.received_schema: Mapping[str, object] | None = None
         self.received_timeout: float | None = None
+        self.received_num_predict: int | None = None
 
     def generate_structured(
         self,
@@ -28,6 +29,7 @@ class StructuredFakeProvider:
     ) -> object:
         self.received_schema = schema
         self.received_timeout = timeout
+        self.received_num_predict = num_predict
         return self.response
 
 
@@ -56,6 +58,24 @@ def test_adapter_direct_output_uses_final_schema_without_decision_envelope() -> 
     assert decision.output == {"title": "Synthetic CV"}
     assert provider.received_schema == schema
     assert provider.received_timeout == 2.5
+
+
+def test_adapter_passes_explicit_output_token_limit_to_structured_provider() -> None:
+    provider = StructuredFakeProvider({"title": "Synthetic CV"})
+    adapter = AgentModelAdapter(
+        provider,
+        direct_output=True,
+        max_output_tokens=524_288,
+    )
+
+    decision = adapter.decide(
+        "Generate a CV.",
+        timeout=2.5,
+        final_output_schema={"type": "object", "properties": {}},
+    )
+
+    assert isinstance(decision, FinalDecision)
+    assert provider.received_num_predict == 524_288
 
 
 class TextFakeProvider:

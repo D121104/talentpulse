@@ -238,9 +238,18 @@ class AgentModelError(RuntimeError):
 class AgentModelAdapter:
     """Normalize existing generation providers into validated agent decisions."""
 
-    def __init__(self, provider: GenerationProvider, *, direct_output: bool = False) -> None:
+    def __init__(
+        self,
+        provider: GenerationProvider,
+        *,
+        direct_output: bool = False,
+        max_output_tokens: int | None = None,
+    ) -> None:
+        if max_output_tokens is not None and max_output_tokens <= 0:
+            raise ValueError("max_output_tokens must be positive")
         self._provider = provider
         self._direct_output = direct_output
+        self._max_output_tokens = max_output_tokens
         self._decision_adapter: TypeAdapter[ModelDecision] = TypeAdapter(ModelDecision)
 
     @property
@@ -347,7 +356,15 @@ class AgentModelAdapter:
                         )
                 else:
                     schema = cast(Mapping[str, object], self._decision_adapter.json_schema())
-                raw = generate_structured(prompt, schema, timeout)
+                if self._max_output_tokens is None:
+                    raw = generate_structured(prompt, schema, timeout)
+                else:
+                    raw = generate_structured(
+                        prompt,
+                        schema,
+                        timeout,
+                        num_predict=self._max_output_tokens,
+                    )
 
             elif timeout is not None:
                 generate_with_timeout = getattr(self._provider, "generate_with_timeout", None)

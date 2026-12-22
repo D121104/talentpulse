@@ -202,12 +202,14 @@ def test_bedrock_structured_generation_uses_converse_json_schema() -> None:
         "additionalProperties": False,
     }
 
-    result = provider.generate_structured("Return a decision.", schema, timeout=4.0)
+    result = provider.generate_structured(
+        "Return a decision.", schema, timeout=4.0, num_predict=524_288
+    )
 
     assert result == {"kind": "final", "output": {}, "tool_id": None, "input": None}
     request = client.calls[0]
     assert request["modelId"] == "global.moonshotai.kimi-k3.1"
-    assert request["inferenceConfig"] == {"maxTokens": 65536}
+    assert request["inferenceConfig"] == {"maxTokens": 524_288}
     assert client_factory_calls == [4.0]
     assert request["outputConfig"]["textFormat"]["type"] == "json_schema"
     assert (

@@ -262,7 +262,15 @@ def create_app(
     application.state.generation_provider = generation_service.provider
     application.state.match_analysis_service = MatchAnalysisService(generation_service.provider)
     application.state.cv_generation_agent = CvGenerationAgent(
-        AgentModelAdapter(generation_service.provider, direct_output=True),
+        AgentModelAdapter(
+            generation_service.provider,
+            direct_output=True,
+            max_output_tokens=(
+                524_288
+                if getattr(generation_service.provider, "provider_name", None) == "bedrock"
+                else None
+            ),
+        ),
     )
     application.state.matching_service = matching_service or MatchService(
         EmbeddingSemanticScorer(
