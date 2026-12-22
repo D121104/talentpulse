@@ -349,7 +349,6 @@ def test_agent_rejects_duplicate_source_indices() -> None:
 @pytest.mark.parametrize(
     ("indices", "expected_reasons"),
     [
-        ([], {"target_job_skill_mapping_missing"}),
         ([99], {"target_job_skill_index_out_of_range"}),
         ([4], {"target_job_skill_index_duplicate"}),
         ([-1, -1], {"target_job_skill_index_duplicate", "target_job_skill_index_out_of_range"}),
@@ -376,6 +375,32 @@ def test_agent_logs_each_invalid_job_skill_mapping_reason(
     assert {line.split(" reason=")[1] for line in logs} == expected_reasons
     attempt_marker = f"operation_attempt_id={request.identity.operation_attempt_id}"
     assert all(attempt_marker in line for line in logs)
+
+
+@pytest.mark.parametrize("include_mapped_group", [True, False])
+def test_agent_omits_unmapped_skill_groups_without_losing_the_draft(
+    include_mapped_group: bool,
+) -> None:
+    content = structured_content()
+    content["skills"][0]["job_skill_indices"] = []
+    if not include_mapped_group:
+        content["skills"][1]["job_skill_indices"] = []
+
+    result = CvGenerationAgent(StructuredModel(content)).generate_with_review(cv_request())
+
+    assert result.draft.work_experience
+    assert result.model_calls == 1
+    refs = result.review_metadata.source_refs_by_path
+    skill_refs = {path: sources for path, sources in refs.items() if path.startswith("/skills/")}
+    if include_mapped_group:
+        assert [skill.description for skill in result.draft.skills] == ["Docker"]
+        assert skill_refs == {
+            "/skills/0/name": ["/candidate/skills/4", "/job/preferred_skills/1"],
+            "/skills/0/description": ["/candidate/skills/4"],
+        }
+    else:
+        assert result.draft.skills == []
+        assert skill_refs == {}
 
 
 def test_agent_rejects_schema_valid_response_without_reviewable_content() -> None:

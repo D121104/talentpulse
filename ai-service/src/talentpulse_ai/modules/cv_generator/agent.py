@@ -80,7 +80,8 @@ def _render_prompt(request: CvDraftRequest) -> str:
         "experience, or achievements. For skills, group only candidate skill source indices that "
         "are relevant to the target job; prioritize required over preferred skills, omit unrelated "
         "skills, and do not create a generic 'Other' group. Each group must include the matching "
-        "job_skill_indices, numbered across required_skills followed by preferred_skills. Use each "
+        "job_skill_indices, numbered across required_skills followed by preferred_skills. "
+        "Omit any group with no matching job skill when those lists are not empty. Use each "
         "candidate skill source index at most once. If the job has no skill lists, group coherent "
         "candidate skills by role-relevant category. Do not invent metrics, qualifications, "
         "employers, or tools. "
@@ -172,10 +173,6 @@ def _validate_source_indices(content: CvGenerationContent, request: CvDraftReque
         (
             any(index < 0 or index >= len(job_skills) for index in mapped_job_skill_indices),
             "target_job_skill_index_out_of_range",
-        ),
-        (
-            bool(job_skills) and any(not group.job_skill_indices for group in content.skills),
-            "target_job_skill_mapping_missing",
         ),
     )
     reasons = [reason for violated, reason in mapping_violations if violated]
@@ -318,7 +315,6 @@ def _review_metadata(
 
 
 def _build_draft(content: CvGenerationContent, request: CvDraftRequest) -> CvDraft:
-    _validate_source_indices(content, request)
     education = [
         CandidateEducation(
             school_name=request.candidate.education[item.source_index].school_name,
@@ -478,6 +474,11 @@ class CvGenerationAgent:
                 502,
             )
         content = CvGenerationContent.model_validate(result.output)
+        _validate_source_indices(content, request)
+        if request.job.required_skills or request.job.preferred_skills:
+            content = content.model_copy(
+                update={"skills": [group for group in content.skills if group.job_skill_indices]}
+            )
         draft = _build_draft(content, request)
         metadata = _review_metadata(content, draft, request)
         return CvGenerationReviewResult(
