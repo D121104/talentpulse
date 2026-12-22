@@ -780,8 +780,9 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
                 job_id: ids.job,
                 assessment: expect.objectContaining({
                   version: 'requirement-evidence-v1',
-                  required_score: 0.5,
-                  required: { met: 1, not_met: 0, unknown: 1, total: 2 },
+                  required_score: null,
+                  extraction_degraded: true,
+                  required: { met: 0, not_met: 0, unknown: 0, total: 0 },
                 }),
               },
             }),
@@ -836,6 +837,7 @@ describe('NestJS -> FastAPI candidate assistant RAG loopback contract', () => {
               userId: ids.user,
               isDeleted: false,
             }),
+            select: expect.objectContaining({ groundedFacts: true }),
           });
         }
         expect(sessionRepo.findOne).toHaveBeenCalledWith({

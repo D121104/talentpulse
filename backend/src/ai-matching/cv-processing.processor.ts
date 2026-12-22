@@ -15,19 +15,22 @@ import {
   AiExperienceLevel,
   AiWorkMode,
   minimizeMatchEvidenceText,
+  buildMatchingCVEvidence,
+  GroundedCVFact,
   validateRequirementEvidenceAssessment,
 } from './ai-service.client';
 import {
   CVMatchResult,
   CVProcessingStatus,
 } from './entities/cv-match-result.entity';
-import { UserCV } from 'src/usercvs/entities/usercv.entity';
+import { UserCV, USER_CV_AI_SELECT } from 'src/usercvs/entities/usercv.entity';
 import { OnlineCV } from 'src/online-cvs/entities/online-cv.entity';
 import {
   buildOnlineCvText,
   extractOnlineCvStructuredFields,
   onlineCvContentHash,
   onlineCvContentVersion,
+  onlineCvGroundedFacts,
 } from 'src/online-cvs/online-cv-snapshot.utils';
 import { CVParseStatus } from 'src/usercvs/cv-parse-status';
 import { Job as RecruitmentJob } from 'src/jobs/entities/job.entity';
@@ -105,6 +108,7 @@ export interface CVProcessingJobData {
 
 export interface CanonicalMatchingCv {
   evidenceText: string;
+  groundedFacts?: GroundedCVFact[];
   source: 'upload' | 'online';
   _id: string;
   userId: string;
@@ -279,6 +283,9 @@ export class CVProcessingProcessor {
     if (!cv) return null;
     return {
       evidenceText: minimizeMatchEvidenceText(cv.parsedText || ''),
+      groundedFacts: cv.parserVersion?.startsWith('llm-facts-v2')
+        ? cv.groundedFacts ?? undefined
+        : undefined,
       source: 'upload',
       _id: cv._id,
       userId: cv.userId,
@@ -303,6 +310,7 @@ export class CVProcessingProcessor {
         buildOnlineCvText({ ...onlineCv, fullName: '' }, fields),
       ),
       source: 'online',
+      groundedFacts: onlineCvGroundedFacts(onlineCv, text),
       _id: onlineCv._id,
       userId: onlineCv.userId,
       contentVersion: onlineCvContentVersion(onlineCv),
@@ -330,6 +338,7 @@ export class CVProcessingProcessor {
     if (data.cvId && !data.onlineCvId) {
       const userCv = await this.userCvRepo.findOne({
         where: { _id: data.cvId },
+        select: USER_CV_AI_SELECT,
       });
       return this.toCanonicalUploadedCv(userCv);
     }
@@ -482,7 +491,7 @@ export class CVProcessingProcessor {
       idempotency_key: idempotencyKey,
       locale: 'en',
       evidence_input: {
-        cv_text: cv.evidenceText,
+        ...buildMatchingCVEvidence(cv.groundedFacts, cv.evidenceText),
         jd_text: minimizeMatchEvidenceText(recruitmentJob.description || ''),
       },
       candidate: {

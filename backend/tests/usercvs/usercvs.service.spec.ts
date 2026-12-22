@@ -30,6 +30,10 @@ describe('UserCVsService.createAiSnapshot', () => {
     experience: [],
     certificates: [],
     parsedText: 'safe parsed text',
+    groundedFacts: [
+      { kind: 'skill', value: 'TypeScript', excerpt: 'safe parsed text' },
+    ],
+    parserVersion: 'llm-facts-v2',
   };
 
   function setup(cv = readyCv, validConsent = true) {
@@ -141,17 +145,23 @@ describe('UserCVsService.createAiSnapshot', () => {
 
   it('keeps uploaded CV ownership checks and canonical snapshot IDs', async () => {
     const { service, cvRepo } = setup();
-    expect(
-      await service.createCandidateAssistantSnapshot(userId, cvId, 'upload'),
-    ).toMatchObject({ cvId, contentHash: readyCv.contentHash });
-    expect(cvRepo.findOne).toHaveBeenCalledWith({
-      where: {
-        _id: cvId,
-        userId,
-        isDeleted: false,
-        deletedAt: expect.anything(),
-      },
+    const snapshot = await service.createCandidateAssistantSnapshot(
+      userId,
+      cvId,
+      'upload',
+    );
+    expect(snapshot).toMatchObject({
+      cvId,
+      contentHash: readyCv.contentHash,
+      groundedFacts: readyCv.groundedFacts,
     });
+    const findOptions = cvRepo.findOne.mock.calls[0][0];
+    expect(findOptions.where).toMatchObject({
+      _id: cvId,
+      userId,
+      isDeleted: false,
+    });
+    expect(findOptions.select.groundedFacts).toBe(true);
     cvRepo.findOne.mockResolvedValue(null);
     await expect(
       service.createCandidateAssistantSnapshot(userId, cvId, 'upload'),

@@ -284,12 +284,7 @@ def create_app(
     cv_facts = cv_fact_extractor
     evidence_provider = generation_service.provider
     region = active_settings.bedrock_region
-    if (
-        cv_facts is None
-        and active_settings.generation_provider == "bedrock"
-        and region
-        and matching_service is None
-    ):
+    if active_settings.generation_provider == "bedrock" and region:
         extraction_model = BedrockNovaGenerationAdapter(
             None,
             active_settings.bedrock_cv_extraction_model,
@@ -298,10 +293,12 @@ def create_app(
             ),
             include_provider_message=False,
         )
-        if not extraction_model.supports_structured_outputs:
-            raise RuntimeError("Bedrock CV extraction requires a structured-output model.")
         evidence_provider = extraction_model
-        cv_facts = CVFactExtractor(extraction_model.generate_structured)
+        if cv_facts is None:
+            cv_facts = CVFactExtractor(extraction_model.generate_structured)
+    from talentpulse_ai.modules.cv_analysis.extraction import CVStructuredExtractor
+
+    application.state.cv_structured_extractor = CVStructuredExtractor(evidence_provider)
     application.state.matching_service = matching_service or MatchService(
         EmbeddingSemanticScorer(
             active_embedding,

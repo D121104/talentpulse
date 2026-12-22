@@ -41,6 +41,13 @@ const cv = {
   experience: [],
   certificates: [],
   sanitizedText: 'bounded synthetic CV text',
+  groundedFacts: [
+    {
+      kind: 'role' as const,
+      value: 'synthetic',
+      excerpt: 'bounded synthetic CV text',
+    },
+  ],
 };
 
 function comparisonRequest() {
@@ -350,6 +357,7 @@ describe('CandidateAssistantAiServiceClient', () => {
         },
         evidence_input: {
           cv_text: cv.sanitizedText,
+          cv_facts: cv.groundedFacts,
           jd_text: selectedJob.description,
         },
       },

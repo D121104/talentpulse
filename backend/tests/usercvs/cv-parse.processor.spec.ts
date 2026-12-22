@@ -168,6 +168,9 @@ describe('UserCvParseProcessor', () => {
         content_sha256:
           '3c87d37f1dbea6909f917ce437c390fb8e655a774387d9e69301c0b2283d5b63',
         extracted_text: parsedText,
+        grounded_facts: [
+          { kind: 'role', value: 'resume', excerpt: parsedText },
+        ],
         text_char_count: parsedText.length,
         parser_version: 'test',
         skills: ['TypeScript', 'NestJS'],
@@ -188,6 +191,9 @@ describe('UserCvParseProcessor', () => {
         }),
         expect.objectContaining({
           parsedText,
+          groundedFacts: [
+            { kind: 'role', value: 'resume', excerpt: parsedText },
+          ],
           contentHash:
             '3c87d37f1dbea6909f917ce437c390fb8e655a774387d9e69301c0b2283d5b63',
           parseStatus: CVParseStatus.READY,

@@ -128,9 +128,10 @@ components:
     flows: [$cv-generation]
   cv-parse-and-match:
     description: >-
-      User CV parsing and deterministic CV/job matching use the scoped AI
-      client. HR matching persists versioned criterion evidence after consent and
-      freshness checks, and keeps legacy scores separate from requirement coverage.
+      Uploaded CV text/OCR is parsed through structured LLM facts with exact
+      source quotes, persisted against the parse version behind a private column,
+      and reused by matching. HR and candidate-assistant scoring validate those
+      facts before criterion coverage; legacy scores remain separate.
     paths:
       - usercvs/**
       - ai-matching/**
@@ -149,7 +150,7 @@ components:
       - ai-matching/ai-service.*.ts
     components: ["#nest-ai-service-client", "#cv-analysis", "#cv-generation-route", "#rag-retrieval-service", "#job-indexing-api"]
   candidate-assistant-ai-bridge:
-    description: CandidateAssistantAiClient bounds allowed intents from authorized attachments and asks the AI service to classify each turn. Job search passes all PostgreSQL-verified jobs from Qdrant's top 20 to generation in retrieval rank order. CV comparison calls evidence matching on the single verified job and renders the checked criteria without job retrieval.
+    description: CandidateAssistantAiClient bounds allowed intents from authorized attachments and asks the AI service to classify each turn. Job search passes all PostgreSQL-verified jobs from Qdrant's top 20 to generation in retrieval rank order. CV comparison calls evidence matching on the single verified job with version-bound grounded CV facts and renders checked criteria without job retrieval.
     paths:
       - candidate-assistant/candidate-assistant-ai.client.ts
     components: ["#candidate-assistant-orchestration", "#nest-ai-service-client", "#rag-intent-service", "#rag-retrieval-service", "#career-chat-agent"]

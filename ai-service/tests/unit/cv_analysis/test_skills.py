@@ -1,7 +1,6 @@
 import pytest
 
 from talentpulse_ai.modules.cv_analysis.matching import MatchService
-from talentpulse_ai.modules.cv_analysis.parser import CVParser
 from talentpulse_ai.modules.cv_analysis.skills import canonical_skill, split_skills
 
 
@@ -48,14 +47,6 @@ def test_no_substring_or_prose_mining() -> None:
     assert "python" not in keys
     assert "sql" not in keys
     assert canonical_skill("Next.js") == canonical_skill("NextJS")
-
-
-def test_parser_ordinary_grouped_lines() -> None:
-    sections, _ = CVParser._extract_sections(
-        "Skills\nFront-end NextJS, TypeScript; Ant Design.\n"
-        "Cơ sở dữ liệu PostgreSQL, Redis\nEducation\nUniversity"
-    )
-    assert sections["skills"] == ["NextJS", "TypeScript", "Ant Design", "PostgreSQL", "Redis"]
 
 
 def test_job_group_expansion() -> None:

@@ -10,6 +10,8 @@ import {
 } from 'typeorm';
 import { User } from 'src/users/entities/user.entity';
 import { CVParseStatus } from '../cv-parse-status';
+import type { GroundedCVFact } from 'src/ai-matching/ai-service.match-parse';
+import type { FindOptionsSelect } from 'typeorm';
 
 @Entity('user_cvs')
 export class UserCV {
@@ -30,6 +32,8 @@ export class UserCV {
 
   @Column({ type: 'text', nullable: true })
   parsedText: string;
+  @Column({ type: 'jsonb', nullable: true, select: false })
+  groundedFacts: GroundedCVFact[] | null;
   @Column({ type: 'varchar', length: 20, default: CVParseStatus.PENDING })
   parseStatus: CVParseStatus;
 
@@ -110,3 +114,22 @@ export class UserCV {
   @DeleteDateColumn({ nullable: true })
   deletedAt: Date;
 }
+
+/** Explicit projection for authorized AI snapshots; never use for public CV responses. */
+export const USER_CV_AI_SELECT: FindOptionsSelect<UserCV> = {
+  _id: true,
+  userId: true,
+  title: true,
+  parsedText: true,
+  groundedFacts: true,
+  contentHash: true,
+  contentVersion: true,
+  parseStatus: true,
+  parserVersion: true,
+  skills: true,
+  education: true,
+  experience: true,
+  certificates: true,
+  isDeleted: true,
+  deletedAt: true,
+};

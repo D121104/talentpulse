@@ -8,6 +8,7 @@ from talentpulse_ai.core.config import Settings, get_settings
 from talentpulse_ai.core.exceptions import ServiceError
 from talentpulse_ai.core.security import require_scope
 from talentpulse_ai.modules.cv_analysis.analysis import MatchAnalysisService
+from talentpulse_ai.modules.cv_analysis.extraction import CVStructuredExtractor
 from talentpulse_ai.modules.cv_analysis.matching import MatchService
 from talentpulse_ai.modules.cv_analysis.parser import CVParser
 from talentpulse_ai.modules.cv_analysis.schemas import (
@@ -54,10 +55,13 @@ def _decode_content(value: str, settings: Settings) -> bytes:
     dependencies=[Depends(require_scope("cv_parse_scope"))],
 )
 def parse_cv(
-    request: CVParseRequest, settings: Annotated[Settings, Depends(get_settings)]
+    request: CVParseRequest,
+    http_request: Request,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> CVParseResponse:
     content = _decode_content(request.content_base64, settings)
-    result = CVParser(settings).parse(content, request.media_type)
+    extractor = cast(CVStructuredExtractor, http_request.app.state.cv_structured_extractor)
+    result = CVParser(settings, extractor).parse(content, request.media_type)
     return CVParseResponse(
         cv_id=request.cv_id,
         content_version=request.content_version,
@@ -69,6 +73,7 @@ def parse_cv(
         education=result.education,
         experience=result.experience,
         certificates=result.certificates,
+        grounded_facts=result.grounded_facts,
         warnings=result.warnings,
         parser_version=result.parser_version,
     )

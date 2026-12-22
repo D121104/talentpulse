@@ -10,6 +10,8 @@ import {
 } from 'src/ai-matching/ai-service.cv-draft';
 import { validateJobDeleteRequest } from 'src/ai-matching/ai-service.indexing';
 import {
+  buildMatchingCVEvidence,
+  matchingGroundedCVFacts,
   validateMatchRequest,
   validateParseRequest,
 } from 'src/ai-matching/ai-service.match-parse';
@@ -47,6 +49,7 @@ export type LegacyPublicContracts = [
   clientExports.MatchComponent,
   clientExports.MatchResponse,
   clientExports.AiServiceErrorCode,
+  clientExports.GroundedCVFact,
 ];
 
 describe('AI client extraction compatibility', () => {
@@ -54,12 +57,16 @@ describe('AI client extraction compatibility', () => {
     expect(Object.keys(clientExports).sort()).toEqual([
       'AiServiceClient',
       'AiServiceError',
+      'buildMatchingCVEvidence',
       'matchOwnedSkillMembers',
+      'matchingGroundedCVFacts',
       'minimizeMatchEvidenceText',
       'ownedSkillLiterals',
       'validateRequirementEvidenceAssessment',
     ]);
     expect(clientExports.AiServiceError).toBe(AiServiceError);
+    expect(clientExports.buildMatchingCVEvidence).toBe(buildMatchingCVEvidence);
+    expect(clientExports.matchingGroundedCVFacts).toBe(matchingGroundedCVFacts);
     expect(clientExports.matchOwnedSkillMembers).toBe(matchOwnedSkillMembers);
     expect(clientExports.ownedSkillLiterals).toBe(ownedSkillLiterals);
   });

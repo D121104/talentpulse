@@ -146,7 +146,7 @@ def test_evidence_exact_quotes_and_nullable_cv_excerpt_serialize(
 
 
 def test_evidence_text_limit(client, valid_match_payload):
-    valid_match_payload["evidence_input"] = {"cv_text": "x" * 12_001, "jd_text": "Required Python"}
+    valid_match_payload["evidence_input"] = {"cv_text": "x" * 100_001, "jd_text": "Required Python"}
     assert client.post("/internal/v1/cv/match", json=valid_match_payload).status_code == 422
 
 

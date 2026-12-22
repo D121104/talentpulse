@@ -459,9 +459,47 @@ integrationDescribe(
 
       const content = pdfFixture();
       download.mockResolvedValue(content);
+      const parsedText = [
+        'Jordan Lee',
+        'Skills:',
+        '- TypeScript',
+        '- PostgreSQL',
+        'Education:',
+        '- BSc Computer Science',
+        'Experience:',
+        '- Backend Engineer at Synthetic Company',
+        'Certificates:',
+        '- AWS Certified Developer',
+      ].join('\n');
+      const parseClient = {
+        parseCv: jest.fn(
+          async (request: { cv_id: string; content_version: number }) => ({
+            cv_id: request.cv_id,
+            content_version: request.content_version,
+            media_type: 'application/pdf',
+            content_sha256: createHash('sha256').update(content).digest('hex'),
+            extracted_text: parsedText,
+            text_char_count: parsedText.length,
+            parser_version: 'llm-facts-v2',
+            skills: ['TypeScript', 'PostgreSQL'],
+            education: ['BSc Computer Science'],
+            experience: ['Backend Engineer at Synthetic Company'],
+            certificates: ['AWS Certified Developer'],
+            grounded_facts: [
+              { kind: 'skill', value: 'TypeScript', excerpt: '- TypeScript' },
+              { kind: 'skill', value: 'PostgreSQL', excerpt: '- PostgreSQL' },
+              {
+                kind: 'role',
+                value: 'Backend Engineer',
+                excerpt: '- Backend Engineer at Synthetic Company',
+              },
+            ],
+          }),
+        ),
+      } as unknown as AiServiceClient;
       const parseProcessor = new UserCvParseProcessor(
         cvRepo,
-        aiClient,
+        parseClient,
         new ConfigService({
           AI_CV_ALLOWED_HOSTS: 'res.cloudinary.com',
           CLOUD_NAME: 'test',
@@ -595,9 +633,23 @@ integrationDescribe(
           education: ['BSc Computer Science'],
           experience: ['Backend Engineer at Synthetic Company'],
           certificates: ['AWS Certified Developer'],
-          parserVersion: 'structured-parser-v2',
+          parserVersion: 'llm-facts-v2',
         }),
       );
+      expect(fixture.parsed).not.toHaveProperty('groundedFacts');
+      const storedFacts = await dataSource.query(
+        'SELECT "groundedFacts" AS facts FROM "user_cvs" WHERE "_id" = $1',
+        [fixture.parsed._id],
+      );
+      expect(storedFacts[0].facts).toEqual([
+        { kind: 'skill', value: 'TypeScript', excerpt: '- TypeScript' },
+        { kind: 'skill', value: 'PostgreSQL', excerpt: '- PostgreSQL' },
+        {
+          kind: 'role',
+          value: 'Backend Engineer',
+          excerpt: '- Backend Engineer at Synthetic Company',
+        },
+      ]);
       expect(fixture.parsed.parsedAt).toEqual(expect.any(Date));
 
       const services = applicationServices(fixture);

@@ -12,11 +12,25 @@ from tests.parser_fixtures import docx_content
 import talentpulse_ai.modules.cv_analysis.parser as parser_module
 from talentpulse_ai.core.config import Settings
 from talentpulse_ai.core.exceptions import ServiceError
+from talentpulse_ai.modules.cv_analysis.extraction import CVStructuredExtractor
 from talentpulse_ai.modules.cv_analysis.parser import CVParser
-from talentpulse_ai.modules.cv_analysis.schemas import MediaType
+from talentpulse_ai.modules.cv_analysis.schemas import GroundedFact, MediaType
 
 
-def test_parser_extracts_sections_from_no_colon_flattened_text_fixture() -> None:
+@pytest.fixture(autouse=True)
+def mock_professional_extraction(monkeypatch):
+    # Keep text/OCR tests independent from providers and section recognition.
+    def extract(self, text):
+        return [
+            GroundedFact(kind="skill", value=line, excerpt=line)
+            for line in dict.fromkeys(text.splitlines())
+            if line in {"Python", "FastAPI"}
+        ]
+
+    monkeypatch.setattr(CVStructuredExtractor, "extract", extract)
+
+
+def test_candidate_preserves_flattened_text_without_section_recognition() -> None:
     flattened_text = (
         Path(__file__)
         .resolve()
@@ -26,23 +40,12 @@ def test_parser_extracts_sections_from_no_colon_flattened_text_fixture() -> None
         .read_text(encoding="utf-8")
     )
 
-    sections, warnings = CVParser._extract_sections(flattened_text)
-
-    assert sections["skills"] == [
-        "Python",
-        "FastAPI",
-        "PostgreSQL",
-        "Docker",
-        "Communication",
-        "teamwork",
-    ]
-    assert sections["education"] == ["BSc Computer Science, Example University"]
-    assert sections["experience"] == ["Backend Engineer at Example Co (2022-2025)"]
-    assert sections["certificates"] == ["AWS Certified Developer"]
-    assert warnings == ["Some CV content was outside recognized sections."]
+    candidate = CVParser._candidate(flattened_text)
+    assert candidate.extracted_text == flattened_text
+    assert candidate.warnings == []
 
 
-def test_parser_ignores_personal_projects_between_stored_sections() -> None:
+def test_candidate_keeps_personal_projects_for_llm_extraction() -> None:
     structured_text = """\
 EDUCATION
 BSc Computer Science
@@ -58,33 +61,17 @@ CERTIFICATES
 AWS Certified Developer
 """
 
-    sections, warnings = CVParser._extract_sections(structured_text)
-
-    assert sections == {
-        "skills": [],
-        "education": ["BSc Computer Science", "Example University", "2020-2024"],
-        "experience": [],
-        "certificates": ["AWS Certified Developer"],
-    }
-    assert warnings == ["Some CV content was outside recognized sections."]
+    assert CVParser._candidate(structured_text).extracted_text == structured_text
 
 
-def test_parser_ignores_personal_projects_in_inline_heading_text() -> None:
+def test_candidate_keeps_inline_project_text_for_llm_extraction() -> None:
     inline_text = (
         "Education: BSc Synthetic University "
         "Personal Projects: Project Atlas, synthetic dashboard, FastAPI "
         "Certificates: Synthetic Cloud Certificate"
     )
 
-    sections, warnings = CVParser._extract_sections(inline_text)
-
-    assert sections == {
-        "skills": [],
-        "education": ["BSc Synthetic University"],
-        "experience": [],
-        "certificates": ["Synthetic Cloud Certificate"],
-    }
-    assert warnings == ["Some CV content was outside recognized sections."]
+    assert CVParser._candidate(inline_text).extracted_text == inline_text
 
 
 SYNTHETIC_PDF = b"%PDF-1.7 synthetic parser fixture"
@@ -267,7 +254,7 @@ def test_ocr_is_not_invoked_for_good_native_parse(monkeypatch, settings) -> None
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2"
+    assert result.parser_version == "llm-facts-v2"
     assert result.skills == ["Python"]
     assert recorder.calls == []
 
@@ -281,7 +268,7 @@ def test_ocr_is_not_triggered_by_missing_sections(monkeypatch, settings) -> None
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2"
+    assert result.parser_version == "llm-facts-v2"
     assert result.extracted_text == native_text.strip()
     assert result.skills == []
     assert recorder.calls == []
@@ -301,7 +288,7 @@ def test_ocr_replaces_long_corrupt_native_text(monkeypatch, settings, damage) ->
 
     assert result.extracted_text == readable.strip()
     assert result.skills == []
-    assert result.parser_version == "structured-parser-v2+local-ocr-v1"
+    assert result.parser_version == "llm-facts-v2+local-ocr-v1"
     assert any("text quality" in warning for warning in result.warnings)
 
 
@@ -334,7 +321,7 @@ def test_longer_corrupt_ocr_with_more_sections_does_not_replace_native(monkeypat
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
     assert result.extracted_text == native_text
-    assert result.parser_version == "structured-parser-v2"
+    assert result.parser_version == "llm-facts-v2"
 
 
 @pytest.mark.parametrize("native_text", ["... --- !!! " * 70, "Python" + " \n" * 400])
@@ -348,7 +335,7 @@ def test_non_readable_padding_does_not_prevent_ocr(monkeypatch, settings, native
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
     assert result.extracted_text == readable.strip()
-    assert result.parser_version == "structured-parser-v2+local-ocr-v1"
+    assert result.parser_version == "llm-facts-v2+local-ocr-v1"
 
 
 def test_ocr_with_fewer_sections_can_improve_readable_text(monkeypatch, settings):
@@ -362,7 +349,7 @@ def test_ocr_with_fewer_sections_can_improve_readable_text(monkeypatch, settings
 
     assert result.extracted_text == readable.strip()
     assert result.skills == result.education == result.experience == result.certificates == []
-    assert "Some CV content was outside recognized sections." in result.warnings
+    assert not any("recognized sections" in warning for warning in result.warnings)
 
 
 def test_scanned_pdf_uses_ocr_candidate(monkeypatch, settings) -> None:
@@ -373,7 +360,7 @@ def test_scanned_pdf_uses_ocr_candidate(monkeypatch, settings) -> None:
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2+local-ocr-v1"
+    assert result.parser_version == "llm-facts-v2+local-ocr-v1"
     assert result.extracted_text == CVParser._normalize_text(ocr_structured_text())
     assert result.skills == ["Python", "FastAPI"]
     assert result.content_sha256 == hashlib.sha256(SYNTHETIC_PDF).hexdigest()
@@ -388,7 +375,7 @@ def test_ocr_wins_only_when_quality_strictly_improves(monkeypatch, settings) -> 
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2+local-ocr-v1"
+    assert result.parser_version == "llm-facts-v2+local-ocr-v1"
     assert result.extracted_text == CVParser._normalize_text(ocr_structured_text())
     assert "Native profile" not in result.extracted_text
 
@@ -402,7 +389,7 @@ def test_native_candidate_wins_ocr_quality_tie(monkeypatch, settings) -> None:
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2"
+    assert result.parser_version == "llm-facts-v2"
     assert result.extracted_text == CVParser._normalize_text(native_text)
     assert "OCR Python" not in result.extracted_text
 
@@ -428,7 +415,7 @@ def test_docx_remains_native_only_when_ocr_enabled(monkeypatch, settings) -> Non
 
     result = CVParser(settings).parse(content, MediaType.DOCX)
 
-    assert result.parser_version == "structured-parser-v2"
+    assert result.parser_version == "llm-facts-v2"
     assert result.skills == ["Python"]
     assert recorder.calls == []
 
@@ -448,7 +435,7 @@ def test_ocr_failure_falls_back_without_sensitive_details(monkeypatch, settings,
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2"
+    assert result.parser_version == "llm-facts-v2"
     assert result.extracted_text == CVParser._normalize_text(native_text)
     assert any("Local OCR" in warning for warning in result.warnings)
     assert "/sensitive/tool/path" not in " ".join(result.warnings)
@@ -487,7 +474,7 @@ def test_ocr_page_and_pixel_bounds_are_enforced(monkeypatch, settings) -> None:
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2+local-ocr-v1"
+    assert result.parser_version == "llm-facts-v2+local-ocr-v1"
     render_calls = [call for call in recorder.calls if call[0] == "pdftoppm"]
     assert len(render_calls) == 1
     assert render_calls[0][render_calls[0].index("-f") + 1] == "1"
@@ -525,7 +512,7 @@ def test_ocr_stdout_bound_falls_back_to_native(monkeypatch, settings) -> None:
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2"
+    assert result.parser_version == "llm-facts-v2"
     assert result.extracted_text == CVParser._normalize_text(native_text)
     assert any("Local OCR" in warning for warning in result.warnings)
     assert "x" * 100 not in " ".join(result.warnings)
@@ -564,7 +551,7 @@ def test_ocr_temp_files_are_private_and_cleaned_up(monkeypatch, settings, tmp_pa
 
     result = CVParser(settings).parse(SYNTHETIC_PDF, MediaType.PDF)
 
-    assert result.parser_version == "structured-parser-v2+local-ocr-v1"
+    assert result.parser_version == "llm-facts-v2+local-ocr-v1"
     assert recorder.observed_modes == {"directory": 0o700, "image": 0o600, "input": 0o600}
     assert list(tmp_path.iterdir()) == []
 

@@ -33,8 +33,24 @@ export interface CVParseResponse {
   education?: string[];
   experience?: string[];
   certificates?: string[];
+  grounded_facts?: GroundedCVFact[];
   warnings?: string[];
   parser_version: string;
+}
+export type GroundedCVFactKind =
+  | 'skill'
+  | 'duration'
+  | 'role'
+  | 'project'
+  | 'date_range'
+  | 'education'
+  | 'certificate'
+  | 'language'
+  | 'other';
+export interface GroundedCVFact {
+  kind: GroundedCVFactKind;
+  value: string;
+  excerpt: string;
 }
 export type AiExperienceLevel =
   | 'intern'
@@ -94,7 +110,11 @@ export interface MatchRequest {
   locale: string;
   candidate: CVProfileSnapshot;
   job: JobProfileSnapshot;
-  evidence_input?: { cv_text: string; jd_text: string };
+  evidence_input?: {
+    cv_text: string;
+    jd_text: string;
+    cv_facts?: GroundedCVFact[];
+  };
 }
 
 /** Drop contact lines and common contact identifiers before the AI boundary. */
@@ -289,16 +309,18 @@ export function validateMatchRequest(request: MatchRequest): void {
   if (request.evidence_input !== undefined) {
     if (!isRecord(request.evidence_input))
       throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid evidence input');
-    assertExactKeys(request.evidence_input, ['cv_text', 'jd_text']);
-    for (const text of [
-      request.evidence_input.cv_text,
-      request.evidence_input.jd_text,
-    ]) {
-      if (!isSafeString(text, 0, 12000))
-        throw new AiServiceError(
-          'AI_INVALID_RESPONSE',
-          'Invalid evidence input',
-        );
+    assertExactKeys(request.evidence_input, ['cv_text', 'jd_text', 'cv_facts']);
+    if (
+      !isSafeString(request.evidence_input.cv_text, 0, 100000) ||
+      !isSafeString(request.evidence_input.jd_text, 0, 12000)
+    ) {
+      throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid evidence input');
+    }
+    if (request.evidence_input.cv_facts !== undefined) {
+      assertGroundedCVFacts(
+        request.evidence_input.cv_facts,
+        request.evidence_input.cv_text,
+      );
     }
   }
   assertExactKeys(request.identity, [
@@ -416,6 +438,7 @@ export function validateParseResponse(
     'education',
     'experience',
     'certificates',
+    'grounded_facts',
     'warnings',
     'parser_version',
   ]);
@@ -445,7 +468,78 @@ export function validateParseResponse(
     if (field in value) assertParseStringArray(value[field], 100);
   }
   if ('warnings' in value) assertParseStringArray(value.warnings, 20, 1000);
+  if ('grounded_facts' in value) {
+    assertGroundedCVFacts(value.grounded_facts, value.extracted_text);
+  }
   return value as unknown as CVParseResponse;
+}
+
+export function assertGroundedCVFacts(
+  value: unknown,
+  sourceText: string,
+): asserts value is GroundedCVFact[] {
+  if (!Array.isArray(value) || value.length > 60) {
+    throw new AiServiceError(
+      'AI_INVALID_RESPONSE',
+      'Invalid grounded CV facts',
+    );
+  }
+  const allowedKinds = new Set<GroundedCVFactKind>([
+    'skill',
+    'duration',
+    'role',
+    'project',
+    'date_range',
+    'education',
+    'certificate',
+    'language',
+    'other',
+  ]);
+  for (const fact of value) {
+    if (
+      !isRecord(fact) ||
+      Object.keys(fact).length !== 3 ||
+      !('kind' in fact) ||
+      !('value' in fact) ||
+      !('excerpt' in fact) ||
+      !allowedKinds.has(fact.kind as GroundedCVFactKind) ||
+      !isSafeString(fact.value, 1, 100) ||
+      !fact.value.trim() ||
+      !isSafeString(fact.excerpt, 1, 500) ||
+      !fact.excerpt.trim() ||
+      !sourceText.includes(fact.excerpt) ||
+      !fact.excerpt.includes(fact.value)
+    ) {
+      throw new AiServiceError(
+        'AI_INVALID_RESPONSE',
+        'Invalid grounded CV facts',
+      );
+    }
+  }
+}
+
+/** Redaction/truncation can remove a persisted quote; never send it as matching evidence. */
+export function matchingGroundedCVFacts(
+  facts: GroundedCVFact[] | null | undefined,
+  sourceText: string,
+): GroundedCVFact[] | undefined {
+  if (facts == null) return undefined;
+  const available = facts.filter((fact) => sourceText.includes(fact.excerpt));
+  assertGroundedCVFacts(available, sourceText);
+  return available;
+}
+
+/** Reuse only stored fact excerpts for current parsed CVs; raw text is a legacy fallback. */
+export function buildMatchingCVEvidence(
+  facts: GroundedCVFact[] | null | undefined,
+  fallbackText: string,
+): { cv_text: string; cv_facts?: GroundedCVFact[] } {
+  if (facts == null) {
+    return { cv_text: minimizeMatchEvidenceText(fallbackText) };
+  }
+  const cvText = [...new Set(facts.map((fact) => fact.excerpt))].join('\n');
+  assertGroundedCVFacts(facts, cvText);
+  return { cv_text: cvText, cv_facts: facts };
 }
 
 export function validateMatchResponse(

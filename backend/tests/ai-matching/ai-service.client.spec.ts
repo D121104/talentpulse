@@ -287,7 +287,7 @@ describe('AiServiceClient', () => {
     expect(request.mock.calls[0][0].timeout).toBe(30000);
   });
 
-  it('keeps the deployment timeout cap outside local runtimes', async () => {
+  it('uses the bounded parser timeout outside local runtimes', async () => {
     const previousNodeEnv = process.env.NODE_ENV;
     process.env.NODE_ENV = 'demo';
     try {
@@ -301,7 +301,7 @@ describe('AiServiceClient', () => {
 
       await client.parseCv(parseRequest);
 
-      expect(request.mock.calls[0][0].timeout).toBe(10000);
+      expect(request.mock.calls[0][0].timeout).toBe(90000);
     } finally {
       if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
       else process.env.NODE_ENV = previousNodeEnv;

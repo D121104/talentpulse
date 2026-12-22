@@ -2,11 +2,23 @@ import pytest
 from tests.parser_fixtures import docx_content, parse_payload, zip_package
 
 from talentpulse_ai.core.exceptions import ServiceError
+from talentpulse_ai.modules.cv_analysis.extraction import CVStructuredExtractor
 from talentpulse_ai.modules.cv_analysis.parser import CVParser
-from talentpulse_ai.modules.cv_analysis.schemas import MediaType
+from talentpulse_ai.modules.cv_analysis.schemas import GroundedFact, MediaType
 
 
-def test_parser_returns_bounded_structured_sections(client, settings) -> None:
+def test_parser_returns_bounded_structured_sections(client, settings, monkeypatch) -> None:
+    rows = [
+        GroundedFact(kind=kind, value=value, excerpt=value)
+        for kind, value in [
+            ("skill", "Python"),
+            ("skill", "PostgreSQL"),
+            ("education", "BSc Computer Science, Example University"),
+            ("role", "Backend Engineer - Acme (2022-2025)"),
+            ("certificate", "AWS Certified Developer"),
+        ]
+    ]
+    monkeypatch.setattr(CVStructuredExtractor, "extract", lambda self, text: rows)
     settings.max_upload_bytes = 100_000
     content = docx_content(
         [
@@ -41,8 +53,9 @@ def test_parser_returns_bounded_structured_sections(client, settings) -> None:
     assert body["education"] == ["BSc Computer Science, Example University"]
     assert body["experience"] == ["Backend Engineer - Acme (2022-2025)"]
     assert body["certificates"] == ["AWS Certified Developer"]
-    assert body["warnings"] == ["Some CV content was outside recognized sections."]
-    assert body["parser_version"] == "structured-parser-v2"
+    assert body["warnings"] == []
+    assert body["parser_version"] == "llm-facts-v2"
+    assert body["grounded_facts"] == [row.model_dump() for row in rows]
     assert len(body["skills"]) <= 50
     assert all(len(item) <= 500 for item in body["skills"])
 
@@ -65,7 +78,11 @@ def test_parser_rejects_empty_and_no_text_documents(client, settings) -> None:
     assert no_text_response.json()["code"] == "no_extractable_text"
 
 
-def test_parser_bounds_structured_items_and_reports_truncation(client, settings) -> None:
+def test_parser_bounds_structured_items_and_reports_truncation(
+    client, settings, monkeypatch
+) -> None:
+    rows = [GroundedFact(kind="skill", value=f"Skill {i}", excerpt=f"Skill {i}") for i in range(60)]
+    monkeypatch.setattr(CVStructuredExtractor, "extract", lambda self, text: rows)
     settings.max_upload_bytes = 100_000
     content = docx_content(
         [("Skills", "Heading 1")] + [(f"Skill {index}", "List Bullet") for index in range(60)]
@@ -82,7 +99,7 @@ def test_parser_bounds_structured_items_and_reports_truncation(client, settings)
     assert response.status_code == 200
     body = response.json()
     assert len(body["skills"]) == 50
-    assert body["warnings"] == ["The skills section was truncated to 50 items."]
+    assert len(body["grounded_facts"]) == 60
     assert all(len(item) <= 500 for item in body["skills"])
 
 

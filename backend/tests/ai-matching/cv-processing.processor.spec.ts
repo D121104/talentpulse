@@ -17,12 +17,25 @@ import { PremiumPlan } from 'src/users/entities/user.entity';
 function assessment(requiredScore: number | null = 1) {
   return {
     version: 'requirement-evidence-v1',
-    criteria: requiredScore === null ? [] : [{
-      id: 'r1', label: 'Canonical job description', priority: 'required',
-      status: 'met', jd_excerpt: 'Canonical job description',
-      cv_excerpt: 'canonical CV text must never be in the queue',
-    }],
-    required: { total: requiredScore === null ? 0 : 1, met: requiredScore === null ? 0 : 1, not_met: 0, unknown: 0 },
+    criteria:
+      requiredScore === null
+        ? []
+        : [
+            {
+              id: 'r1',
+              label: 'Canonical job description',
+              priority: 'required',
+              status: 'met',
+              jd_excerpt: 'Canonical job description',
+              cv_excerpt: 'canonical CV text must never be in the queue',
+            },
+          ],
+    required: {
+      total: requiredScore === null ? 0 : 1,
+      met: requiredScore === null ? 0 : 1,
+      not_met: 0,
+      unknown: 0,
+    },
     preferred: { total: 0, met: 0, not_met: 0, unknown: 0 },
     required_score: requiredScore,
     extraction_degraded: requiredScore === null,
@@ -145,6 +158,7 @@ describe('CVProcessingProcessor', () => {
         contentVersion: data.cvContentVersion,
         contentHash: data.contentHash,
         parseStatus: CVParseStatus.READY,
+        parserVersion: 'llm-facts-v2',
         parsedText: 'canonical CV text must never be in the queue',
         skills: ['TypeScript'],
         isDeleted: false,
@@ -325,18 +339,26 @@ describe('CVProcessingProcessor', () => {
       h.companyRepo.findOne.mockResolvedValue(r.company);
       h.applicationRepo.findOne.mockResolvedValue(r.application);
       h.aiServiceClient.matchCv.mockResolvedValue({
-        overall_score: 0.99, scoring_version: scoringVersion,
+        overall_score: 0.99,
+        scoring_version: scoringVersion,
         components: {},
       });
-      await expect(h.processor.handleProcessCV({ data } as never)).rejects.toMatchObject({
+      await expect(
+        h.processor.handleProcessCV({ data } as never),
+      ).rejects.toMatchObject({
         code: 'AI_INVALID_RESPONSE',
       });
-      expect(h.resultRepo.update.mock.calls.some(
-        ([, update]) => update.status === CVProcessingStatus.COMPLETED,
-      )).toBe(false);
+      expect(
+        h.resultRepo.update.mock.calls.some(
+          ([, update]) => update.status === CVProcessingStatus.COMPLETED,
+        ),
+      ).toBe(false);
       expect(h.resultRepo.update).toHaveBeenCalledWith(
         expect.objectContaining({ status: CVProcessingStatus.PROCESSING }),
-        { status: CVProcessingStatus.FAILED, errorMessage: 'AI_INVALID_RESPONSE' },
+        {
+          status: CVProcessingStatus.FAILED,
+          errorMessage: 'AI_INVALID_RESPONSE',
+        },
       );
     },
   );
@@ -420,6 +442,14 @@ describe('CVProcessingProcessor', () => {
     const records = canonicalRecords();
     Object.assign(records.cv, {
       yearsExperience: 6,
+      parsedText: 'Explicit TypeScript experience',
+      groundedFacts: [
+        {
+          kind: 'skill',
+          value: 'TypeScript',
+          excerpt: 'Explicit TypeScript experience',
+        },
+      ],
       level: 'senior',
       location: 'Hanoi',
       workModes: ['hybrid'],
@@ -479,6 +509,15 @@ describe('CVProcessingProcessor', () => {
           location: 'Hanoi',
           work_modes: ['hybrid'],
         },
+        evidence_input: expect.objectContaining({
+          cv_facts: [
+            {
+              kind: 'skill',
+              value: 'TypeScript',
+              excerpt: 'Explicit TypeScript experience',
+            },
+          ],
+        }),
         job: {
           required_skills: [],
           preferred_skills: ['Docker'],
@@ -490,6 +529,53 @@ describe('CVProcessingProcessor', () => {
         },
       }),
     );
+  });
+
+  it('ignores stored facts from the previous parser version', async () => {
+    const setupResult = setup();
+    const records = canonicalRecords();
+    Object.assign(records.cv, {
+      parserVersion: 'llm-facts-v1',
+      parsedText: 'Legacy CV uses TypeScript',
+      groundedFacts: [
+        {
+          kind: 'skill',
+          value: 'TypeScript',
+          excerpt: 'Legacy CV uses TypeScript',
+        },
+      ],
+    });
+    setupResult.resultRepo.findOne.mockResolvedValue(records.result);
+    setupResult.cvRepo.findOne.mockResolvedValue(records.cv);
+    setupResult.jobRepo.findOne.mockResolvedValue(records.job);
+    setupResult.companyRepo.findOne.mockResolvedValue(records.company);
+    setupResult.applicationRepo.findOne.mockResolvedValue(records.application);
+    setupResult.aiServiceClient.matchCv.mockResolvedValue({
+      assessment: assessment(),
+      overall_score: 0,
+      matched_skills: [],
+      missing_required_skills: [],
+      strengths: [],
+      gaps: [],
+      explanation: '',
+      components: {},
+      scoring_version: 'v1',
+      semantic_component_version: 'v1',
+      degraded: true,
+    });
+
+    await setupResult.processor.handleProcessCV({ data } as any);
+
+    expect(setupResult.aiServiceClient.matchCv).toHaveBeenCalledWith(
+      expect.objectContaining({
+        evidence_input: expect.objectContaining({
+          cv_text: 'Legacy CV uses TypeScript',
+        }),
+      }),
+    );
+    expect(
+      setupResult.aiServiceClient.matchCv.mock.calls[0][0].evidence_input,
+    ).not.toHaveProperty('cv_facts');
   });
 
   it('persists location and work-mode compatibility components', async () => {
@@ -759,7 +845,9 @@ describe('CVProcessingProcessor', () => {
     expect(setupResult.resultRepo.update.mock.calls.at(-1)[1]).toEqual(
       expect.objectContaining({
         matchScore: 0,
-        compatibility: expect.objectContaining({ assessment: assessment(null) }),
+        compatibility: expect.objectContaining({
+          assessment: assessment(null),
+        }),
       }),
     );
     expect(setupResult.cvRepo.findOne).not.toHaveBeenCalled();

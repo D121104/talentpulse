@@ -151,6 +151,7 @@ export class UserCvParseProcessor {
         },
         {
           parsedText,
+          groundedFacts: response.grounded_facts ?? null,
           contentHash: response.content_sha256,
           skills: response.skills ?? [],
           education: response.education ?? [],

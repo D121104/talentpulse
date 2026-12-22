@@ -109,6 +109,7 @@ export interface CandidateAssistantAiRequest {
     experience: string[];
     certificates: string[];
     sanitizedText: string;
+    groundedFacts?: import('src/ai-matching/ai-service.match-parse').GroundedCVFact[];
   };
   filters: Record<string, unknown>;
   consentVersion?: string;

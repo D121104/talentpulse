@@ -8,20 +8,15 @@ from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from threading import Lock
-from typing import Literal
 
 from pydantic import Field, ValidationError
 
 from talentpulse_ai.core.exceptions import ProviderFailure
-from talentpulse_ai.modules.cv_analysis.schemas import StrictModel
-
-FactKind = Literal["skill", "duration", "role", "project", "date_range"]
+from talentpulse_ai.modules.cv_analysis.schemas import FactKind, GroundedFact, StrictModel
 
 
-class ExtractedFact(StrictModel):
-    kind: FactKind
-    value: str = Field(min_length=1, max_length=100)
-    excerpt: str = Field(min_length=1, max_length=500)
+class ExtractedFact(GroundedFact):
+    pass
 
 
 class ExtractedFacts(StrictModel):
@@ -43,6 +38,49 @@ _PRIVATE = re.compile(
     re.I,
 )
 
+_CV_TITLE = re.compile(r"^(?:curriculum\s+vitae(?:\s*\(cv\))?|resume|résumé|cv)$", re.I)
+_PERSONAL_LINE = re.compile(
+    r"(?im)^[ \t]*(?:contact(?: information)?|personal(?: information)?|full name|name|"
+    r"email|phone|mobile|telephone|address|home address|date of birth|dob|birthdate|age|"
+    r"gender|sex|nationality|marital status|citizenship|passport(?: number)?|"
+    r"social security(?: number)?|postal code|zip code|họ và tên|tên|địa chỉ|điện thoại|"
+    r"ngày sinh|giới tính|quốc tịch)[ \t]*(?:[:：-][ \t]*|[ \t]+)[^\n]*"
+)
+_UNLABELLED_ADDRESS = re.compile(
+    r"(?im)^[ \t]*\d{1,6}[ \t]+.+\b(?:street|st\.?|road|rd\.?|lane|avenue|ave\.?|"
+    r"boulevard|blvd\.?|drive|đường|phố|ngõ|hẻm)\b[^\n]*"
+)
+_UNLABELLED_DATE = re.compile(
+    r"(?m)^[ \t]*(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})[ \t]*$"
+)
+
+
+def mask_cv_contacts(text: str, *, mask_unlabelled_header: bool = True) -> str:
+    lines = text.splitlines(keepends=True)
+    if lines:
+        title_header = bool(_CV_TITLE.fullmatch(lines[0].strip()))
+        if title_header or mask_unlabelled_header:
+            lines[0] = "".join("\n" if c == "\n" else "*" for c in lines[0])
+        if title_header:
+            name_redacted = False
+            for index in range(1, min(len(lines), 5)):
+                content = lines[index].rstrip("\r\n")
+                if not content.strip():
+                    continue
+                if not name_redacted:
+                    lines[index] = "".join("\n" if c == "\n" else "*" for c in lines[index])
+                    name_redacted = True
+                elif _UNLABELLED_ADDRESS.match(content) or _UNLABELLED_DATE.fullmatch(content):
+                    lines[index] = "".join("\n" if c == "\n" else "*" for c in lines[index])
+    redacted = "".join(lines)
+
+    def redact(match: re.Match[str]) -> str:
+        return "".join("\n" if c == "\n" else "*" for c in match[0])
+
+    for pattern in (_PRIVATE, _PERSONAL_LINE, _UNLABELLED_ADDRESS, _UNLABELLED_DATE):
+        redacted = pattern.sub(redact, redacted)
+    return redacted
+
 
 class CVFactExtractor:
     def __init__(self, generate: Callable[[str, Mapping[str, object], float], object]) -> None:
@@ -55,7 +93,7 @@ class CVFactExtractor:
         if not namespace or not text.strip() or timeout <= 0:
             return None
         # Mask in place so citations can be mapped back without storing CV text in the cache.
-        masked = _PRIVATE.sub(lambda m: "".join("\n" if c == "\n" else "*" for c in m[0]), text)
+        masked = mask_cv_contacts(text, mask_unlabelled_header=False)
         key = hashlib.sha256(f"{namespace}\0{text}".encode()).hexdigest()
         with self._lock:
             cached = self._cache.pop(key, None)

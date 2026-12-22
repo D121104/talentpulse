@@ -10,7 +10,8 @@ import { Queue } from 'bull';
 import { createHash, randomUUID } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import { isUUID } from 'class-validator';
-import { UserCV } from './entities/usercv.entity';
+import { UserCV, USER_CV_AI_SELECT } from './entities/usercv.entity';
+import type { GroundedCVFact } from 'src/ai-matching/ai-service.match-parse';
 import { IUser } from 'src/users/users.interface';
 import { CreateUserCVDto } from './dto/create-usercv.dto';
 import { UpdateUserCVDto } from './dto/update-usercv.dto';
@@ -25,6 +26,7 @@ import {
   extractOnlineCvStructuredFields,
   onlineCvContentHash,
   onlineCvContentVersion,
+  onlineCvGroundedFacts,
 } from 'src/online-cvs/online-cv-snapshot.utils';
 
 export interface CandidateCvSnapshot {
@@ -38,6 +40,7 @@ export interface CandidateCvSnapshot {
   experience: string[];
   certificates: string[];
   sanitizedText: string;
+  groundedFacts?: GroundedCVFact[];
 }
 
 @Injectable()
@@ -87,6 +90,7 @@ export class UserCVsService {
       experience: [],
       certificates: [],
       parsedText: null,
+      groundedFacts: null,
       parseStatus: CVParseStatus.PENDING,
       parsedAt: null,
       contentHash: null,
@@ -160,6 +164,7 @@ export class UserCVsService {
     }
     const cv = await this.userCVRepo.findOne({
       where: { _id: cvId, userId, isDeleted: false, deletedAt: IsNull() },
+      select: USER_CV_AI_SELECT,
     });
     if (!cv) {
       throw new NotFoundException('CV không tồn tại hoặc không thuộc về bạn');
@@ -195,6 +200,9 @@ export class UserCVsService {
       experience: [...(cv.experience || [])],
       certificates: [...(cv.certificates || [])],
       sanitizedText: (cv.parsedText || '').slice(0, 12000),
+      groundedFacts: cv.parserVersion?.startsWith('llm-facts-v2')
+        ? cv.groundedFacts ?? undefined
+        : undefined,
     };
   }
 
@@ -242,11 +250,16 @@ export class UserCVsService {
         experience: [...fields.experience],
         certificates: [...fields.certificates],
         sanitizedText: parsedText.slice(0, 12000),
+        groundedFacts: onlineCvGroundedFacts(
+          onlineCv,
+          parsedText.slice(0, 12000),
+        ),
       };
     }
 
     const cv = await this.userCVRepo.findOne({
       where: { _id: cvId, userId, isDeleted: false, deletedAt: IsNull() },
+      select: USER_CV_AI_SELECT,
     });
     if (!cv) {
       throw new NotFoundException('CV không tồn tại hoặc không thuộc về bạn');
@@ -274,6 +287,9 @@ export class UserCVsService {
       experience: [...(cv.experience || [])],
       certificates: [...(cv.certificates || [])],
       sanitizedText: (cv.parsedText || '').slice(0, 12000),
+      groundedFacts: cv.parserVersion?.startsWith('llm-facts-v2')
+        ? cv.groundedFacts ?? undefined
+        : undefined,
     };
   }
 
@@ -290,6 +306,7 @@ export class UserCVsService {
   ) {
     const updatePayload: Partial<UserCV> = {
       parsedText: data.parsedText,
+      groundedFacts: null,
       parseStatus: data.parseStatus || CVParseStatus.READY,
       parsedAt: new Date(),
     };
@@ -350,6 +367,7 @@ export class UserCVsService {
       updatePayload.fileType = fileType;
       updatePayload.contentVersion = randomUUID();
       updatePayload.parsedText = null;
+      updatePayload.groundedFacts = null;
       updatePayload.contentHash = null;
       updatePayload.skills = [];
       updatePayload.education = [];

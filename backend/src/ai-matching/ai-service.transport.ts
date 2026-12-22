@@ -209,7 +209,9 @@ export class AiServiceTransport {
     path: string,
     data: unknown,
     scope: string,
-    timeoutMs = path === '/internal/v1/rag/generate'
+    timeoutMs = path === '/internal/v1/cv/parse'
+      ? Math.max(this.timeoutMs, 90_000)
+      : path === '/internal/v1/rag/generate'
       ? Math.max(this.timeoutMs, 30_000)
       : this.timeoutMs,
     signal?: AbortSignal,

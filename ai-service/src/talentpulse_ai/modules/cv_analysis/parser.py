@@ -16,7 +16,6 @@ import unicodedata
 import zipfile
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import lru_cache
 from xml.etree import ElementTree
 
 from docx import Document
@@ -24,15 +23,14 @@ from pypdf import PdfReader
 
 from talentpulse_ai.core.config import Settings
 from talentpulse_ai.core.exceptions import ServiceError
+from talentpulse_ai.modules.cv_analysis.extraction import CVStructuredExtractor
 from talentpulse_ai.modules.cv_analysis.schemas import (
     MAX_EXTRACTED_TEXT_CHARS,
     MAX_PARSE_WARNING_CHARS,
     MAX_PARSE_WARNINGS,
-    MAX_STRUCTURED_ITEM_CHARS,
-    MAX_STRUCTURED_ITEMS,
+    GroundedFact,
     MediaType,
 )
-from talentpulse_ai.modules.cv_analysis.skills import split_skills
 
 _OOXML_CONTENT_TYPES = {
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
@@ -66,7 +64,6 @@ class _OcrFailed(_OcrFailure):
 @dataclass(frozen=True)
 class _ParseCandidate:
     extracted_text: str
-    sections: dict[str, list[str]]
     warnings: list[str]
 
 
@@ -85,90 +82,14 @@ class CVParseResult:
     experience: list[str]
     certificates: list[str]
     warnings: list[str]
-    parser_version: str = "structured-parser-v2"
+    grounded_facts: list[GroundedFact]
+    parser_version: str = "llm-facts-v2"
 
 
 class CVParser:
-    _SECTION_ALIASES: dict[str, tuple[str, ...]] = {
-        "skills": (
-            "skills",
-            "technical skills",
-            "professional skills",
-            "competencies",
-            "technologies",
-            "hard skills",
-            "soft skills",
-            "tools",
-            "frameworks",
-            "programming",
-            "kỹ năng",
-            "kĩ năng",
-            "kỹ năng chuyên môn",
-            "kỹ năng kỹ thuật",
-            "kỹ năng mềm",
-            "công nghệ",
-        ),
-        "education": (
-            "education",
-            "academic",
-            "academic background",
-            "qualification",
-            "qualifications",
-            "degree",
-            "university",
-            "school",
-            "học vấn",
-            "trình độ học vấn",
-            "bằng cấp",
-            "đào tạo",
-            "trường",
-            "đại học",
-            "trình độ",
-            "quá trình đào tạo",
-        ),
-        "experience": (
-            "experience",
-            "work experience",
-            "professional experience",
-            "employment",
-            "career",
-            "work history",
-            "kinh nghiệm",
-            "kinh nghiệm làm việc",
-            "kinh nghiệm nghề nghiệp",
-            "quá trình làm việc",
-            "lịch sử làm việc",
-        ),
-        "certificates": (
-            "certificates",
-            "certifications",
-            "certification",
-            "license",
-            "licenses",
-            "awards",
-            "achievements",
-            "chứng chỉ",
-            "chứng nhận",
-            "giấy chứng nhận",
-            "giải thưởng",
-            "bằng",
-            "chứng nhận chuyên môn",
-            "thành tích",
-            "danh hiệu",
-        ),
-    }
-    _IGNORED_SECTION_ALIASES: tuple[str, ...] = (
-        "projects",
-        "personal projects",
-        "academic projects",
-        "selected projects",
-        "dự án",
-        "dự án cá nhân",
-    )
-    _BULLET_PREFIX = re.compile(r"^(?:[-*•·▪►→◆●○■□]|\d+[.)])\s*")
-
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, extractor: CVStructuredExtractor | None = None) -> None:
         self._settings = settings
+        self._extractor = extractor or CVStructuredExtractor()
 
     def parse(self, content: bytes, media_type: MediaType) -> CVParseResult:
         if len(content) > self._settings.max_upload_bytes:
@@ -191,7 +112,7 @@ class CVParser:
                 return self._parse_pdf_with_optional_ocr(content, native)
             if not text:
                 raise ServiceError("no_extractable_text", "The CV contains no extractable text.")
-            return self._to_result(content, native, "structured-parser-v2")
+            return self._to_result(content, native, "llm-facts-v2")
         if media_type is MediaType.DOCX:
             self._inspect_docx_package(content)
             text = self._normalize_text(self._parse_docx(content))
@@ -205,7 +126,7 @@ class CVParser:
             raise ServiceError(
                 "extracted_text_too_large", "Extracted CV text exceeds the configured limit.", 413
             )
-        return self._to_result(content, self._candidate(text), "structured-parser-v2")
+        return self._to_result(content, self._candidate(text), "llm-facts-v2")
 
     @property
     def _text_limit(self) -> int:
@@ -217,8 +138,7 @@ class CVParser:
 
     @classmethod
     def _candidate(cls, text: str) -> _ParseCandidate:
-        sections, warnings = cls._extract_sections(text)
-        return _ParseCandidate(text, sections, warnings)
+        return _ParseCandidate(text, [])
 
     @staticmethod
     def _quality(candidate: _ParseCandidate) -> tuple[bool, int]:
@@ -251,13 +171,25 @@ class CVParser:
     def _to_result(
         self, content: bytes, candidate: _ParseCandidate, parser_version: str
     ) -> CVParseResult:
+        facts = self._extractor.extract(candidate.extracted_text)
+
+        def values(kinds: set[str], *, use_excerpt: bool = False) -> list[str]:
+            return list(
+                dict.fromkeys(
+                    fact.excerpt if use_excerpt else fact.value
+                    for fact in facts
+                    if fact.kind in kinds
+                )
+            )[:50]
+
         return CVParseResult(
             extracted_text=candidate.extracted_text,
             content_sha256=hashlib.sha256(content).hexdigest(),
-            skills=candidate.sections["skills"],
-            education=candidate.sections["education"],
-            experience=candidate.sections["experience"],
-            certificates=candidate.sections["certificates"],
+            skills=values({"skill"}),
+            education=values({"education"}, use_excerpt=True),
+            experience=values({"role", "duration", "project", "date_range"}, use_excerpt=True),
+            certificates=values({"certificate"}, use_excerpt=True),
+            grounded_facts=facts,
             warnings=candidate.warnings,
             parser_version=parser_version,
         )
@@ -281,11 +213,11 @@ class CVParser:
             self._append_warning(
                 warnings, "Local OCR was selected because it improved extracted text quality."
             )
-            selected = _ParseCandidate(ocr.extracted_text, ocr.sections, warnings)
-            return self._to_result(content, selected, "structured-parser-v2+local-ocr-v1")
+            selected = _ParseCandidate(ocr.extracted_text, warnings)
+            return self._to_result(content, selected, "llm-facts-v2+local-ocr-v1")
         if not native.extracted_text:
             raise ServiceError("no_extractable_text", "The CV contains no extractable text.")
-        return self._to_result(content, native, "structured-parser-v2")
+        return self._to_result(content, native, "llm-facts-v2")
 
     def _handle_ocr_failure(
         self, content: bytes, native: _ParseCandidate, code: str
@@ -300,8 +232,8 @@ class CVParser:
             self._append_warning(warnings, warning)
             return self._to_result(
                 content,
-                _ParseCandidate(native.extracted_text, native.sections, warnings),
-                "structured-parser-v2",
+                _ParseCandidate(native.extracted_text, warnings),
+                "llm-facts-v2",
             )
         if code == "ocr_unavailable":
             raise ServiceError(code, "Local OCR is unavailable; retry the CV parse later.", 503)
@@ -310,253 +242,6 @@ class CVParser:
                 code, "Local OCR limits prevented processing; retry the CV parse later.", 413
             )
         raise ServiceError(code, "Local OCR failed safely; retry the CV parse later.", 503)
-
-    @classmethod
-    def _normalize_heading(cls, line: str) -> str:
-        heading = line.strip().rstrip(":：-–—| ").casefold()
-        return re.sub(r"\s+", " ", heading)
-
-    @classmethod
-    def _detect_section(cls, line: str) -> str | None:
-        heading = cls._normalize_heading(line)
-        if not heading or len(heading) > 80 or cls._BULLET_PREFIX.match(line):
-            return None
-        for section, aliases in cls._SECTION_ALIASES.items():
-            if heading in aliases:
-                return section
-        return None
-
-    @classmethod
-    def _detect_ignored_section(cls, line: str) -> bool:
-        heading = cls._normalize_heading(line)
-        if not heading or len(heading) > 80 or cls._BULLET_PREFIX.match(line):
-            return False
-        return heading in cls._IGNORED_SECTION_ALIASES
-
-    @classmethod
-    def _all_section_aliases(cls) -> tuple[str, ...]:
-        return (
-            tuple(
-                alias
-                for section_aliases in cls._SECTION_ALIASES.values()
-                for alias in section_aliases
-            )
-            + cls._IGNORED_SECTION_ALIASES
-        )
-
-    @classmethod
-    def _normalize_item(cls, line: str) -> str:
-        item = cls._BULLET_PREFIX.sub("", line.strip())
-        return re.sub(r"\s+", " ", item).strip()
-
-    @classmethod
-    @lru_cache(maxsize=1)
-    def _inline_heading_pattern(cls) -> re.Pattern[str]:
-        aliases = sorted(cls._all_section_aliases(), key=len, reverse=True)
-        pattern = "|".join(re.escape(alias).replace(r"\ ", r"\s+") for alias in aliases)
-        return re.compile(
-            rf"(?<![\w-])(?P<heading>{pattern})\s*[:：]",
-            flags=re.IGNORECASE,
-        )
-
-    @classmethod
-    def _inline_heading_matches(cls, line: str) -> list[re.Match[str]]:
-        if cls._BULLET_PREFIX.match(line):
-            return []
-        return list(cls._inline_heading_pattern().finditer(line))
-
-    @classmethod
-    @lru_cache(maxsize=1)
-    def _flattened_heading_pattern(cls) -> re.Pattern[str]:
-        aliases = sorted(cls._all_section_aliases(), key=len, reverse=True)
-        pattern = "|".join(re.escape(alias).replace(r"\ ", r"\s+") for alias in aliases)
-        return re.compile(
-            rf"(?<![\w-])(?P<heading>{pattern})(?=\s|$)",
-            flags=re.IGNORECASE,
-        )
-
-    @staticmethod
-    def _is_uppercase_heading(heading: str) -> bool:
-        return any(character.isalpha() for character in heading) and heading.isupper()
-
-    @classmethod
-    def _flattened_heading_content_is_structural(cls, line: str, match: re.Match[str]) -> bool:
-        content = line[match.end() :].lstrip()
-        if not content or cls._has_flattened_separator(content):
-            return True
-        first_token = re.match(r"[^\s,;|•·▪►→◆●○■□–—-]+", content)
-        if first_token is None:
-            return False
-        token = first_token.group().casefold()
-        if token in {
-            "a",
-            "an",
-            "and",
-            "are",
-            "can",
-            "contains",
-            "include",
-            "includes",
-            "is",
-            "matter",
-            "matters",
-            "mention",
-            "mentions",
-            "needed",
-            "of",
-            "required",
-            "section",
-            "the",
-            "to",
-            "with",
-        }:
-            return False
-        return first_token.group()[0].isupper() or first_token.group()[0].isdigit()
-
-    @staticmethod
-    def _has_flattened_separator(content: str) -> bool:
-        return bool(re.match(r"^\s*[|–—-•·▪►→◆●○■□]", content))
-
-    @classmethod
-    def _flattened_heading_matches(cls, line: str) -> list[re.Match[str]]:
-        if cls._BULLET_PREFIX.match(line):
-            return []
-        matches: list[re.Match[str]] = []
-        for match in cls._flattened_heading_pattern().finditer(line):
-            at_line_start = match.start() == 0
-            after_pipe = line[: match.start()].rstrip().endswith("|")
-            is_heading_style = cls._is_uppercase_heading(match.group("heading"))
-            has_structural_content = cls._flattened_heading_content_is_structural(line, match)
-            if not has_structural_content:
-                continue
-            if at_line_start or after_pipe or (matches and is_heading_style):
-                matches.append(match)
-        return matches
-
-    @classmethod
-    def _flattened_content_start(cls, line: str, match: re.Match[str]) -> int:
-        position = match.end()
-        while position < len(line) and line[position].isspace():
-            position += 1
-        if position < len(line) and line[position] in "|–—-•·▪►→◆●○■□":
-            position += 1
-            while position < len(line) and line[position].isspace():
-                position += 1
-        return position
-
-    @classmethod
-    def _inline_section_items(cls, section: str, content: str) -> list[str]:
-        content = re.sub(r"\s*\|\s*$", "", content).strip()
-        if section == "skills":
-            return split_skills([content])
-        return [content]
-
-    @classmethod
-    def _extract_sections(cls, text: str) -> tuple[dict[str, list[str]], list[str]]:
-        sections: dict[str, list[str]] = {name: [] for name in cls._SECTION_ALIASES}
-        warnings: list[str] = []
-        current_section: str | None = None
-        saw_unclassified = False
-        section_truncated: set[str] = set()
-
-        def add_warning(message: str) -> None:
-            if message not in warnings and len(warnings) < MAX_PARSE_WARNINGS:
-                warnings.append(message[:MAX_PARSE_WARNING_CHARS])
-
-        def store_current(lines: list[str]) -> None:
-            nonlocal saw_unclassified
-            if current_section is None:
-                if lines:
-                    saw_unclassified = True
-                return
-            if current_section == "skills":
-                lines = split_skills(lines)
-            for raw_line in lines:
-                item = cls._normalize_item(raw_line)
-                if not item:
-                    continue
-                if len(item) > MAX_STRUCTURED_ITEM_CHARS:
-                    add_warning(f"An item in the {current_section} section was not parsed safely.")
-                    continue
-                values = sections[current_section]
-                key = item.casefold()
-                if any(existing.casefold() == key for existing in values):
-                    continue
-                if len(values) >= MAX_STRUCTURED_ITEMS:
-                    section_truncated.add(current_section)
-                    continue
-                values.append(item)
-
-        pending: list[str] = []
-        for line in text.splitlines():
-            inline_matches = cls._inline_heading_matches(line)
-            if inline_matches:
-                store_current(pending)
-                pending = []
-                prefix = line[: inline_matches[0].start()].strip()
-                if prefix:
-                    saw_unclassified = True
-                for index, match in enumerate(inline_matches):
-                    heading = match.group("heading")
-                    inline_section = cls._detect_section(heading)
-                    content_start = match.end()
-                    content_end = (
-                        inline_matches[index + 1].start()
-                        if index + 1 < len(inline_matches)
-                        else len(line)
-                    )
-                    content = line[content_start:content_end]
-                    if inline_section is not None:
-                        current_section = inline_section
-                        store_current(cls._inline_section_items(inline_section, content))
-                    elif cls._detect_ignored_section(heading):
-                        current_section = None
-                        if content.strip():
-                            store_current([content])
-                continue
-            flattened_matches = cls._flattened_heading_matches(line)
-            if flattened_matches:
-                store_current(pending)
-                pending = []
-                prefix = line[: flattened_matches[0].start()].strip()
-                if prefix:
-                    saw_unclassified = True
-                for index, match in enumerate(flattened_matches):
-                    heading = match.group("heading")
-                    flattened_section = cls._detect_section(heading)
-                    content_start = cls._flattened_content_start(line, match)
-                    content_end = (
-                        flattened_matches[index + 1].start()
-                        if index + 1 < len(flattened_matches)
-                        else len(line)
-                    )
-                    content = line[content_start:content_end]
-                    if flattened_section is not None:
-                        current_section = flattened_section
-                        store_current(cls._inline_section_items(flattened_section, content))
-                    elif cls._detect_ignored_section(heading):
-                        current_section = None
-                        if content.strip():
-                            store_current([content])
-                continue
-            section = cls._detect_section(line)
-            if section is not None:
-                store_current(pending)
-                pending = []
-                current_section = section
-            elif cls._detect_ignored_section(line):
-                store_current(pending)
-                pending = []
-                current_section = None
-            else:
-                pending.append(line)
-        store_current(pending)
-
-        if saw_unclassified:
-            add_warning("Some CV content was outside recognized sections.")
-        for section in sorted(section_truncated):
-            add_warning(f"The {section} section was truncated to {MAX_STRUCTURED_ITEMS} items.")
-        return sections, warnings
 
     def _ocr_pdf(self, content: bytes) -> _ParseCandidate:
         deadline = time.monotonic() + self._settings.cv_ocr_total_timeout_seconds
@@ -625,7 +310,7 @@ class CVParser:
             text = self._normalize_text("\n".join(text_parts))
             if not text:
                 raise _OcrFailed
-            sections, warnings = self._extract_sections(text)
+            warnings: list[str] = []
             if page_limit_reached:
                 self._append_warning(
                     warnings, "Local OCR was limited to the configured page count."
@@ -635,7 +320,7 @@ class CVParser:
                     warnings,
                     "Some PDF pages exceeded the local OCR pixel limit and were skipped.",
                 )
-            return _ParseCandidate(text, sections, warnings)
+            return _ParseCandidate(text, warnings)
 
     def _read_ocr_page_plan(self, content: bytes) -> _OcrPagePlan:
         try:

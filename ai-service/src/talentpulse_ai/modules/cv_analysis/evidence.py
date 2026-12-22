@@ -121,7 +121,17 @@ class EvidenceService:
                 return self._assessment([], degraded=True)
             remaining = 25.0 - (time.monotonic() - started)
             facts = (
-                self._cv_facts.extract(
+                tuple(
+                    CVFact(
+                        f.kind,
+                        f.value,
+                        source.cv_text.index(f.excerpt),
+                        source.cv_text.index(f.excerpt) + len(f.excerpt),
+                    )
+                    for f in source.cv_facts
+                )
+                if source.cv_facts is not None
+                else self._cv_facts.extract(
                     source.cv_text, namespace=cv_namespace, timeout=min(10, remaining)
                 )
                 if self._cv_facts is not None
@@ -140,6 +150,16 @@ class EvidenceService:
         facts: tuple[CVFact, ...] | None = None,
     ) -> EvidenceAssessment:
         try:
+            if source.cv_facts is not None:
+                facts = tuple(
+                    CVFact(
+                        f.kind,
+                        f.value,
+                        source.cv_text.index(f.excerpt),
+                        source.cv_text.index(f.excerpt) + len(f.excerpt),
+                    )
+                    for f in source.cv_facts
+                )
             extraction = Extraction.model_validate(output)
             requirements = extraction.requirements
             if not requirements and (
@@ -169,7 +189,9 @@ class EvidenceService:
                     continue
                 seen[key] = item.priority
                 priority = self._priority(source.jd_text, item)
-                status, quote = self._compare(source.cv_text, item, facts)
+                status, quote = self._compare(
+                    source.cv_text, item, facts, facts_only=source.cv_facts is not None
+                )
                 if priority == "unclear":
                     status = "unknown"
                 criteria.append(
@@ -194,7 +216,9 @@ class EvidenceService:
                         jd_excerpt=skill,
                         min_years=None,
                     )
-                    status, quote = self._compare(source.cv_text, item, facts)
+                    status, quote = self._compare(
+                        source.cv_text, item, facts, facts_only=source.cv_facts is not None
+                    )
                     criteria.append(
                         EvidenceCriterion(
                             id=f"r{len(criteria) + 1}",
@@ -231,8 +255,12 @@ class EvidenceService:
         cv_text: str,
         item: Requirement,
         facts: tuple[CVFact, ...] | None,
+        *,
+        facts_only: bool = False,
     ) -> tuple[Literal["met", "not_met", "unknown"], str | None]:
-        baseline = EvidenceService._evidence(cv_text, item)
+        baseline: tuple[Literal["met", "not_met", "unknown"], str | None] = (
+            ("unknown", None) if facts_only else EvidenceService._evidence(cv_text, item)
+        )
         if (
             not facts
             or item.kind == "other"
@@ -246,7 +274,7 @@ class EvidenceService:
             excerpt = cv_text[fact.start : fact.end]
             start = cv_text.rfind("\n", 0, fact.start) + 1
             end = cv_text.find("\n", fact.end)
-            context = cv_text[start : end if end >= 0 else len(cv_text)]
+            context = excerpt if facts_only else cv_text[start : end if end >= 0 else len(cv_text)]
             if (
                 _NEGATIVE.search(context)
                 or _NEGATIVE.search(item.jd_excerpt)

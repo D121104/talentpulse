@@ -4,6 +4,7 @@ import {
   AiServiceClient,
   AiServiceError,
   minimizeMatchEvidenceText,
+  buildMatchingCVEvidence,
 } from 'src/ai-matching/ai-service.client';
 import {
   AI_LOCALE_PATTERN,
@@ -672,7 +673,7 @@ export class CandidateAssistantAiServiceClient
         work_modes: [],
       },
       evidence_input: {
-        cv_text: minimizeMatchEvidenceText(cv.sanitizedText),
+        ...buildMatchingCVEvidence(cv.groundedFacts, cv.sanitizedText),
         jd_text: minimizeMatchEvidenceText(job.description ?? ''),
       },
     };

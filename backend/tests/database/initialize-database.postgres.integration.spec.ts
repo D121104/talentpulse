@@ -138,6 +138,13 @@ databaseSuite('explicit initialization on disposable PostGIS', () => {
         env: {
           ...process.env,
           NODE_ENV: 'test',
+          NODE_OPTIONS: [
+            process.env.NODE_OPTIONS,
+            '--require',
+            join(__dirname, '../node-file-polyfill.cjs'),
+          ]
+            .filter(Boolean)
+            .join(' '),
           DB_SSL_CA_FILE: '',
           DB_HOST: '127.0.0.1',
           DB_PORT: String(port),
@@ -180,6 +187,7 @@ databaseSuite('explicit initialization on disposable PostGIS', () => {
     ).toEqual([]);
     // Simulate a database still running the legacy schema.
     await source.undoLastMigration();
+    await source.undoLastMigration();
     const userId = randomUUID();
     const sessionId = randomUUID();
     await source.query(
@@ -213,6 +221,7 @@ databaseSuite('explicit initialization on disposable PostGIS', () => {
       ),
     ).toEqual([{ content: 'Saved message' }]);
 
+    await source.undoLastMigration();
     await source.undoLastMigration();
     expect(
       await source.query(

@@ -4,8 +4,8 @@ description: >-
   semantic CV/job match signals, then generate a validated narrative separately.
 components:
   cv-parser:
-    description: Parser validates CV media, uses text quality to select native text or bounded OCR, and derives legacy structured fields independently.
-    paths: [parser.py, schemas.py]
+    description: Parser validates CV media, preserves native PDF/DOCX reading and bounded OCR selection, then uses contact-masked structured LLM extraction with exact source-grounded facts to derive compatibility arrays; unavailable or invalid extraction fails safely without regex fallback.
+    paths: [parser.py, extraction.py, schemas.py]
     components: ["#cv-analysis", "#nest-ai-service-client"]
   cv-semantic-matcher:
     description: MatchService combines normalized profile/job text embeddings with deterministic skill and compatibility signals.
@@ -16,7 +16,7 @@ components:
     paths: [analysis.py]
     components: ["#llm-provider-adapters", "#cv-semantic-matcher", "#cv-analysis"]
   cv-requirement-evidence:
-    description: Consent-scoped CV/JD comparison uses Bedrock structured generation for JD requirements and contact-minimized CV facts in the Bedrock profile, verifies source quotes and priorities, and computes required coverage deterministically without legacy score mixing.
+    description: Consent-scoped CV/JD comparison verifies structured JD requirements and computes deterministic coverage using only validated persisted cv_facts when supplied; omitted facts retain the online-CV extraction path. Raw CV prose cannot supplement an explicitly supplied empty facts array.
     paths: [cv_facts.py, evidence.py, matching.py, schemas.py]
     components: ["#llm-provider-adapters", "#cv-analysis"]
   cv-analysis-endpoints:

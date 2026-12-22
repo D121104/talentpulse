@@ -160,7 +160,33 @@ MAX_PARSE_WARNINGS = 20
 MAX_PARSE_WARNING_CHARS = 240
 
 
+FactKind = Literal[
+    "skill",
+    "duration",
+    "role",
+    "project",
+    "date_range",
+    "education",
+    "certificate",
+    "language",
+    "other",
+]
+
+
+class GroundedFact(StrictModel):
+    kind: FactKind
+    value: str = Field(min_length=1, max_length=100)
+    excerpt: str = Field(min_length=1, max_length=500)
+
+    @model_validator(mode="after")
+    def value_is_grounded(self) -> "GroundedFact":
+        if not self.value.strip() or self.value not in self.excerpt:
+            raise ValueError("fact value must be copied verbatim from excerpt")
+        return self
+
+
 class CVParseResponse(StrictModel):
+    grounded_facts: list[GroundedFact] = Field(default_factory=list, max_length=60)
     cv_id: UUID = Field(strict=False)
     content_version: int = Field(ge=1, le=2_147_483_647)
     media_type: MediaTypeInput
@@ -182,18 +208,29 @@ class CVParseResponse(StrictModel):
     warnings: list[Annotated[str, Field(min_length=1, max_length=MAX_PARSE_WARNING_CHARS)]] = Field(
         default_factory=list, max_length=MAX_PARSE_WARNINGS
     )
-    parser_version: Annotated[str, Field(min_length=1, max_length=40)] = "structured-parser-v2"
+    parser_version: Annotated[str, Field(min_length=1, max_length=40)] = "llm-facts-v2"
 
     @model_validator(mode="after")
     def text_count_matches_extracted_text(self) -> "CVParseResponse":
         if self.text_char_count != len(self.extracted_text):
             raise ValueError("text_char_count must match extracted_text length")
+        if any(fact.excerpt not in self.extracted_text for fact in self.grounded_facts):
+            raise ValueError("fact excerpt must occur in extracted_text")
         return self
 
 
 class EvidenceInput(StrictModel):
-    cv_text: str = Field(min_length=0, max_length=12_000)
+    cv_text: str = Field(min_length=0, max_length=MAX_EXTRACTED_TEXT_CHARS)
     jd_text: str = Field(min_length=0, max_length=12_000)
+    cv_facts: list[GroundedFact] | None = Field(default=None, max_length=60)
+
+    @model_validator(mode="after")
+    def facts_are_grounded(self) -> "EvidenceInput":
+        if "cv_facts" in self.model_fields_set and self.cv_facts is None:
+            raise ValueError("cv_facts must be an array when supplied")
+        if any(fact.excerpt not in self.cv_text for fact in self.cv_facts or []):
+            raise ValueError("fact excerpt must occur in cv_text")
+        return self
 
 
 class EvidenceCriterion(StrictModel):

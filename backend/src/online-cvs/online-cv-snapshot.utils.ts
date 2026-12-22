@@ -1,5 +1,6 @@
 import { createHash } from 'crypto';
 import type { OnlineCV } from './entities/online-cv.entity';
+import type { GroundedCVFact } from 'src/ai-matching/ai-service.match-parse';
 
 export interface OnlineCvStructuredFields {
   title: string;
@@ -221,4 +222,45 @@ export function onlineCvContentVersion(onlineCv: Partial<OnlineCV>): string {
     return onlineCv.updatedAt.toISOString();
   }
   return onlineCvContentHash(onlineCv).slice(0, 12);
+}
+
+/** Only explicit structured literals present in the supplied evidence are eligible. */
+export function onlineCvGroundedFacts(
+  cv: Partial<OnlineCV>,
+  text: string,
+): GroundedCVFact[] | undefined {
+  const facts: GroundedCVFact[] = [];
+  const add = (kind: GroundedCVFact['kind'], value: string) => {
+    if (
+      value &&
+      value.length <= 100 &&
+      text.includes(value) &&
+      !facts.some((fact) => fact.kind === kind && fact.value === value)
+    )
+      facts.push({ kind, value, excerpt: value });
+  };
+  for (const value of normalizeStringArray(cv.skills)) add('skill', value);
+  for (const item of asMixedList(cv.education)) {
+    if (typeof item !== 'string') {
+      for (const key of ['degree', 'major'])
+        add('education', strField(item, key));
+    }
+  }
+  for (const item of asMixedList(cv.certificates)) {
+    add(
+      'certificate',
+      typeof item === 'string' ? item : strField(item, 'name'),
+    );
+  }
+  for (const item of asMixedList(cv.workExperience)) {
+    if (typeof item !== 'string') add('role', strField(item, 'position'));
+  }
+  for (const item of asMixedList(cv.projects)) {
+    if (typeof item !== 'string') {
+      add('project', strField(item, 'projectName', 'name'));
+      for (const value of normalizeStringArray(item.technologies))
+        add('skill', value);
+    }
+  }
+  return facts.length ? facts.slice(0, 60) : undefined;
 }

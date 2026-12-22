@@ -358,6 +358,7 @@ def test_retrieval_returns_empty_result_without_provider_failure() -> None:
 
 def test_production_startup_requires_explicit_real_provider_adapters() -> None:
     settings = Settings(
+        _env_file=None,
         environment="production",
         embedding_provider="cohere",
         vector_store_provider="qdrant",
@@ -368,7 +369,7 @@ def test_production_startup_requires_explicit_real_provider_adapters() -> None:
         jwt_subject="talentpulse-backend",
     )
 
-    with pytest.raises(RuntimeError, match="Cohere embedding"):
+    with pytest.raises(RuntimeError, match="Bedrock region is required"):
         create_app(settings)
 
 
