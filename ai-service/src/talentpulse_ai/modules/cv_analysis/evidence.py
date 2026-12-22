@@ -139,7 +139,6 @@ class EvidenceService:
             started = time.monotonic()
             extraction = cached_extraction
             if extraction is None:
-                decision: FinalDecision | None = None
                 for attempt in range(1, _REQUIREMENT_EXTRACTION_ATTEMPTS + 1):
                     remaining = _REQUIREMENT_EXTRACTION_TOTAL_TIMEOUT_SECONDS - (
                         time.monotonic() - started
@@ -175,7 +174,23 @@ class EvidenceService:
                             status_code,
                         ) from None
                     if isinstance(candidate, FinalDecision):
-                        decision = candidate
+                        try:
+                            validated = self._validate_extraction(source.jd_text, candidate.output)
+                        except (ValidationError, ValueError) as error:
+                            _LOGGER.warning(
+                                "cv_jd_requirement_extraction_retry "
+                                "attempt=%d reason=invalid_requirements error_type=%s",
+                                attempt,
+                                type(error).__name__,
+                            )
+                            if attempt < _REQUIREMENT_EXTRACTION_ATTEMPTS:
+                                continue
+                            raise ServiceError(
+                                "cv_evidence_extraction_invalid",
+                                "CV/JD evidence extraction returned an invalid result.",
+                                502,
+                            ) from None
+                        extraction = validated.model_dump(mode="json")
                         break
                     _LOGGER.warning(
                         "cv_jd_requirement_extraction_retry attempt=%d reason=invalid_decision",
@@ -188,7 +203,7 @@ class EvidenceService:
                             502,
                         )
                 if (
-                    decision is None
+                    extraction is None
                     or time.monotonic() - started >= _REQUIREMENT_EXTRACTION_TOTAL_TIMEOUT_SECONDS
                 ):
                     _LOGGER.warning("cv_jd_evidence_degraded reason=extraction_deadline_exceeded")
@@ -197,7 +212,6 @@ class EvidenceService:
                         "CV/JD evidence extraction is temporarily unavailable.",
                         504,
                     )
-                extraction = Extraction.model_validate(decision.output).model_dump(mode="json")
             remaining = _REQUIREMENT_EXTRACTION_TOTAL_TIMEOUT_SECONDS - (time.monotonic() - started)
             facts = (
                 tuple(
@@ -250,6 +264,27 @@ class EvidenceService:
             while len(self._requirement_cache) > _REQUIREMENT_CACHE_MAX_ENTRIES:
                 self._requirement_cache.popitem(last=False)
 
+    @staticmethod
+    def _validate_extraction(jd_text: str, output: object) -> Extraction:
+        extraction = Extraction.model_validate(output)
+        requirements = extraction.requirements
+        if not requirements and (_REQUIRED.search(jd_text) or _PREFERRED.search(jd_text)):
+            raise ValueError("empty extraction despite explicit requirement cues")
+        for item in requirements:
+            if (
+                item.jd_excerpt not in jd_text
+                or not _contains(item.jd_excerpt, item.subject)
+                or _UNSAFE_SUBJECT.search(item.subject)
+                or (item.kind == "min_years") != (item.min_years is not None)
+            ):
+                raise ValueError("unverified extraction")
+            if item.kind == "min_years" and not any(
+                float(match.group("years")) == item.min_years
+                for match in _YEARS.finditer(item.jd_excerpt)
+            ):
+                raise ValueError("unverified minimum")
+        return extraction
+
     def evaluate(
         self,
         source: EvidenceInput,
@@ -269,25 +304,8 @@ class EvidenceService:
                     )
                     for f in source.cv_facts
                 )
-            extraction = Extraction.model_validate(output)
+            extraction = self._validate_extraction(source.jd_text, output)
             requirements = extraction.requirements
-            if not requirements and (
-                _REQUIRED.search(source.jd_text) or _PREFERRED.search(source.jd_text)
-            ):
-                raise ValueError("empty extraction despite explicit requirement cues")
-            for item in requirements:
-                if (
-                    item.jd_excerpt not in source.jd_text
-                    or not _contains(item.jd_excerpt, item.subject)
-                    or _UNSAFE_SUBJECT.search(item.subject)
-                    or (item.kind == "min_years") != (item.min_years is not None)
-                ):
-                    raise ValueError("unverified extraction")
-                if item.kind == "min_years" and not any(
-                    float(match.group("years")) == item.min_years
-                    for match in _YEARS.finditer(item.jd_excerpt)
-                ):
-                    raise ValueError("unverified minimum")
             criteria: list[EvidenceCriterion] = []
             seen: dict[tuple[str, str, float | None], str] = {}
             for item in requirements:

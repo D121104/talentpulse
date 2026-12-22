@@ -297,6 +297,54 @@ def test_successful_jd_extraction_is_reused_for_other_candidates():
     assert not second.extraction_degraded
 
 
+def test_empty_requirements_retry_when_jd_has_explicit_requirement_cues():
+    calls = 0
+
+    class Provider:
+        provider_name = "bedrock"
+        model_name = "global.moonshotai.kimi-k3.1"
+        supports_structured_outputs = True
+
+        def generate_structured(self, prompt, schema, timeout=None):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                return {"requirements": []}
+            return {"requirements": [requirement(quote="Required: Python")]}
+
+    result = EvidenceService(Provider()).assess(
+        EvidenceInput(cv_text="Python", jd_text="Required: Python"), JobProfile()
+    )
+
+    assert calls == 2
+    assert result.required.total == 1
+    assert result.required_score == 1
+    assert not result.extraction_degraded
+
+
+def test_exhausted_empty_requirements_raise_retryable_service_error():
+    calls = 0
+
+    class Provider:
+        provider_name = "bedrock"
+        model_name = "global.moonshotai.kimi-k3.1"
+        supports_structured_outputs = True
+
+        def generate_structured(self, prompt, schema, timeout=None):
+            nonlocal calls
+            calls += 1
+            return {"requirements": []}
+
+    with pytest.raises(ServiceError) as error:
+        EvidenceService(Provider()).assess(
+            EvidenceInput(cv_text="Python", jd_text="Required: Python"), JobProfile()
+        )
+
+    assert calls == 2
+    assert error.value.status_code == 502
+    assert error.value.code == "cv_evidence_extraction_invalid"
+
+
 def test_local_cv_facts_are_reused_and_a_labelled_duration_is_verified():
     from talentpulse_ai.modules.cv_analysis.cv_facts import CVFactExtractor
 
