@@ -165,6 +165,7 @@ export class JobsController {
     @Query('minSalary') minSalary: string,
     @Query('maxSalary') maxSalary: string,
     @Query('negotiable') negotiable: string,
+    @Query('mode') mode: string,
     @Query('page') page: string,
     @Query('limit') limit: string,
     @User() user: IUser,
@@ -194,9 +195,58 @@ export class JobsController {
         workingModel: workingModel?.trim() || undefined,
         minSalary: minSalary ? Number(minSalary) : undefined,
         maxSalary: maxSalary ? Number(maxSalary) : undefined,
-        negotiable: negotiable !== undefined ? negotiable === 'true' : undefined,
+        negotiable:
+          negotiable !== undefined ? negotiable === 'true' : undefined,
+        mode: mode === 'car' ? 'car' : 'bike',
         page: Number(page) || 1,
         limit: Number(limit) || 30,
+      },
+      user,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('map-route')
+  @ResponseMessage('Lấy lộ trình đường đi thực tế')
+  getMapRoute(
+    @Query('originLat') originLat: string,
+    @Query('originLon') originLon: string,
+    @Query('destLat') destLat: string,
+    @Query('destLon') destLon: string,
+    @Query('mode') mode: string,
+    @User() user: IUser,
+  ) {
+    const parsedOriginLat = parseFloat(originLat);
+    const parsedOriginLon = parseFloat(originLon);
+    const parsedDestLat = parseFloat(destLat);
+    const parsedDestLon = parseFloat(destLon);
+
+    if (
+      !Number.isFinite(parsedOriginLat) ||
+      !Number.isFinite(parsedOriginLon) ||
+      !Number.isFinite(parsedDestLat) ||
+      !Number.isFinite(parsedDestLon) ||
+      parsedOriginLat < -90 ||
+      parsedOriginLat > 90 ||
+      parsedDestLat < -90 ||
+      parsedDestLat > 90 ||
+      parsedOriginLon < -180 ||
+      parsedOriginLon > 180 ||
+      parsedDestLon < -180 ||
+      parsedDestLon > 180
+    ) {
+      throw new BadRequestException(
+        'Tọa độ điểm đi hoặc điểm đến không hợp lệ',
+      );
+    }
+
+    return this.jobsService.getMapRoute(
+      {
+        originLat: parsedOriginLat,
+        originLon: parsedOriginLon,
+        destLat: parsedDestLat,
+        destLon: parsedDestLon,
+        mode: mode === 'car' ? 'car' : 'bike',
       },
       user,
     );

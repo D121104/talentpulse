@@ -263,6 +263,19 @@ export function validateEnvironment(
     }
   }
 
+  const goongApiKey = String(config.GOONG_API_KEY ?? '').trim();
+  if (
+    goongApiKey &&
+    (goongApiKey.length > 512 || /[\s\r\n\0]/.test(goongApiKey))
+  ) {
+    throw new Error('GOONG_API_KEY must be a bounded token without whitespace');
+  }
+
+  const osrmBaseUrl = String(config.OSRM_BASE_URL ?? '').trim();
+  if (osrmBaseUrl && !/^https?:\/\/[^\s]+$/.test(osrmBaseUrl)) {
+    throw new Error('OSRM_BASE_URL must be a valid HTTP or HTTPS URL');
+  }
+
   return {
     ...config,
     NODE_ENV: nodeEnv,
@@ -274,6 +287,8 @@ export function validateEnvironment(
     LOG_FILE_ENABLED: String(logFileEnabled),
     ...(logDir ? { LOG_DIR: logDir } : {}),
     ...(metricsBearerToken ? { METRICS_BEARER_TOKEN: metricsBearerToken } : {}),
+    ...(goongApiKey ? { GOONG_API_KEY: goongApiKey } : {}),
+    ...(osrmBaseUrl ? { OSRM_BASE_URL: osrmBaseUrl } : {}),
     AI_CV_CONSENT_VERSION: consentVersion,
     AI_CV_GENERATION_CONSENT_VERSION: generationConsentVersion,
     AI_SERVICE_JWT_SUBJECT: serviceSubject,

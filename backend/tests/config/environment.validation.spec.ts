@@ -244,4 +244,27 @@ describe('validateEnvironment', () => {
       'METRICS_BEARER_TOKEN must be a bounded token without whitespace',
     );
   });
+
+  it('trims and validates optional GOONG_API_KEY and OSRM_BASE_URL', () => {
+    expect(validateEnvironment({})).not.toHaveProperty('GOONG_API_KEY');
+    expect(validateEnvironment({})).not.toHaveProperty('OSRM_BASE_URL');
+
+    expect(
+      validateEnvironment({
+        GOONG_API_KEY: '  goong-key-123  ',
+        OSRM_BASE_URL: 'https://router.project-osrm.org',
+      }),
+    ).toMatchObject({
+      GOONG_API_KEY: 'goong-key-123',
+      OSRM_BASE_URL: 'https://router.project-osrm.org',
+    });
+
+    expect(() => validateEnvironment({ GOONG_API_KEY: 'bad key' })).toThrow(
+      'GOONG_API_KEY must be a bounded token without whitespace',
+    );
+
+    expect(() =>
+      validateEnvironment({ OSRM_BASE_URL: 'ftp://invalid-osrm.local' }),
+    ).toThrow('OSRM_BASE_URL must be a valid HTTP or HTTPS URL');
+  });
 });

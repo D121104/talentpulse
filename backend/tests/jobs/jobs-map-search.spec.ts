@@ -27,6 +27,7 @@ describe('JobsService map search & coordinate sync', () => {
     activeJob?: any;
     nonDeletedJob?: any;
     company?: any;
+    mapRoutingService?: any;
   }) {
     const qb = options?.qb ?? createQueryBuilderMock();
     const jobRepo: any = {
@@ -81,6 +82,10 @@ describe('JobsService map search & coordinate sync', () => {
       jobIndexingService,
       {} as any,
       jobSyncQueue,
+      undefined,
+      undefined,
+      undefined,
+      options?.mapRoutingService,
     );
 
     return {
@@ -203,9 +208,147 @@ describe('JobsService map search & coordinate sync', () => {
       nonDeletedJob: { _id: 'job-expired', isActive: true },
     });
 
-    await expect(service.findOne('job-expired')).rejects.toThrow(
+    expect(service.findOne('job-expired')).rejects.toThrow(
       'Job not found',
     );
     expect(activeJobQueryService.findNonDeletedById).not.toHaveBeenCalled();
+  });
+
+  it('enriches and reorders jobs by road distance via MapRoutingService', async () => {
+    const qb = createQueryBuilderMock(
+      [
+        { _id: 'job-near-straight', name: 'Job A', lat: 21.02, lon: 105.8 },
+        { _id: 'job-shorter-road', name: 'Job B', lat: 21.03, lon: 105.82 },
+      ],
+      [
+        { distance_km: '1.8', effective_lat: '21.02', effective_lon: '105.8' },
+        { distance_km: '3.2', effective_lat: '21.03', effective_lon: '105.82' },
+      ],
+    );
+
+    const matrixItems = new Map<string, any>([
+      [
+        'job-near-straight',
+        {
+          key: 'job-near-straight',
+          roadDistanceKm: 5.4,
+          durationMinutes: 18,
+          provider: 'goong',
+        },
+      ],
+      [
+        'job-shorter-road',
+        {
+          key: 'job-shorter-road',
+          roadDistanceKm: 2.1,
+          durationMinutes: 7,
+          provider: 'goong',
+        },
+      ],
+    ]);
+
+    const mapRoutingService = {
+      getDefaultProvider: jest.fn().mockReturnValue('goong'),
+      getDistanceMatrix: jest.fn().mockResolvedValue({
+        items: matrixItems,
+        meta: { mode: 'bike', provider: 'goong', isFallback: false },
+      }),
+    };
+
+    const { service } = buildService({
+      isCandidatePremium: true,
+      qb,
+      mapRoutingService,
+    });
+
+    const response = await service.searchJobsByLocation(
+      {
+        lat: 21.0285,
+        lon: 105.8542,
+        radiusKm: 10,
+        mode: 'bike',
+        page: 1,
+        limit: 20,
+      },
+      { _id: 'user-1', role: Role.USER } as any,
+    );
+
+    expect(mapRoutingService.getDistanceMatrix).toHaveBeenCalledTimes(1);
+    expect(response.meta.routing).toEqual({
+      mode: 'bike',
+      provider: 'goong',
+      isFallback: false,
+    });
+    expect(response.result.map((j: any) => j._id)).toEqual([
+      'job-shorter-road',
+      'job-near-straight',
+    ]);
+    expect(response.result[0]).toMatchObject({
+      _id: 'job-shorter-road',
+      roadDistanceKm: 2.1,
+      durationMinutes: 7,
+      travelMode: 'bike',
+      routingProvider: 'goong',
+    });
+  });
+
+  it('enforces premium guard and delegates route lookup in getMapRoute', async () => {
+    const mapRoutingService = {
+      getRoute: jest.fn().mockResolvedValue({
+        origin: { lat: 21.0285, lon: 105.8542 },
+        destination: { lat: 21.0173, lon: 105.7838 },
+        mode: 'car',
+        provider: 'goong',
+        distanceKm: 4.3,
+        roadDistanceKm: 4.3,
+        durationMinutes: 13,
+        coordinates: [
+          [21.0285, 105.8542],
+          [21.0173, 105.7838],
+        ],
+        isFallback: false,
+      }),
+    };
+
+    const { service: nonPremium } = buildService({
+      isCandidatePremium: false,
+      mapRoutingService,
+    });
+
+    await expect(
+      nonPremium.getMapRoute(
+        {
+          originLat: 21.0285,
+          originLon: 105.8542,
+          destLat: 21.0173,
+          destLon: 105.7838,
+          mode: 'car',
+        },
+        { _id: 'user-1', role: Role.USER } as any,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+
+    const { service: premium } = buildService({
+      isCandidatePremium: true,
+      mapRoutingService,
+    });
+
+    const route = await premium.getMapRoute(
+      {
+        originLat: 21.0285,
+        originLon: 105.8542,
+        destLat: 21.0173,
+        destLon: 105.7838,
+        mode: 'car',
+      },
+      { _id: 'user-1', role: Role.USER } as any,
+    );
+
+    expect(mapRoutingService.getRoute).toHaveBeenCalledWith(
+      { lat: 21.0285, lon: 105.8542 },
+      { lat: 21.0173, lon: 105.7838 },
+      'car',
+    );
+    expect(route.roadDistanceKm).toBe(4.3);
   });
 });

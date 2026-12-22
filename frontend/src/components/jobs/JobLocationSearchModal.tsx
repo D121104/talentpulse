@@ -17,14 +17,27 @@ import {
   RotateCcw,
   Compass,
   ExternalLink,
+  Bike,
+  Car,
+  Clock,
+  Route,
 } from 'lucide-react';
-import { JobItem, searchJobsByLocationApi, formatSalary } from '../../lib/jobApi';
+import {
+  JobItem,
+  MapRouteResponse,
+  MapRoutingMeta,
+  MapTravelMode,
+  getMapRouteApi,
+  searchJobsByLocationApi,
+  formatSalary,
+} from '../../lib/jobApi';
 import {
   JOB_LEVEL_OPTIONS,
   SALARY_PRESETS,
   WORKING_MODEL_OPTIONS,
   parseSalaryPresetValue,
   formatShortSalaryLabel,
+  formatJobDistanceMeta,
   buildGoogleMapsDirectionsUrl,
   clusterJobsByLocation,
   type JobLocationCluster,
@@ -137,16 +150,32 @@ function buildJobActionsHtml(
   origin?: { lat: number; lon: number } | null,
 ): string {
   const safeJobId = encodeURIComponent(String(jobId));
+  const escapedJobIdAttr = escapeHtml(String(jobId));
   const safeDirectionsUrl = escapeHtml(buildGoogleMapsDirectionsUrl(jobLat, jobLon, origin));
 
   return `
-    <div style="display: flex; align-items: center; gap: 6px; margin-top: 8px;">
-      <a href="${safeDirectionsUrl}" target="_blank" rel="noopener noreferrer" style="
+    <div style="display: flex; align-items: center; gap: 5px; margin-top: 8px;">
+      <button type="button" data-route-job-id="${escapedJobIdAttr}" style="
         flex: 1;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 4px;
+        padding: 6px 8px;
+        background: #EFF6FF;
+        color: #1D4ED8;
+        border: 1px solid #BFDBFE;
+        font-size: 11px;
+        font-weight: 700;
+        border-radius: 8px;
+        cursor: pointer;
+      ">
+        Xem đường đi
+      </button>
+      <a href="${safeDirectionsUrl}" target="_blank" rel="noopener noreferrer" style="
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         padding: 6px 8px;
         background: #F8FAFC;
         color: #0F172A;
@@ -156,14 +185,13 @@ function buildJobActionsHtml(
         border-radius: 8px;
         text-decoration: none;
       ">
-        Chỉ đường
+        Google Maps
       </a>
       <a href="/jobs/${safeJobId}" target="_blank" rel="noopener noreferrer" style="
-        flex: 1;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        padding: 6px 10px;
+        padding: 6px 8px;
         background: #2563EB;
         color: white;
         font-size: 11px;
@@ -181,7 +209,8 @@ function buildClusterPopupHtml(
   cluster: JobLocationCluster<JobItem>,
   origin?: { lat: number; lon: number } | null,
 ): string {
-  const distLabel = cluster.distanceKm != null ? `${cluster.distanceKm} km (chim bay)` : 'Gần bạn';
+  const distMeta = formatJobDistanceMeta(cluster);
+  const distLabel = distMeta.badgeLabel;
 
   if (cluster.jobs.length === 1) {
     const job = cluster.jobs[0];
@@ -287,6 +316,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
   const locationDropdownRef = useRef<HTMLDivElement>(null);
 
   const [radiusKm, setRadiusKm] = useState<number>(10);
+  const [travelMode, setTravelMode] = useState<MapTravelMode>('bike');
   const [searchKeyword, setSearchKeyword] = useState<string>('');
   const [debouncedKeyword, setDebouncedKeyword] = useState<string>('');
   const [filterLevel, setFilterLevel] = useState<string>('');
@@ -296,6 +326,11 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
 
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [totalJobs, setTotalJobs] = useState<number>(0);
+  const [routingMeta, setRoutingMeta] = useState<MapRoutingMeta | null>(null);
+  const [selectedRoute, setSelectedRoute] = useState<MapRouteResponse | null>(null);
+  const [routeTargetJob, setRouteTargetJob] = useState<JobItem | null>(null);
+  const [isLoadingRoute, setIsLoadingRoute] = useState<boolean>(false);
+  const [routeErrorNotice, setRouteErrorNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
@@ -304,6 +339,14 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
   const mapInstanceRef = useRef<L.Map | null>(null);
   const userMarkerRef = useRef<L.Marker | null>(null);
   const radiusCircleRef = useRef<L.Circle | null>(null);
+  const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const routeAbortRef = useRef<AbortController | null>(null);
+  const routeCacheRef = useRef<Map<string, MapRouteResponse>>(new Map());
+  const jobsRef = useRef<JobItem[]>(jobs);
+  jobsRef.current = jobs;
+  const loadRouteForJobRef = useRef<
+    ((job: JobItem, modeOverride?: MapTravelMode) => Promise<void>) | null
+  >(null);
   const jobMarkersRef = useRef<
     Map<
       string,
@@ -575,6 +618,18 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
         locationSearchAbortRef.current.abort();
         locationSearchAbortRef.current = null;
       }
+      routeAbortRef.current?.abort();
+      routeAbortRef.current = null;
+      routeCacheRef.current.clear();
+      if (routeLayerRef.current) {
+        routeLayerRef.current.remove();
+        routeLayerRef.current = null;
+      }
+      setSelectedRoute(null);
+      setRouteTargetJob(null);
+      setRoutingMeta(null);
+      setRouteErrorNotice(null);
+      setIsLoadingRoute(false);
       setLocationStatus('locating');
       setCurrentCoords(null);
       setUserLocationName('');
@@ -602,6 +657,159 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     void requestLocation(false);
   }, [isOpen, requestLocation]);
 
+  const clearActiveRoute = useCallback(() => {
+    routeAbortRef.current?.abort();
+    routeAbortRef.current = null;
+    if (routeLayerRef.current) {
+      routeLayerRef.current.remove();
+      routeLayerRef.current = null;
+    }
+    setSelectedRoute(null);
+    setRouteTargetJob(null);
+    setRouteErrorNotice(null);
+    setIsLoadingRoute(false);
+  }, []);
+
+  const drawRoutePolyline = useCallback((route: MapRouteResponse) => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (routeLayerRef.current) {
+      routeLayerRef.current.remove();
+      routeLayerRef.current = null;
+    }
+
+    if (!Array.isArray(route.coordinates) || route.coordinates.length < 2) {
+      return;
+    }
+
+    const layerGroup = L.layerGroup();
+
+    if (route.provider !== 'straight_line') {
+      L.polyline(route.coordinates, {
+        color: '#FFFFFF',
+        weight: 8,
+        opacity: 0.92,
+        lineJoin: 'round',
+        lineCap: 'round',
+      }).addTo(layerGroup);
+
+      L.polyline(route.coordinates, {
+        color: '#2563EB',
+        weight: 5,
+        opacity: 0.96,
+        lineJoin: 'round',
+        lineCap: 'round',
+      }).addTo(layerGroup);
+    } else {
+      L.polyline(route.coordinates, {
+        color: '#D97706',
+        weight: 3.5,
+        opacity: 0.9,
+        dashArray: '8, 8',
+        lineCap: 'round',
+      }).addTo(layerGroup);
+    }
+
+    layerGroup.addTo(map);
+    routeLayerRef.current = layerGroup;
+
+    const bounds = L.latLngBounds(route.coordinates);
+    if (bounds.isValid()) {
+      map.fitBounds(bounds, { padding: [70, 70], maxZoom: 15, animate: true });
+    }
+  }, []);
+
+  const loadRouteForJob = useCallback(
+    async (job: JobItem, modeOverride?: MapTravelMode) => {
+      const origin = currentCoordsRef.current;
+      if (!origin || job.lat == null || job.lon == null) return;
+
+      const effectiveMode = modeOverride ?? travelMode;
+      const cacheKey = `${effectiveMode}:${origin.lat.toFixed(4)},${origin.lon.toFixed(4)}:${job.lat.toFixed(4)},${job.lon.toFixed(4)}`;
+
+      routeAbortRef.current?.abort();
+      setRouteTargetJob(job);
+      setRouteErrorNotice(null);
+
+      const cached = routeCacheRef.current.get(cacheKey);
+      if (cached) {
+        setSelectedRoute(cached);
+        setIsLoadingRoute(false);
+        drawRoutePolyline(cached);
+        return;
+      }
+
+      const controller = new AbortController();
+      routeAbortRef.current = controller;
+      setIsLoadingRoute(true);
+
+      try {
+        const route = await getMapRouteApi(
+          {
+            originLat: origin.lat,
+            originLon: origin.lon,
+            destLat: job.lat,
+            destLon: job.lon,
+            mode: effectiveMode,
+          },
+          accessToken,
+          controller.signal,
+        );
+
+        if (controller.signal.aborted) return;
+
+        if (!route.isFallback) {
+          routeCacheRef.current.set(cacheKey, route);
+        }
+        setSelectedRoute(route);
+        drawRoutePolyline(route);
+      } catch (err: any) {
+        if (controller.signal.aborted || err?.name === 'AbortError') return;
+        const straightFallback: MapRouteResponse = {
+          origin,
+          destination: { lat: job.lat, lon: job.lon },
+          mode: effectiveMode,
+          provider: 'straight_line',
+          distanceKm: job.distanceKm ?? 0,
+          roadDistanceKm: null,
+          durationMinutes: null,
+          coordinates: [
+            [origin.lat, origin.lon],
+            [job.lat, job.lon],
+          ],
+          isFallback: true,
+          fallbackReason:
+            'Không thể tải lộ trình thực tế lúc này, đang hiển thị đường nối trực tiếp.',
+        };
+        setSelectedRoute(straightFallback);
+        setRouteErrorNotice(straightFallback.fallbackReason || null);
+        drawRoutePolyline(straightFallback);
+      } finally {
+        if (routeAbortRef.current === controller) {
+          routeAbortRef.current = null;
+          setIsLoadingRoute(false);
+        }
+      }
+    },
+    [accessToken, drawRoutePolyline, travelMode],
+  );
+
+  loadRouteForJobRef.current = loadRouteForJob;
+
+  // Clear outdated route polyline whenever user moves search origin
+  useEffect(() => {
+    clearActiveRoute();
+  }, [currentCoords?.lat, currentCoords?.lon, clearActiveRoute]);
+
+  const handleTravelModeChange = (nextMode: MapTravelMode) => {
+    if (nextMode === travelMode) return;
+    setTravelMode(nextMode);
+    if (routeTargetJob) {
+      void loadRouteForJob(routeTargetJob, nextMode);
+    }
+  };
+
   // Fetch jobs by location when coordinates or filters change
   const fetchJobs = useCallback(async () => {
     if (!isOpen || !currentCoords) return;
@@ -618,6 +826,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
           level: filterLevel || undefined,
           workingModel: filterWorkingModel || undefined,
           ...salaryBounds,
+          mode: travelMode,
           limit: 50,
         },
         accessToken,
@@ -625,9 +834,11 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
 
       setJobs(res.result || []);
       setTotalJobs(res.meta?.total || 0);
+      setRoutingMeta(res.meta?.routing ?? null);
     } catch {
       setJobs([]);
       setTotalJobs(0);
+      setRoutingMeta(null);
     } finally {
       setIsLoading(false);
     }
@@ -639,6 +850,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     filterLevel,
     filterSalary,
     filterWorkingModel,
+    travelMode,
     accessToken,
   ]);
 
@@ -728,6 +940,28 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
         setMapZoom(map.getZoom());
       });
 
+      map.on('popupopen', (e: L.PopupEvent) => {
+        const popupEl = e.popup.getElement();
+        if (!popupEl) return;
+        popupEl.onclick = (ev: MouseEvent) => {
+          const target = (ev.target as HTMLElement | null)?.closest?.(
+            '[data-route-job-id]',
+          ) as HTMLElement | null;
+          if (!target) return;
+          const jobId = target.getAttribute('data-route-job-id');
+          if (!jobId) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const matchedJob = jobsRef.current.find(
+            (j) => String(j._id || (j as any).id) === jobId,
+          );
+          if (matchedJob) {
+            setActiveJobId(jobId);
+            void loadRouteForJobRef.current?.(matchedJob);
+          }
+        };
+      });
+
       setMapZoom(map.getZoom());
       mapInstanceRef.current = map;
     }
@@ -767,7 +1001,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     const showSalaryOnPin = mapZoomRef.current >= 14;
 
     clusters.forEach((cluster) => {
-      const distLabel = cluster.distanceKm != null ? `${cluster.distanceKm} km` : 'Gần bạn';
+      const distLabel = formatJobDistanceMeta(cluster).pinLabel;
       const primaryJob = cluster.jobs[0];
       const salaryLabel = formatShortSalaryLabel(primaryJob?.salary);
       const isClusterActive = cluster.jobs.some(
@@ -790,6 +1024,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
       marker.on('click', () => {
         const firstId = String(primaryJob._id || (primaryJob as any).id);
         setActiveJobId(firstId);
+        void loadRouteForJobRef.current?.(primaryJob);
       });
 
       jobMarkersRef.current.set(cluster.key, {
@@ -845,7 +1080,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     }
   };
 
-  // Handle card click: center map on job cluster
+  // Handle card click: center map on job cluster and load real road route
   const handleCardClick = (job: JobItem) => {
     const jobId = String(job._id || (job as any).id);
     setActiveJobId(jobId);
@@ -858,6 +1093,7 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
           entry.marker.openPopup();
         }
       }
+      void loadRouteForJob(job);
     }
     if (onSelectJob) {
       onSelectJob(job);
@@ -1070,6 +1306,38 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
               ))}
             </div>
 
+            {/* Travel Mode Switcher (Xe máy / Ô tô) */}
+            <div
+              role="group"
+              aria-label="Phương tiện di chuyển"
+              className="flex items-center gap-1 bg-white dark:bg-slate-800 p-0.5 rounded-xl border border-slate-200 dark:border-slate-700"
+            >
+              <button
+                type="button"
+                onClick={() => handleTravelModeChange('bike')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  travelMode === 'bike'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+              >
+                <Bike className="w-3.5 h-3.5" />
+                <span>Xe máy</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleTravelModeChange('car')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  travelMode === 'car'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                }`}
+              >
+                <Car className="w-3.5 h-3.5" />
+                <span>Ô tô</span>
+              </button>
+            </div>
+
             {hasActiveMapFilters && (
               <button
                 type="button"
@@ -1212,8 +1480,10 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                     )}
                   </h3>
                 </div>
-                <span className="text-[10px] font-semibold text-slate-400">
-                  Gần nhất trước
+                <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  {routingMeta?.provider === 'straight_line'
+                    ? 'Đường chim bay'
+                    : `Đường bộ ngắn nhất (${travelMode === 'car' ? 'Ô tô' : 'Xe máy'})`}
                 </span>
               </div>
 
@@ -1287,44 +1557,77 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                           </div>
 
                           {/* Badges / Meta Info */}
-                          <div className="flex items-center flex-wrap gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">
-                            {/* Straight-line Distance Badge */}
-                            <span
-                              title="Khoảng cách đường chim bay tính theo tọa độ địa lý"
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800/60"
-                            >
-                              <Navigation className="w-3 h-3 text-blue-600 dark:text-blue-400 shrink-0" />
-                              <span>
-                                {job.distanceKm != null ? `${job.distanceKm} km (chim bay)` : 'Gần bạn'}
-                              </span>
-                            </span>
+                          {(() => {
+                            const distMeta = formatJobDistanceMeta(job);
+                            const tooltipText = distMeta.isStraightLine
+                              ? 'Khoảng cách đường chim bay tính theo tọa độ địa lý'
+                              : job.distanceKm != null
+                                ? `Đường bộ thực tế (~${travelMode === 'car' ? 'ô tô' : 'xe máy'}). Đường chim bay: ${job.distanceKm} km`
+                                : 'Khoảng cách đường bộ thực tế';
+                            return (
+                              <div className="flex items-center flex-wrap gap-1.5 mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-700/60">
+                                {/* Road / Fallback Distance Badge */}
+                                <span
+                                  title={tooltipText}
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold border ${
+                                    distMeta.isStraightLine
+                                      ? 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/60'
+                                      : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200/60 dark:border-blue-800/60'
+                                  }`}
+                                >
+                                  <Navigation className="w-3 h-3 shrink-0" />
+                                  <span>{distMeta.badgeLabel}</span>
+                                </span>
 
-                            {/* Salary Badge */}
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
-                              <DollarSign className="w-3 h-3 text-emerald-600 shrink-0" />
-                              <span>{salaryFormatted}</span>
-                            </span>
+                                {/* Salary Badge */}
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/60">
+                                  <DollarSign className="w-3 h-3 text-emerald-600 shrink-0" />
+                                  <span>{salaryFormatted}</span>
+                                </span>
 
-                            {/* Working Model Badge */}
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                              <Briefcase className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                              <span className="truncate max-w-[80px]">{job.workingModel || 'Onsite'}</span>
-                            </span>
-                          </div>
+                                {/* Working Model Badge */}
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-medium bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                  <Briefcase className="w-2.5 h-2.5 text-slate-400 shrink-0" />
+                                  <span className="truncate max-w-[80px]">{job.workingModel || 'Onsite'}</span>
+                                </span>
+                              </div>
+                            );
+                          })()}
 
                           {/* Bottom Actions Row */}
                           <div className="mt-2.5 flex items-center justify-between gap-2 pt-1">
                             {job.lat != null && job.lon != null ? (
-                              <a
-                                href={buildGoogleMapsDirectionsUrl(job.lat, job.lon, currentCoords)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={(e) => e.stopPropagation()}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/70 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors"
-                              >
-                                <ExternalLink className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                                <span>Chỉ đường</span>
-                              </a>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setActiveJobId(jobId);
+                                    if (job.lat != null && job.lon != null && mapInstanceRef.current) {
+                                      mapInstanceRef.current.panTo([job.lat, job.lon], {
+                                        animate: true,
+                                        duration: 0.4,
+                                      });
+                                    }
+                                    void loadRouteForJob(job);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/60 text-[11px] font-bold text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800 transition-colors cursor-pointer"
+                                >
+                                  <Route className="w-3 h-3" />
+                                  <span>Xem đường đi</span>
+                                </button>
+                                <a
+                                  href={buildGoogleMapsDirectionsUrl(job.lat, job.lon, currentCoords)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/70 dark:hover:bg-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition-colors"
+                                  title="Mở chỉ đường chi tiết trên Google Maps"
+                                >
+                                  <ExternalLink className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                                  <span>Google Maps</span>
+                                </a>
+                              </div>
                             ) : (
                               <span className="text-[10px] text-slate-400">Xem vị trí map</span>
                             )}
@@ -1364,7 +1667,135 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                     <span>{locationAccuracyNotice}</span>
                   </div>
                 )}
+                {routingMeta?.isFallback && routingMeta?.fallbackReason && (
+                  <div className="max-w-md px-3.5 py-2 rounded-2xl bg-amber-50/95 dark:bg-amber-950/90 backdrop-blur-md shadow-md border border-amber-200 dark:border-amber-800 text-[11px] font-medium text-amber-800 dark:text-amber-200 flex items-center gap-2 pointer-events-auto">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <span>{routingMeta.fallbackReason}</span>
+                  </div>
+                )}
               </div>
+
+              {/* Floating Active Route Summary Banner */}
+              {(isLoadingRoute || routeTargetJob) && (
+                <div className="absolute bottom-4 left-4 right-16 sm:right-auto sm:min-w-[340px] sm:max-w-md z-20 pointer-events-auto">
+                  <div className="rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl border border-slate-200/90 dark:border-slate-700 p-3.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                          <Route className="w-3.5 h-3.5 shrink-0" />
+                          <span>Lộ trình đi làm dự kiến</span>
+                        </div>
+                        {routeTargetJob && (
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                            {routeTargetJob.name}
+                            {routeTargetJob.company?.name
+                              ? ` — ${routeTargetJob.company.name}`
+                              : ''}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={clearActiveRoute}
+                        aria-label="Đóng lộ trình đang vẽ"
+                        className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {isLoadingRoute ? (
+                      <div className="mt-2.5 flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                        <span>Đang tính tuyến đường ngắn nhất...</span>
+                      </div>
+                    ) : selectedRoute ? (
+                      <div className="mt-2.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+                            {selectedRoute.roadDistanceKm != null ? (
+                              <>
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
+                                  <Navigation className="w-3 h-3" />
+                                  {selectedRoute.roadDistanceKm} km
+                                </span>
+                                {selectedRoute.durationMinutes != null && (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800">
+                                    <Clock className="w-3 h-3" />
+                                    ~{selectedRoute.durationMinutes} phút
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800">
+                                {selectedRoute.distanceKm} km (chim bay)
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                            <button
+                              type="button"
+                              onClick={() => handleTravelModeChange('bike')}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                                travelMode === 'bike'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              <Bike className="w-3 h-3" />
+                              <span>Xe máy</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleTravelModeChange('car')}
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                                travelMode === 'car'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              <Car className="w-3 h-3" />
+                              <span>Ô tô</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        {(routeErrorNotice || selectedRoute.fallbackReason) && (
+                          <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
+                            {routeErrorNotice || selectedRoute.fallbackReason}
+                          </p>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+                          <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {selectedRoute.provider === 'goong'
+                              ? 'Nguồn lộ trình: Goong Maps'
+                              : selectedRoute.provider === 'osrm'
+                                ? 'Nguồn lộ trình: OSRM'
+                                : 'Đường nối trực tiếp'}
+                          </span>
+                          {routeTargetJob?.lat != null && routeTargetJob?.lon != null && (
+                            <a
+                              href={buildGoogleMapsDirectionsUrl(
+                                routeTargetJob.lat,
+                                routeTargetJob.lon,
+                                currentCoords,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-[11px] font-bold text-white transition-colors"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>Mở Google Maps</span>
+                            </a>
+                          )}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

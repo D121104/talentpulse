@@ -33,7 +33,7 @@ function AnimatedStatValue({
 
   return (
     <span className="text-2xl sm:text-3xl font-extrabold text-primary tracking-tight tabular-nums">
-      {animated.toLocaleString(locale)}
+      {animated.toLocaleString(locale)}+
     </span>
   );
 }

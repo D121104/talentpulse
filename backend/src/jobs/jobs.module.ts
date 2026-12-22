@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BullModule } from '@nestjs/bull';
 import { JobsService } from './jobs.service';
 import { JobsController } from './jobs.controller';
+import { MapRoutingService } from './map-routing.service';
 import { Job } from './entities/job.entity';
 import { JobApplicantView } from './entities/job-applicant-view.entity';
 import { Company } from 'src/companies/entities/company.entity';
@@ -49,7 +50,7 @@ import { ModerationModule } from 'src/moderation/moderation.module';
     JwtModule.register({}),
   ],
   controllers: [JobsController],
-  providers: [JobsService],
-  exports: [JobsService, JobsModule],
+  providers: [JobsService, MapRoutingService],
+  exports: [JobsService, MapRoutingService, JobsModule],
 })
 export class JobsModule {}

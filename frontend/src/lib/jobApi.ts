@@ -39,6 +39,33 @@ export interface JobItem {
   lat?: number;
   lon?: number;
   distanceKm?: number;
+  roadDistanceKm?: number | null;
+  durationMinutes?: number | null;
+  travelMode?: MapTravelMode;
+  routingProvider?: MapRoutingProvider;
+}
+
+export type MapTravelMode = 'bike' | 'car';
+export type MapRoutingProvider = 'goong' | 'osrm' | 'straight_line';
+
+export interface MapRoutingMeta {
+  mode: MapTravelMode;
+  provider: MapRoutingProvider;
+  isFallback: boolean;
+  fallbackReason?: string;
+}
+
+export interface MapRouteResponse {
+  origin: { lat: number; lon: number };
+  destination: { lat: number; lon: number };
+  mode: MapTravelMode;
+  provider: MapRoutingProvider;
+  distanceKm: number;
+  roadDistanceKm: number | null;
+  durationMinutes: number | null;
+  coordinates: [number, number][];
+  isFallback: boolean;
+  fallbackReason?: string;
 }
 
 export interface RecommendedCvSource {
@@ -105,6 +132,7 @@ export interface SearchJobsResponse {
     pageSize: number;
     pages: number;
     total: number;
+    routing?: MapRoutingMeta;
   };
   result: JobItem[];
 }
@@ -597,6 +625,7 @@ export interface SearchJobsByLocationParams {
   minSalary?: number;
   maxSalary?: number;
   negotiable?: boolean;
+  mode?: MapTravelMode;
   page?: number;
   limit?: number;
 }
@@ -619,11 +648,37 @@ export async function searchJobsByLocationApi(
   if (params.negotiable !== undefined) {
     query.set('negotiable', params.negotiable ? 'true' : 'false');
   }
+  if (params.mode) query.set('mode', params.mode);
   if (params.page) query.set('page', String(params.page));
   if (params.limit) query.set('limit', String(params.limit));
 
   return apiRequest<SearchJobsResponse>(`/jobs/map-search?${query.toString()}`, {
     accessToken,
+  });
+}
+
+export async function getMapRouteApi(
+  params: {
+    originLat: number;
+    originLon: number;
+    destLat: number;
+    destLon: number;
+    mode?: MapTravelMode;
+  },
+  accessToken?: string | null,
+  signal?: AbortSignal,
+): Promise<MapRouteResponse> {
+  const query = new URLSearchParams({
+    originLat: String(params.originLat),
+    originLon: String(params.originLon),
+    destLat: String(params.destLat),
+    destLon: String(params.destLon),
+    mode: params.mode || 'bike',
+  });
+
+  return apiRequest<MapRouteResponse>(`/jobs/map-route?${query.toString()}`, {
+    accessToken,
+    signal,
   });
 }
 

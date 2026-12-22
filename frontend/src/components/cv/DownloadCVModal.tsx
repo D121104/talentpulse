@@ -31,19 +31,12 @@ export function DownloadCVModal({
   const isVerified = user?.isVerified ?? false;
   const isPremium = isUserPremium || Boolean(user?.isPremium);
 
-  const freeWaitSeconds = isVerified ? 3 : 5;
   const premiumWaitSeconds = 1;
 
   if (!isOpen || !cv) return null;
 
   const handleDownloadFree = async () => {
     setDownloadingType('free');
-    setCountdown(freeWaitSeconds);
-
-    for (let i = freeWaitSeconds; i > 0; i--) {
-      setCountdown(i);
-      await new Promise((r) => setTimeout(r, 1000));
-    }
 
     try {
       await onDownload(cv, false);
@@ -200,7 +193,7 @@ export function DownloadCVModal({
                       ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20'
                       : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700'
                   }`}>
-                    {isVerified ? 'Đã Xác Thực 🛡️ (3s)' : 'Thường (5s)'}
+                    {isVerified ? 'Đã Xác Thực' : 'Thường'}
                   </span>
                 </div>
 
@@ -217,7 +210,7 @@ export function DownloadCVModal({
                     <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 font-medium">
                       <Clock className="h-3.5 w-3.5" />
                       <span>
-                        Thời gian chờ kết xuất: <strong>{freeWaitSeconds}s</strong>
+                        Xuất PDF tiêu chuẩn: <strong>Tải ngay</strong>
                       </span>
                     </div>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-0.5">
@@ -237,12 +230,12 @@ export function DownloadCVModal({
                   {downloadingType === 'free' ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Đang kết xuất PDF ({countdown}s)...</span>
+                      <span>Đang kết xuất PDF...</span>
                     </>
                   ) : (
                     <>
                       <Download className="h-4 w-4" />
-                      <span>Tải Miễn Phí ({freeWaitSeconds}s)</span>
+                      <span>Tải Miễn Phí</span>
                     </>
                   )}
                 </button>

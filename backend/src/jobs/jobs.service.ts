@@ -47,6 +47,14 @@ import {
   normalizeSkillKey,
   scoreJobForCandidate,
 } from './job-recommendation.utils';
+import {
+  calculateHaversineKm,
+  MapDistanceMatrixMeta,
+  MapRouteResult,
+  MapRoutingService,
+  MapTravelMode,
+  normalizeTravelMode,
+} from './map-routing.service';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import {
   NotificationTargetType,
@@ -200,6 +208,9 @@ export class JobsService {
     @Optional()
     @InjectRepository(User)
     private readonly userRepo?: Repository<User>,
+
+    @Optional()
+    private readonly mapRoutingService?: MapRoutingService,
   ) {}
 
   private async enqueueJobSync(
@@ -2146,6 +2157,7 @@ export class JobsService {
       minSalary?: number;
       maxSalary?: number;
       negotiable?: boolean;
+      mode?: MapTravelMode;
       page?: number;
       limit?: number;
     },
@@ -2170,6 +2182,7 @@ export class JobsService {
 
     const radiusKm = Math.min(200, Math.max(1, Number(params.radiusKm) || 10));
     const radiusMeters = radiusKm * 1000;
+    const normalizedMode = normalizeTravelMode(params.mode);
     const page = Math.max(1, Number(params.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(params.limit) || 30));
     const skip = (page - 1) * limit;
@@ -2234,6 +2247,35 @@ export class JobsService {
 
     const total = await qb.getCount();
 
+    if (total === 0) {
+      const routing: MapDistanceMatrixMeta = {
+        mode: normalizedMode,
+        provider:
+          this.mapRoutingService?.getDefaultProvider() ?? 'straight_line',
+        isFallback: !this.mapRoutingService,
+      };
+      return {
+        meta: {
+          current: page,
+          pageSize: limit,
+          pages: 1,
+          total: 0,
+          routing,
+        },
+        result: [],
+      };
+    }
+
+    // Two-stage coarse-to-fine: fetch a bounded nearest PostGIS pool so road sorting
+    // can promote nearby jobs that have shorter road routes than straight-line neighbors.
+    const canReorderByRoad = Boolean(
+      this.mapRoutingService && skip + limit <= 100,
+    );
+    const fetchOffset = canReorderByRoad ? 0 : skip;
+    const fetchLimit = canReorderByRoad
+      ? Math.min(100, Math.max(skip + limit, Math.min(total, 60)))
+      : limit;
+
     qb.addSelect(
       `ST_Distance(
         COALESCE(job."locationPoint", "canonicalCompany"."location")::geography,
@@ -2244,14 +2286,15 @@ export class JobsService {
       .addSelect('COALESCE(job.lat, "canonicalCompany".lat)', 'effective_lat')
       .addSelect('COALESCE(job.lon, "canonicalCompany".lon)', 'effective_lon')
       .orderBy('distance_km', 'ASC')
-      .offset(skip)
-      .limit(limit);
+      .offset(fetchOffset)
+      .limit(fetchLimit);
 
     const rawAndEntities = await qb.getRawAndEntities();
 
-    const result = rawAndEntities.entities.map((job, index) => {
+    const poolItems = rawAndEntities.entities.map((job, index) => {
       const raw = rawAndEntities.raw[index];
-      const dist = raw?.distance_km != null ? parseFloat(raw.distance_km) : null;
+      const dist =
+        raw?.distance_km != null ? parseFloat(raw.distance_km) : null;
       const effectiveLat =
         raw?.effective_lat != null ? parseFloat(raw.effective_lat) : job.lat;
       const effectiveLon =
@@ -2265,14 +2308,152 @@ export class JobsService {
       };
     });
 
+    let routingMeta: MapDistanceMatrixMeta = {
+      mode: normalizedMode,
+      provider: 'straight_line',
+      isFallback: true,
+    };
+
+    let enrichedItems = poolItems.map((item) => ({
+      ...item,
+      roadDistanceKm: null as number | null,
+      durationMinutes: null as number | null,
+      travelMode: normalizedMode,
+      routingProvider: 'straight_line' as MapDistanceMatrixMeta['provider'],
+    }));
+
+    if (this.mapRoutingService && poolItems.length > 0) {
+      const destinations = poolItems
+        .filter(
+          (item) =>
+            item.lat != null &&
+            item.lon != null &&
+            Number.isFinite(Number(item.lat)) &&
+            Number.isFinite(Number(item.lon)),
+        )
+        .map((item) => ({
+          key: String(item._id),
+          lat: Number(item.lat),
+          lon: Number(item.lon),
+        }));
+
+      const matrixResult = await this.mapRoutingService.getDistanceMatrix(
+        { lat: params.lat, lon: params.lon },
+        destinations,
+        normalizedMode,
+      );
+      routingMeta = matrixResult.meta;
+
+      enrichedItems = poolItems.map((item) => {
+        const match = matrixResult.items.get(String(item._id));
+        return {
+          ...item,
+          roadDistanceKm: match?.roadDistanceKm ?? null,
+          durationMinutes: match?.durationMinutes ?? null,
+          travelMode: normalizedMode,
+          routingProvider: match?.provider ?? matrixResult.meta.provider,
+        };
+      });
+
+      if (canReorderByRoad) {
+        enrichedItems.sort((a, b) => {
+          const aPrimary =
+            a.roadDistanceKm ?? a.distanceKm ?? Number.POSITIVE_INFINITY;
+          const bPrimary =
+            b.roadDistanceKm ?? b.distanceKm ?? Number.POSITIVE_INFINITY;
+          if (aPrimary !== bPrimary) {
+            return aPrimary - bPrimary;
+          }
+          return (
+            (a.distanceKm ?? Number.POSITIVE_INFINITY) -
+            (b.distanceKm ?? Number.POSITIVE_INFINITY)
+          );
+        });
+      }
+    }
+
+    const result = canReorderByRoad
+      ? enrichedItems.slice(skip, skip + limit)
+      : enrichedItems;
+
     return {
       meta: {
         current: page,
         pageSize: limit,
         pages: Math.ceil(total / limit) || 1,
         total,
+        routing: routingMeta,
       },
       result,
+    };
+  }
+
+  async getMapRoute(
+    params: {
+      originLat: number;
+      originLon: number;
+      destLat: number;
+      destLon: number;
+      mode?: MapTravelMode;
+    },
+    user?: IUser,
+  ): Promise<MapRouteResult> {
+    if (user && !this.usersService.isCandidatePremium(user)) {
+      throw new ForbiddenException(
+        'Chức năng tìm việc làm theo bản đồ chỉ dành riêng cho tài khoản Ứng viên Premium.',
+      );
+    }
+
+    const coords = [
+      params.originLat,
+      params.originLon,
+      params.destLat,
+      params.destLon,
+    ];
+    if (
+      coords.some((val) => !Number.isFinite(val)) ||
+      params.originLat < -90 ||
+      params.originLat > 90 ||
+      params.destLat < -90 ||
+      params.destLat > 90 ||
+      params.originLon < -180 ||
+      params.originLon > 180 ||
+      params.destLon < -180 ||
+      params.destLon > 180
+    ) {
+      throw new BadRequestException(
+        'Tọa độ điểm đi hoặc điểm đến không hợp lệ',
+      );
+    }
+
+    const normalizedMode = normalizeTravelMode(params.mode);
+    const origin = { lat: params.originLat, lon: params.originLon };
+    const destination = { lat: params.destLat, lon: params.destLon };
+
+    if (this.mapRoutingService) {
+      return this.mapRoutingService.getRoute(
+        origin,
+        destination,
+        normalizedMode,
+      );
+    }
+
+    const straightKm = calculateHaversineKm(origin, destination);
+    return {
+      origin,
+      destination,
+      mode: normalizedMode,
+      provider: 'straight_line',
+      distanceKm: straightKm,
+      roadDistanceKm: null,
+      durationMinutes: null,
+      coordinates: [
+        [origin.lat, origin.lon],
+        [destination.lat, destination.lon],
+      ],
+      isFallback: true,
+      fallbackReason:
+        'Dịch vụ tính lộ trình hiện chưa sẵn sàng, đang hiển thị đường nối trực tiếp.',
     };
   }
 }

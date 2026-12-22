@@ -172,11 +172,59 @@ export interface JobLocationCluster<T> {
   lat: number;
   lon: number;
   distanceKm: number | null;
+  roadDistanceKm: number | null;
+  durationMinutes: number | null;
   jobs: T[];
 }
 
+export function formatJobDistanceMeta(job: {
+  roadDistanceKm?: number | null;
+  durationMinutes?: number | null;
+  distanceKm?: number | null;
+}): {
+  pinLabel: string;
+  badgeLabel: string;
+  etaLabel: string | null;
+  isStraightLine: boolean;
+} {
+  if (job.roadDistanceKm != null && Number.isFinite(job.roadDistanceKm)) {
+    const etaLabel =
+      job.durationMinutes != null && Number.isFinite(job.durationMinutes)
+        ? `~${job.durationMinutes} phút`
+        : null;
+    return {
+      pinLabel: `${job.roadDistanceKm} km`,
+      badgeLabel: etaLabel ? `${job.roadDistanceKm} km · ${etaLabel}` : `${job.roadDistanceKm} km`,
+      etaLabel,
+      isStraightLine: false,
+    };
+  }
+
+  if (job.distanceKm != null && Number.isFinite(job.distanceKm)) {
+    return {
+      pinLabel: `${job.distanceKm} km`,
+      badgeLabel: `${job.distanceKm} km (chim bay)`,
+      etaLabel: null,
+      isStraightLine: true,
+    };
+  }
+
+  return {
+    pinLabel: 'Gần bạn',
+    badgeLabel: 'Gần bạn',
+    etaLabel: null,
+    isStraightLine: true,
+  };
+}
+
 export function clusterJobsByLocation<
-  T extends { lat?: number | null; lon?: number | null; distanceKm?: number | null },
+  T extends {
+    lat?: number | null;
+    lon?: number | null;
+    distanceKm?: number | null;
+    roadDistanceKm?: number | null;
+    durationMinutes?: number | null;
+  },
 >(jobs: T[]): JobLocationCluster<T>[] {
   const map = new Map<string, JobLocationCluster<T>>();
 
@@ -195,12 +243,21 @@ export function clusterJobsByLocation<
       ) {
         existing.distanceKm = job.distanceKm;
       }
+      if (
+        job.roadDistanceKm != null &&
+        (existing.roadDistanceKm == null || job.roadDistanceKm < existing.roadDistanceKm)
+      ) {
+        existing.roadDistanceKm = job.roadDistanceKm;
+        existing.durationMinutes = job.durationMinutes ?? existing.durationMinutes;
+      }
     } else {
       map.set(key, {
         key,
         lat: job.lat,
         lon: job.lon,
         distanceKm: job.distanceKm ?? null,
+        roadDistanceKm: job.roadDistanceKm ?? null,
+        durationMinutes: job.durationMinutes ?? null,
         jobs: [job],
       });
     }
