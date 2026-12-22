@@ -287,6 +287,7 @@ def log_ai_provider_failure(
 
 def log_ai_agent_validation_failure(
     *,
+    capability: Literal["rag_chat", "cv_generation"] = "rag_chat",
     stage: Literal["capability_output", "final_output", "repair_output", "repair_decision"],
     request_id: UUID | str | None = None,
     trace_id: UUID | str | None = None,
@@ -296,15 +297,15 @@ def log_ai_agent_validation_failure(
 ) -> None:
     """Record schema/contract rejection paths without model values or prompt content."""
     try:
-        if stage not in _AGENT_VALIDATION_STAGES:
+        if capability not in {"rag_chat", "cv_generation"} or stage not in _AGENT_VALIDATION_STAGES:
             return
+        max_attempt_index = _MAX_ATTEMPT_INDEX[capability]
         if attempt_index is not None and (
-            type(attempt_index) is not int
-            or not 1 <= attempt_index <= _MAX_ATTEMPT_INDEX["rag_chat"]
+            type(attempt_index) is not int or not 1 <= attempt_index <= max_attempt_index
         ):
             return
         event = (
-            "ai_agent_validation_failure capability=rag_chat"
+            f"ai_agent_validation_failure capability={capability}"
             f" stage={stage} attempt_index={attempt_index if attempt_index is not None else 'none'}"
             f" request_id={_validated_uuid(request_id)} trace_id={_validated_uuid(trace_id)}"
             f" validation_errors={_validated_validation_summary(validation_errors)}"

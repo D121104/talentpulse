@@ -103,6 +103,23 @@ def _has_target_job(request: CvDraftRequest) -> bool:
     )
 
 
+def _log_validation_failure(
+    request: CvDraftRequest,
+    *,
+    stage: str,
+    reason: str,
+) -> None:
+    _LOGGER.error(
+        "cv_generation_validation_failure request_id=%s trace_id=%s operation_attempt_id=%s "
+        "stage=%s reason=%s",
+        request.identity.request_id,
+        request.identity.trace_id,
+        request.identity.operation_attempt_id,
+        stage,
+        reason,
+    )
+
+
 def _validate_source_indices(content: CvGenerationContent, request: CvDraftRequest) -> None:
     collections = (
         (content.education, request.candidate.education, "education"),
@@ -119,6 +136,11 @@ def _validate_source_indices(content: CvGenerationContent, request: CvDraftReque
             or any(index >= len(sources) for index in indices)
             or (section in {"experience", "projects"} and len(indices) > 3)
         ):
+            _log_validation_failure(
+                request,
+                stage="source_indices",
+                reason=f"{section}_source_index_invalid",
+            )
             raise ServiceError(
                 "cv_generation_output_invalid",
                 "The generated CV contains a source index that does not match the profile.",
@@ -132,6 +154,11 @@ def _validate_source_indices(content: CvGenerationContent, request: CvDraftReque
     if len(candidate_skill_indices) != len(set(candidate_skill_indices)) or any(
         index < 0 or index >= len(request.candidate.skills) for index in candidate_skill_indices
     ):
+        _log_validation_failure(
+            request,
+            stage="source_indices",
+            reason="candidate_skill_source_index_invalid",
+        )
         raise ServiceError(
             "cv_generation_output_invalid",
             "The generated CV contains a skill source index that does not match the profile.",
@@ -142,6 +169,11 @@ def _validate_source_indices(content: CvGenerationContent, request: CvDraftReque
         or any(index < 0 or index >= len(job_skills) for index in mapped_job_skill_indices)
         or (bool(job_skills) and any(not group.job_skill_indices for group in content.skills))
     ):
+        _log_validation_failure(
+            request,
+            stage="source_indices",
+            reason="target_job_skill_mapping_invalid",
+        )
         raise ServiceError(
             "cv_generation_output_invalid",
             "The generated CV contains an invalid target-job skill mapping.",
@@ -264,6 +296,11 @@ def _review_metadata(
         omissions_by_path=[],
     )
     if not metadata.field_origins_by_path:
+        _log_validation_failure(
+            request,
+            stage="review_metadata",
+            reason="no_reviewable_content",
+        )
         raise ServiceError(
             "cv_generation_output_invalid",
             "The generated CV draft did not contain reviewable content.",

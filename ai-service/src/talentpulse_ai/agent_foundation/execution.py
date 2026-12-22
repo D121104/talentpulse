@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from threading import Event
 from time import monotonic
 from typing import Protocol
+from uuid import UUID
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -314,9 +315,17 @@ def build_agent_graph(
         except (ValidationError, TypeError, ValueError) as exc:
             authorized_request = request.authorized_context.get("rag_request")
             identity = getattr(authorized_request, "identity", None)
+            request_id = getattr(identity, "request_id", None)
+            if not isinstance(request_id, (str, UUID)):
+                request_id = request.authorized_context.get("request_id")
+            if not isinstance(request_id, (str, UUID)):
+                request_id = None
             log_ai_agent_validation_failure(
+                capability=(
+                    "cv_generation" if request.capability_id == "cv_generation" else "rag_chat"
+                ),
                 stage="capability_output",
-                request_id=getattr(identity, "request_id", None),
+                request_id=request_id,
                 trace_id=request.correlation_id,
                 attempt_index=state.get("model_call_count", 0),
                 validation_errors=(

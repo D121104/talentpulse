@@ -278,6 +278,44 @@ def test_agent_rejects_output_with_unknown_source_index() -> None:
         CvGenerationAgent(model).generate_with_review(cv_request())
 
 
+def test_source_index_failure_logs_safe_reason_without_cv_content(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    request = cv_request()
+    output = structured_content(experience_index=7)
+    output["title"] = "PRIVATE_GENERATED_CV_SENTINEL"
+    model = StructuredModel(output)
+
+    with pytest.raises(ServiceError, match="source index"):
+        CvGenerationAgent(model).generate_with_review(request)
+
+    logs = "\n".join(record.getMessage() for record in caplog.records)
+    assert "cv_generation_validation_failure" in logs
+    assert "stage=source_indices" in logs
+    assert "reason=experience_source_index_invalid" in logs
+    assert f"request_id={request.identity.request_id}" in logs
+    assert "PRIVATE_GENERATED_CV_SENTINEL" not in logs
+
+
+def test_model_schema_failure_logs_cv_capability_and_safe_validation_path(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    request = cv_request()
+    output = structured_content()
+    output["private_note"] = "PRIVATE_GENERATED_CV_SENTINEL"
+    model = StructuredModel(output)
+
+    with pytest.raises(ServiceError, match="could not be validated"):
+        CvGenerationAgent(model).generate_with_review(request)
+
+    logs = "\n".join(record.getMessage() for record in caplog.records)
+    assert "ai_agent_validation_failure capability=cv_generation" in logs
+    assert "stage=capability_output" in logs
+    assert f"request_id={request.identity.request_id}" in logs
+    assert "private_note" not in logs
+    assert "PRIVATE_GENERATED_CV_SENTINEL" not in logs
+
+
 def test_agent_treats_candidate_prompt_injection_as_untrusted_context() -> None:
     request = cv_request()
     injected_candidate = request.candidate.model_copy(
