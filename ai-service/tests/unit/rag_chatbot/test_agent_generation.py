@@ -101,6 +101,33 @@ def assert_safe(response, request, *, empty=False):
         )
 
 
+def test_job_search_agent_repairs_more_than_five_recommendations(agent_module):
+    jobs = [{**job(), "title": f"Backend role {rank}"} for rank in range(1, 11)]
+    request = generate_request(
+        jobs=jobs,
+        evidence=[
+            {"job_id": item["job_id"], "rank": rank, "score": 0.9, "citation_key": f"job-{rank}"}
+            for rank, item in enumerate(jobs, start=1)
+        ],
+    )
+    model = ScriptedModel(
+        *(
+            {
+                "answer_blocks": [
+                    {"kind": "INFERENCE", "text": ", ".join(item["title"] for item in selection)}
+                ]
+            }
+            for selection in (jobs[-6:], jobs[-5:])
+        )
+    )
+
+    response = agent_module.CareerChatAgent(model=model).generate(request)
+
+    assert len(model.prompts) == 2
+    assert "up to five most relevant jobs" in model.prompts[0]
+    assert response.referenced_job_ids == [item["job_id"] for item in jobs[-5:]]
+
+
 @pytest.mark.parametrize("filtered", [False, True], ids=["empty-index", "filtered-out"])
 def test_empty_evidence_is_no_evidence_not_provider_success(agent_module, filtered):
     request = generate_request()

@@ -44,6 +44,7 @@ from talentpulse_ai.modules.rag_chatbot.generation.generator import (
 from talentpulse_ai.modules.rag_chatbot.generation.locale import _effective_locale
 from talentpulse_ai.modules.rag_chatbot.generation.prompt_builder import (
     JOB_SEARCH_DISPOSITION_INSTRUCTIONS,
+    JOB_SEARCH_RECOMMENDATION_INSTRUCTIONS,
     ComparisonExplanation,
     render_repair_prompt,
 )
@@ -299,6 +300,9 @@ def build_agent_request(request: RagGenerateRequest) -> AgentRequest:
         mode=request.intent,
         job_search_disposition_instructions=(
             JOB_SEARCH_DISPOSITION_INSTRUCTIONS if request.intent == "JOB_SEARCH" else ""
+        ),
+        job_search_recommendation_instructions=(
+            JOB_SEARCH_RECOMMENDATION_INSTRUCTIONS if request.intent == "JOB_SEARCH" else ""
         ),
         context=encoded_context,
     )

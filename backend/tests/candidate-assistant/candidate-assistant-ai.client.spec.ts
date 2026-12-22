@@ -449,29 +449,26 @@ describe('CandidateAssistantAiServiceClient', () => {
     ).rejects.toMatchObject({ code: 'INVALID_RESPONSE' });
   });
 
-  it('accepts legitimate claims and references for multiple cited jobs', async () => {
+  it('keeps every active retrieved job in rank order, without adding stale evidence', async () => {
     const staleJobId = 'b8ed8421-09b7-44e9-a478-917638b4ac31';
+    const otherJobs = Array.from({ length: 17 }, (_, index) => ({
+      ...additionalJob,
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+    }));
+    const rankedJobs = [selectedJob, ...otherJobs, additionalJob];
+    const retrievedIds = [staleJobId, ...rankedJobs.map((job) => job.id)];
     const aiServiceClient = {
       classifyRagIntent: jest.fn().mockResolvedValue({ intent: 'JOB_SEARCH' }),
       retrieveRag: jest.fn().mockResolvedValue({
         request_id: requestIds.requestId,
         trace_id: requestIds.traceId,
-        job_ids: [staleJobId, selectedJob.id, additionalJob.id],
-        results: [
-          { job_id: staleJobId, rank: 1, score: 0.99, metadata: {} },
-          {
-            job_id: selectedJob.id,
-            rank: 2,
-            score: 0.95,
-            metadata: {},
-          },
-          {
-            job_id: additionalJob.id,
-            rank: 3,
-            score: 0.9,
-            metadata: {},
-          },
-        ],
+        job_ids: retrievedIds,
+        results: retrievedIds.map((job_id, index) => ({
+          job_id,
+          rank: index + 1,
+          score: 0.99 - index / 100,
+          metadata: {},
+        })),
         applied_filters: {},
         unsupported_filters: [],
       }),
@@ -515,7 +512,7 @@ describe('CandidateAssistantAiServiceClient', () => {
       aiServiceClient as any,
     );
 
-    const loadJobs = jest.fn().mockResolvedValue([additionalJob, selectedJob]);
+    const loadJobs = jest.fn().mockResolvedValue([...rankedJobs].reverse());
     const request = {
       ...requestIds,
       message: 'Find backend and frontend jobs',
@@ -527,16 +524,15 @@ describe('CandidateAssistantAiServiceClient', () => {
     const response = await client.generate(request);
 
     expect(loadJobs).toHaveBeenCalledTimes(1);
-    expect(loadJobs).toHaveBeenCalledWith([
-      staleJobId,
-      selectedJob.id,
-      additionalJob.id,
-    ]);
+    expect(loadJobs).toHaveBeenCalledWith(retrievedIds);
+    const payload = aiServiceClient.generateRag.mock.calls[0][0];
+    const activeIds = rankedJobs.map((job) => job.id);
     expect(
-      aiServiceClient.generateRag.mock.calls[0][0].canonical_active_job_context.map(
-        (job) => job.job_id,
-      ),
-    ).toEqual([selectedJob.id, additionalJob.id]);
+      payload.canonical_active_job_context.map((job) => job.job_id),
+    ).toEqual(activeIds);
+    expect(payload.retrieval_evidence.map((item) => item.job_id)).toEqual(
+      activeIds,
+    );
 
     expect(response.citations).toEqual([
       {

@@ -14,7 +14,7 @@ components:
     components: ["#embedding-provider-adapters", "#qdrant-vector-store", "#rag-chat-endpoints"]
     flows: [$candidate-assistant]
   rag-generation-service:
-    description: GenerationService validates claims and citations, repairs one invalid output, and uses deterministic fallback when generation fails.
+    description: GenerationService validates claims and citations, repairs one invalid output, and uses deterministic fallback when generation fails. Job search recommends up to five jobs from all verified retrieval candidates supplied by NestJS.
     paths: [generation/**]
     components: ["#llm-provider-adapters", "#career-chat-agent", "#rag-chat-endpoints"]
     flows: [$candidate-assistant]

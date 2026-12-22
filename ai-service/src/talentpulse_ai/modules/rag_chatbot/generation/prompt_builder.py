@@ -9,6 +9,7 @@ from pydantic import Field
 from talentpulse_ai.modules.rag_chatbot.generation.citations import retrieval_citation_jobs
 from talentpulse_ai.modules.rag_chatbot.generation.locale import OutputLocale, _effective_locale
 from talentpulse_ai.modules.rag_chatbot.schemas import (
+    MAX_JOB_RECOMMENDATIONS,
     AnswerBlock,
     CanonicalJobContext,
     JobSearchDisposition,
@@ -36,11 +37,14 @@ class JobSearchGroundingReview(StrictModel):
 
 class JobSearchExplanation(StrictModel):
     answer_blocks: Annotated[list[AnswerBlock], Field(min_length=1, max_length=8)]
-    selected_job_ids: Annotated[list[UuidValue], Field(max_length=3)]
+    selected_job_ids: Annotated[list[UuidValue], Field(max_length=MAX_JOB_RECOMMENDATIONS)]
     disposition: JobSearchDisposition | None = None
 
 
 class JobSearchProviderGeneration(ProviderGeneration):
+    referenced_job_ids: list[UuidValue] = Field(
+        default_factory=list, max_length=MAX_JOB_RECOMMENDATIONS
+    )
     disposition: JobSearchDisposition | None = None
 
 
@@ -67,8 +71,13 @@ _LANGUAGE_INSTRUCTIONS: Final[dict[OutputLocale, str]] = {
         "never dump technical identifiers into answer text."
     ),
 }
+JOB_SEARCH_RECOMMENDATION_INSTRUCTIONS: Final = (
+    "Recommend up to five most relevant jobs from the supplied evidence. "
+    "When fewer than five are relevant, return fewer rather than adding weak matches."
+)
 _JOB_SEARCH_INSTRUCTIONS: Final = (
     "For JOB_SEARCH, write a short natural answer recommending only relevant supplied jobs. "
+    f"{JOB_SEARCH_RECOMMENDATION_INSTRUCTIONS} "
     "Treat title, company_name, location, level, skills, salary amount/currency and dates as "
     "the complete available job facts. No description or requirements are supplied. Do not "
     "invent duties, benefits, training, experience thresholds, acceptance of fresh graduates "
@@ -88,8 +97,7 @@ _JOB_SEARCH_INSTRUCTIONS: Final = (
 _JOB_SEARCH_SELECTION_INSTRUCTIONS: Final = (
     "Application-controlled output contract: return ONLY answer_blocks, selected_job_ids, "
     "and optional disposition. "
-    "selected_job_ids is a selection of at most three exact job_id values from the supplied jobs. "
-    "Select up to three most relevant jobs actually discussed, not all context jobs. "
+    "Select at most five exact job_id values, and include only jobs actually discussed. "
     "Never return claims, citation_keys or referenced_job_ids; the application attaches those "
     "from canonical evidence. "
     "When refusing, return only REFUSAL blocks and selected_job_ids=[]."
@@ -159,7 +167,7 @@ def render_generation_prompt(
             if request.authorized_cv_snapshot is not None
             else None
         ),
-        "jobs": [job.model_dump(mode="json") for job in request.canonical_active_job_context[:8]],
+        "jobs": [job.model_dump(mode="json") for job in request.canonical_active_job_context],
         "retrieval_evidence": [
             item.model_dump(mode="json") for item in request.retrieval_evidence[:20]
         ],
@@ -238,10 +246,11 @@ def render_repair_prompt(
             "the application supplies citations. Do not return claims or citation fields."
         )
     elif code == "missing_evidence_references" and request.intent == "JOB_SEARCH":
+        canonical_ids = {job.job_id for job in request.canonical_active_job_context}
         pairs = [
             {"job_id": str(job_id), "citation_key": key}
             for key, job_id in retrieval_citation_jobs(request).items()
-            if job_id in {job.job_id for job in request.canonical_active_job_context[:8]}
+            if job_id in canonical_ids
         ]
         repair_instruction += (
             " The previous answer omitted evidence references. For jobs actually "

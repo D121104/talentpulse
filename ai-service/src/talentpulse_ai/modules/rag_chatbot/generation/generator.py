@@ -72,6 +72,7 @@ from talentpulse_ai.modules.rag_chatbot.generation.prompt_builder import (
 )
 from talentpulse_ai.modules.rag_chatbot.schemas import (
     MAX_GENERATION_CLAIMS,
+    MAX_JOB_RECOMMENDATIONS,
     AgentAnswer,
     AgentCvAnswer,
     AnswerBlock,
@@ -83,6 +84,7 @@ from talentpulse_ai.modules.rag_chatbot.schemas import (
     RagGenerateRequest,
     RagGenerateResponse,
     StructuredGenerationProvider,
+    TypedClaim,
 )
 
 logger = logging.getLogger(__name__)
@@ -324,6 +326,8 @@ class GenerationService:
             )
             == 1
         ]
+        if request.intent == "JOB_SEARCH" and len(mentioned_jobs) > MAX_JOB_RECOMMENDATIONS:
+            raise ValueError("job search answer recommends too many jobs")
         citations = [
             next(key for key, job_id in citation_jobs.items() if job_id == job.job_id)
             for job in mentioned_jobs
@@ -332,13 +336,11 @@ class GenerationService:
             GenerationService._canonical_job_claims(job, citation)
             for job, citation in zip(mentioned_jobs, citations, strict=True)
         ]
-        claims = [claim for job_claims in claims_by_job for claim in job_claims]
-        if request.intent == "JOB_SEARCH" and len(claims) > MAX_GENERATION_CLAIMS:
-            # Give each cited job a share before adding more facts for any one job.
-            interleaved = (
-                claim for row in zip_longest(*claims_by_job) for claim in row if claim is not None
-            )
-            claims = list(islice(interleaved, MAX_GENERATION_CLAIMS))
+        claims = (
+            GenerationService._bounded_job_search_claims(claims_by_job)
+            if request.intent == "JOB_SEARCH"
+            else [claim for job_claims in claims_by_job for claim in job_claims]
+        )
         candidate = ProviderGeneration(
             answer_blocks=answer.answer_blocks,
             claims=claims,
@@ -346,6 +348,17 @@ class GenerationService:
             referenced_job_ids=[job.job_id for job in mentioned_jobs],
         )
         return GenerationService._parse_and_validate(candidate.model_dump(mode="python"), request)
+
+    @staticmethod
+    def _bounded_job_search_claims(claims_by_job: list[list[TypedClaim]]) -> list[TypedClaim]:
+        claims = [claim for job_claims in claims_by_job for claim in job_claims]
+        if len(claims) <= MAX_GENERATION_CLAIMS:
+            return claims
+        # Give each cited job a share before adding more facts for any one job.
+        interleaved = (
+            claim for row in zip_longest(*claims_by_job) for claim in row if claim is not None
+        )
+        return list(islice(interleaved, MAX_GENERATION_CLAIMS))
 
     @staticmethod
     def finalize_agent_output(request: RagGenerateRequest, value: object) -> RagGenerateResponse:
@@ -491,6 +504,8 @@ class GenerationService:
                         )
                     )
                 ]
+                if len(mentioned) > MAX_JOB_RECOMMENDATIONS:
+                    raise ValueError("job search answer recommends too many jobs")
                 if mentioned:
                     review_prompt = render_job_search_review_prompt(request, mentioned, candidate)
                     schema = JobSearchGroundingReview.model_json_schema()
@@ -515,11 +530,12 @@ class GenerationService:
                         update={
                             "citation_keys": citations,
                             "referenced_job_ids": [job.job_id for job in mentioned],
-                            "claims": [
-                                claim
-                                for job, key in zip(mentioned, citations, strict=True)
-                                for claim in self._canonical_job_claims(job, key)
-                            ],
+                            "claims": self._bounded_job_search_claims(
+                                [
+                                    self._canonical_job_claims(job, key)
+                                    for job, key in zip(mentioned, citations, strict=True)
+                                ]
+                            ),
                         }
                     ).model_dump(mode="json")
         generated = self._parse_and_validate(value, request)

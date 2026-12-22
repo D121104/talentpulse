@@ -90,7 +90,7 @@ def test_agent_response_shape_reports_schema_keys_without_values() -> None:
     assert "private_claim" not in shape
 
 
-def test_job_search_agent_keeps_eight_cited_jobs_within_claim_budget() -> None:
+def test_job_search_agent_keeps_five_cited_jobs_within_claim_budget() -> None:
     jobs = [
         CanonicalJobContext(
             job_id=uuid4(),
@@ -99,7 +99,7 @@ def test_job_search_agent_keeps_eight_cited_jobs_within_claim_budget() -> None:
             location="Hanoi",
             skills=[f"Skill {index}" for index in range(8)],
         )
-        for rank in range(1, 9)
+        for rank in range(1, 6)
     ]
     evidence = [
         RetrievalEvidence(job_id=job.job_id, rank=rank, score=0.9, citation_key=f"job-{rank}")
@@ -124,7 +124,7 @@ def test_job_search_agent_keeps_eight_cited_jobs_within_claim_budget() -> None:
     assert len(response.claims) == 50
     for item in evidence:
         claims = [claim for claim in response.claims if claim.subject_id == item.job_id]
-        assert 6 <= len(claims) <= 7
+        assert len(claims) == 10
         assert {"JOB_TITLE", "COMPANY_NAME", "LOCATION"} <= {claim.type for claim in claims}
         assert all(claim.citation_keys == [item.citation_key] for claim in claims)
 

@@ -209,7 +209,6 @@ export class CandidateAssistantAiServiceClient
     const policy = {
       data_scope: 'PUBLIC_ACTIVE_JOBS' as const,
       max_candidates: 20 as const,
-      max_context_jobs: 8 as const,
     };
     const history = request.history.slice(-8).map((item) => item.content);
 
@@ -295,12 +294,14 @@ export class CandidateAssistantAiServiceClient
         ? jobsById.get(comparisonJobId)
         : undefined;
       if (comparisonJobId && !selectedJob) invalidResponse();
-      const contextJobs = jobIds
-        .flatMap((id) => {
-          const job = jobsById.get(id);
-          return job ? [job] : [];
-        })
-        .slice(0, 8);
+      const activeJobs = jobIds.flatMap((id) => {
+        const job = jobsById.get(id);
+        return job ? [job] : [];
+      });
+      // The explicitly selected comparison job is first and may be outside Qdrant's top 20.
+      const contextJobs = comparisonJobId
+        ? activeJobs.slice(0, policy.max_candidates)
+        : activeJobs;
       const allowedJobIds = new Set(contextJobs.map((job) => job.id));
       const retrievalEvidence = rankedResults
         .filter((item) => allowedJobIds.has(item.job_id))

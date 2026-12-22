@@ -5,6 +5,7 @@ from uuid import UUID
 
 from talentpulse_ai.modules.rag_chatbot.generation.locale import OutputLocale, _effective_locale
 from talentpulse_ai.modules.rag_chatbot.schemas import (
+    MAX_JOB_RECOMMENDATIONS,
     AnswerBlock,
     CanonicalJobContext,
     FallbackReason,
@@ -336,7 +337,7 @@ def _job_search_fallback(
     entries: list[str] = []
     seen_job_ids: set[UUID] = set()
 
-    for evidence in request.retrieval_evidence[:20]:
+    for evidence in request.retrieval_evidence:
         job = jobs_by_id.get(evidence.job_id)
         if job is None or job.job_id in seen_job_ids:
             continue
@@ -355,6 +356,8 @@ def _job_search_fallback(
         title = _display(job.title)
         facts = _job_fact_lines(job, locale, include_title=False)
         entries.append("\n".join([f"- {title}", *[f"  {line}" for line in facts]]))
+        if len(job_ids) == MAX_JOB_RECOMMENDATIONS:
+            break
 
     if entries:
         heading = "Việc làm phù hợp:" if locale == "vi" else "Matching jobs:"

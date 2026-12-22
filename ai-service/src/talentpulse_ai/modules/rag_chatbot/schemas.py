@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from datetime import datetime
 from math import isfinite
-from typing import Annotated, Literal, Protocol, TypeAlias
+from typing import Annotated, Final, Literal, Protocol, TypeAlias
 from uuid import UUID
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
@@ -114,6 +114,7 @@ class ExplicitFilters(StrictModel):
 class ServicePolicy(StrictModel):
     data_scope: Literal["PUBLIC_ACTIVE_JOBS"]
     max_candidates: Literal[20]
+    # Accepted but ignored while previously deployed NestJS versions still send it.
     max_context_jobs: Literal[8] | None = None
 
 
@@ -265,7 +266,7 @@ class RagGenerateRequest(StrictModel):
     filter_state: StructuredFilterState
     authorized_cv_snapshot: AuthorizedCvSnapshot | None = None
     canonical_active_job_context: list[CanonicalJobContext] = Field(
-        default_factory=list, max_length=8
+        default_factory=list, max_length=20
     )
     retrieval_evidence: list[RetrievalEvidence] = Field(default_factory=list, max_length=20)
     matching_evidence: MatchingEvidence | None = None
@@ -351,6 +352,7 @@ class TypedClaim(StrictModel):
 
 
 MAX_GENERATION_CLAIMS = 50
+MAX_JOB_RECOMMENDATIONS: Final = 5
 
 
 class ProviderGeneration(StrictModel):

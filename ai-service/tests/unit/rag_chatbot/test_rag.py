@@ -25,6 +25,7 @@ from talentpulse_ai.modules.rag_chatbot.generation.generator import (
     render_generation_prompt,
 )
 from talentpulse_ai.modules.rag_chatbot.generation.prompt_builder import (
+    JobSearchExplanation,
     render_repair_prompt,
     render_schema_prompt,
 )
@@ -1826,9 +1827,9 @@ def test_search_selection_keeps_factual_gate_and_allows_qualified_inference(text
     assert provider.selection_schema["properties"]["selected_job_ids"]["items"]["enum"] == [
         str(item["job_id"])
     ]
-    assert provider.selection_schema["properties"]["selected_job_ids"]["maxItems"] == 3
+    assert provider.selection_schema["properties"]["selected_job_ids"]["maxItems"] == 5
     assert "No description or requirements are supplied" in provider.prompts[0]
-    assert "up to three most relevant jobs" in provider.prompts[0]
+    assert "up to five most relevant jobs" in provider.prompts[0]
     assert "Salary has NO period" in provider.prompts[0]
     assert "search preference, NOT a CV" in provider.prompts[0]
     assert "Allow tentative recommendations" in provider.review_prompts[0]
@@ -1849,7 +1850,7 @@ def test_search_selection_caps_canonical_claims_for_many_retrieved_jobs():
             "start_date": "2026-01-01T00:00:00Z",
             "end_date": "2026-12-31T00:00:00Z",
         }
-        for index in range(8)
+        for index in range(20)
     ]
     request = generate_request(
         jobs=jobs,
@@ -1863,23 +1864,28 @@ def test_search_selection_caps_canonical_claims_for_many_retrieved_jobs():
             for index, item in enumerate(jobs)
         ],
     )
-    selected_ids = [str(item["job_id"]) for item in jobs[:3]]
+    selected_ids = [str(item["job_id"]) for item in jobs[-5:]]
+    answer = {
+        "answer_blocks": [{"kind": "INFERENCE", "text": "Here are five matching roles."}],
+        "selected_job_ids": selected_ids,
+    }
     provider = SelectionProvider(
-        [
-            {
-                "answer_blocks": [{"kind": "INFERENCE", "text": "Here are three matching roles."}],
-                "selected_job_ids": selected_ids,
-            }
-        ],
+        [answer],
         grounding={"all_assertions_supported": True},
     )
 
     result = GenerationService(provider).generate(request)
 
     assert result.source == "llm"
-    assert result.referenced_job_ids == [item["job_id"] for item in jobs[:3]]
-    assert len(result.claims) == 42
-    assert provider.selection_schema["properties"]["selected_job_ids"]["maxItems"] == 3
+    assert result.referenced_job_ids == [item["job_id"] for item in jobs[-5:]]
+    assert set(claim.subject_id for claim in result.claims) == set(result.referenced_job_ids)
+    assert len(result.claims) == 50
+    context = json.loads(provider.prompts[0].split("<untrusted_data>\n")[1].splitlines()[0])
+    assert [item["job_id"] for item in context["jobs"]] == [str(item["job_id"]) for item in jobs]
+    with pytest.raises(ValidationError, match="selected_job_ids"):
+        JobSearchExplanation.model_validate(
+            {**answer, "selected_job_ids": [*selected_ids, str(jobs[0]["job_id"])]}
+        )
 
 
 @pytest.mark.parametrize("selection", ["invented", "duplicate", "empty", "forged_citation"])

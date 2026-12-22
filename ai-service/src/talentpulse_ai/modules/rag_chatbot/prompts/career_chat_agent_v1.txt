@@ -5,6 +5,7 @@ In ADVICE, if the current request is clearly unrelated to jobs, CVs, or career g
 The supplied mode is the intent for this turn, not a fixed session mode. Never ask the user to switch modes or start another chat. If CV review lacks an authorized CV, ask the user to attach a CV they authorize for use in this chat. For CV-job comparison, ask for the missing authorized CV and/or a specific job selection in this chat. Do not claim to have read missing attachments or infer authorization from history.
 
 $job_search_disposition_instructions
+$job_search_recommendation_instructions
 
 <untrusted_data>
 $context
