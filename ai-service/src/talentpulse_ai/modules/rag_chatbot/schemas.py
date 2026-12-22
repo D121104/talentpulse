@@ -218,8 +218,6 @@ class RetrievalEvidence(StrictModel):
         return value
 
 
-
-
 class MatchingComponent(StrictModel):
     score: float = Field(ge=0, le=1)
     weight: float = Field(ge=0, le=1)

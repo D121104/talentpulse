@@ -35,8 +35,7 @@ class JobSearchGroundingReview(StrictModel):
 
 
 class JobSearchExplanation(StrictModel):
-    answer_blocks: Annotated[list[AnswerBlock],
-                             Field(min_length=1, max_length=8)]
+    answer_blocks: Annotated[list[AnswerBlock], Field(min_length=1, max_length=8)]
     selected_job_ids: Annotated[list[UuidValue], Field(max_length=3)]
     disposition: JobSearchDisposition | None = None
 
@@ -296,8 +295,7 @@ def render_comparison_review_prompt(
         ),
         "cv": request.authorized_cv_snapshot.model_dump(
             mode="json",
-            include={"skills", "education", "experience",
-                     "certificates", "title", "target"},
+            include={"skills", "education", "experience", "certificates", "title", "target"},
         )
         if request.authorized_cv_snapshot
         else None,
