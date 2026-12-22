@@ -126,6 +126,24 @@ export interface SearchJobsParams {
   limit?: number;
 }
 
+export interface MapClusterItem {
+  clusterKey: string;
+  lat: number;
+  lon: number;
+  jobCount: number;
+  distanceKm: number | null;
+  roadDistanceKm: number | null;
+  durationMinutes: number | null;
+  travelMode?: MapTravelMode;
+  routingProvider?: MapRoutingProvider;
+  companyName: string | null;
+  companyLogo: string | null;
+  sampleJobId: string | null;
+  sampleJobName: string | null;
+  sampleSalary: number | null;
+  sampleWorkingModel: string | null;
+}
+
 export interface SearchJobsResponse {
   meta: {
     current: number;
@@ -133,6 +151,7 @@ export interface SearchJobsResponse {
     pages: number;
     total: number;
     routing?: MapRoutingMeta;
+    mapClusters?: MapClusterItem[];
   };
   result: JobItem[];
 }
@@ -626,6 +645,9 @@ export interface SearchJobsByLocationParams {
   maxSalary?: number;
   negotiable?: boolean;
   mode?: MapTravelMode;
+  clusterLat?: number;
+  clusterLon?: number;
+  includeClusters?: boolean;
   page?: number;
   limit?: number;
 }
@@ -649,6 +671,11 @@ export async function searchJobsByLocationApi(
     query.set('negotiable', params.negotiable ? 'true' : 'false');
   }
   if (params.mode) query.set('mode', params.mode);
+  if (params.clusterLat !== undefined) query.set('clusterLat', String(params.clusterLat));
+  if (params.clusterLon !== undefined) query.set('clusterLon', String(params.clusterLon));
+  if (params.includeClusters !== undefined) {
+    query.set('includeClusters', params.includeClusters ? 'true' : 'false');
+  }
   if (params.page) query.set('page', String(params.page));
   if (params.limit) query.set('limit', String(params.limit));
 

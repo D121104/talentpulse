@@ -29,6 +29,7 @@ const leafletMock = vi.hoisted(() => {
     flyTo: vi.fn(),
     panTo: vi.fn(),
     fitBounds: vi.fn(),
+    closePopup: vi.fn(),
     invalidateSize: vi.fn(),
     getZoom: vi.fn(() => 13),
     on: vi.fn(),
@@ -39,6 +40,7 @@ const leafletMock = vi.hoisted(() => {
     const marker: any = {
       on: vi.fn(),
       bindPopup: vi.fn(),
+      setPopupContent: vi.fn(),
       setLatLng: vi.fn(),
       setIcon: vi.fn(),
       isPopupOpen: vi.fn(() => false),
@@ -173,6 +175,7 @@ import { JobLocationSearchModal } from '../src/components/jobs/JobLocationSearch
 import {
   formatJobDistanceMeta,
   clusterJobsByLocation,
+  clusterPinsForZoom,
 } from '../src/lib/jobFilters';
 import * as jobApi from '../src/lib/jobApi';
 
@@ -299,38 +302,131 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
     expect(clusters).toHaveLength(1);
     expect(clusters[0].roadDistanceKm).toBe(3.5);
     expect(clusters[0].durationMinutes).toBe(10);
+
+    // Zoom-aware spatial clustering merges dense nearby hubs when zoomed out and splits at zoom 16+
+    const denseClusters = [
+      {
+        clusterKey: '21.0308,105.7837',
+        lat: 21.0308,
+        lon: 105.7837,
+        jobCount: 18,
+        distanceKm: 4.1,
+        roadDistanceKm: 5.0,
+        durationMinutes: 14,
+      },
+      {
+        clusterKey: '21.0312,105.7831',
+        lat: 21.0312,
+        lon: 105.7831,
+        jobCount: 15,
+        distanceKm: 4.2,
+        roadDistanceKm: 5.1,
+        durationMinutes: 15,
+      },
+    ];
+    const merged = clusterPinsForZoom(denseClusters, 12);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].totalJobs).toBe(33);
+    expect(merged[0].isMultiLocation).toBe(true);
+
+    const separated = clusterPinsForZoom(denseClusters, 16);
+    expect(separated).toHaveLength(2);
+    expect(separated.every((n) => !n.isMultiLocation)).toBe(true);
   });
 
-  it('passes mode parameter and fetches/draws real route polyline inside JobLocationSearchModal', async () => {
-    const searchSpy = vi.spyOn(jobApi, 'searchJobsByLocationApi').mockResolvedValue({
-      meta: {
-        current: 1,
-        pageSize: 50,
-        pages: 1,
-        total: 1,
-        routing: {
-          mode: 'bike',
-          provider: 'goong',
-          isFallback: false,
+  it('does not auto-draw route on card click, closes popup on Xem duong di, docks route summary, and supports infinite scroll', async () => {
+    const searchSpy = vi
+      .spyOn(jobApi, 'searchJobsByLocationApi')
+      .mockResolvedValueOnce({
+        meta: {
+          current: 1,
+          pageSize: 30,
+          pages: 2,
+          total: 2,
+          routing: {
+            mode: 'bike',
+            provider: 'goong',
+            isFallback: false,
+          },
+          mapClusters: [
+            {
+              clusterKey: '21.0173,105.7838',
+              lat: 21.0173,
+              lon: 105.7838,
+              jobCount: 1,
+              distanceKm: 2.4,
+              roadDistanceKm: 3.6,
+              durationMinutes: 11,
+              companyName: 'TalentPulse Lab',
+              companyLogo: null,
+              sampleJobId: 'job-1',
+              sampleJobName: 'Frontend Engineer',
+              sampleSalary: 25000000,
+              sampleWorkingModel: 'Hybrid',
+            },
+            {
+              clusterKey: '21.0454,105.9154',
+              lat: 21.0454,
+              lon: 105.9154,
+              jobCount: 1,
+              distanceKm: 4.8,
+              roadDistanceKm: 5.4,
+              durationMinutes: 13,
+              companyName: 'Vingroup Cloud',
+              companyLogo: null,
+              sampleJobId: 'job-2',
+              sampleJobName: 'Backend Node Engineer',
+              sampleSalary: 30000000,
+              sampleWorkingModel: 'Onsite',
+            },
+          ],
         },
-      },
-      result: [
-        {
-          _id: 'job-1',
-          name: 'Frontend Engineer',
-          company: { name: 'TalentPulse Lab' },
-          salary: 25000000,
-          workingModel: 'Hybrid',
-          lat: 21.0173,
-          lon: 105.7838,
-          distanceKm: 2.4,
-          roadDistanceKm: 3.6,
-          durationMinutes: 11,
-          travelMode: 'bike',
-          routingProvider: 'goong',
+        result: [
+          {
+            _id: 'job-1',
+            name: 'Frontend Engineer',
+            company: { name: 'TalentPulse Lab' },
+            salary: 25000000,
+            workingModel: 'Hybrid',
+            lat: 21.0173,
+            lon: 105.7838,
+            distanceKm: 2.4,
+            roadDistanceKm: 3.6,
+            durationMinutes: 11,
+            travelMode: 'bike',
+            routingProvider: 'goong',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        meta: {
+          current: 2,
+          pageSize: 30,
+          pages: 2,
+          total: 2,
+          routing: {
+            mode: 'bike',
+            provider: 'goong',
+            isFallback: false,
+          },
         },
-      ],
-    });
+        result: [
+          {
+            _id: 'job-2',
+            name: 'Backend Node Engineer',
+            company: { name: 'Vingroup Cloud' },
+            salary: 30000000,
+            workingModel: 'Onsite',
+            lat: 21.0454,
+            lon: 105.9154,
+            distanceKm: 4.8,
+            roadDistanceKm: 5.4,
+            durationMinutes: 13,
+            travelMode: 'bike',
+            routingProvider: 'goong',
+          },
+        ],
+      });
 
     const routeSpy = vi.spyOn(jobApi, 'getMapRouteApi').mockResolvedValue({
       origin: { lat: 21.0285, lon: 105.8542 },
@@ -360,15 +456,26 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
 
     await waitFor(() => {
       expect(searchSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ mode: 'bike', lat: 21.0285, lon: 105.8542 }),
+        expect.objectContaining({
+          mode: 'bike',
+          includeClusters: true,
+          page: 1,
+          limit: 30,
+        }),
         'token-cand',
       );
       expect(screen.getByText('3.6 km · ~11 phút')).toBeTruthy();
     });
 
+    // Clicking the job card must NOT draw or fetch route yet
+    fireEvent.click(screen.getByText('Frontend Engineer'));
+    expect(routeSpy).not.toHaveBeenCalled();
+
+    // Clicking explicit Xem duong di draws polyline, closes popup, and docks route summary in left column
     fireEvent.click(screen.getByRole('button', { name: 'Xem đường đi' }));
 
     await waitFor(() => {
+      expect(leafletMock.mapInstance.closePopup).toHaveBeenCalled();
       expect(routeSpy).toHaveBeenCalledWith(
         {
           originLat: 21.0285,
@@ -385,19 +492,19 @@ describe('Landing stats suffix, standard PDF download, and map routing UI', () =
       expect(screen.getByText('Nguồn lộ trình: Goong Maps')).toBeTruthy();
     });
 
-    // Switch mode to Ô tô (car) inside toolbar / banner -> triggers matrix search + route update
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ô tô' })[0]);
+    // Pagination / infinite scroll button loads page 2 without re-requesting mapClusters
+    fireEvent.click(screen.getByRole('button', { name: 'Tải thêm việc làm (1/2)' }));
 
     await waitFor(() => {
       expect(searchSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ mode: 'car' }),
+        expect.objectContaining({
+          page: 2,
+          limit: 30,
+          includeClusters: false,
+        }),
         'token-cand',
       );
-      expect(routeSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ mode: 'car' }),
-        'token-cand',
-        expect.any(AbortSignal),
-      );
+      expect(screen.getByText('Backend Node Engineer')).toBeTruthy();
     });
   });
 });

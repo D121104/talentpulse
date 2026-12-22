@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import {
   JobItem,
+  MapClusterItem,
   MapRouteResponse,
   MapRoutingMeta,
   MapTravelMode,
@@ -40,7 +41,8 @@ import {
   formatJobDistanceMeta,
   buildGoogleMapsDirectionsUrl,
   clusterJobsByLocation,
-  type JobLocationCluster,
+  clusterPinsForZoom,
+  type MapDisplayNode,
 } from '../../lib/jobFilters';
 import { useAuth } from '../../auth/AuthContext';
 import {
@@ -81,64 +83,108 @@ function isSafeHttpUrl(url?: string | null): boolean {
   return url.startsWith('https://') || url.startsWith('http://') || url.startsWith('/');
 }
 
-function createJobMarkerIcon(options: {
-  distLabel: string;
-  salaryLabel?: string;
-  showSalary?: boolean;
-  count?: number;
-  isActive: boolean;
-}): L.DivIcon {
-  const { distLabel, salaryLabel, showSalary = false, count = 1, isActive } = options;
+function createDisplayMarkerIcon(
+  node: MapDisplayNode<MapClusterItem>,
+  options: { showSalary: boolean; isActive: boolean },
+): L.DivIcon {
+  const { showSalary, isActive } = options;
+
+  // Render TopCV-style circular total badge whenever 2+ jobs share a region or building
+  if (node.totalJobs >= 2 || node.isMultiLocation) {
+    const countLabel = node.totalJobs > 999 ? '999+' : String(node.totalJobs);
+    const size =
+      node.totalJobs >= 100 ? 46 : node.totalJobs >= 10 ? 40 : 34;
+    const background = isActive
+      ? 'linear-gradient(135deg, #2563EB, #1D4ED8)'
+      : node.isMultiLocation
+        ? 'linear-gradient(135deg, #10B981, #059669)'
+        : 'linear-gradient(135deg, #0D9488, #0F766E)';
+    const ringShadow = isActive
+      ? '0 0 0 4px rgba(37, 99, 235, 0.28), 0 6px 14px rgba(37, 99, 235, 0.4)'
+      : '0 0 0 4px rgba(16, 185, 129, 0.2), 0 4px 12px rgba(15, 23, 42, 0.22)';
+
+    return L.divIcon({
+      className: 'tp-job-cluster-circle',
+      html: `
+        <div style="
+          width: ${size}px;
+          height: ${size}px;
+          border-radius: 9999px;
+          background: ${background};
+          border: 2.5px solid #FFFFFF;
+          box-shadow: ${ringShadow};
+          color: #FFFFFF;
+          font-size: ${node.totalJobs >= 100 ? '12px' : '13px'};
+          font-weight: 800;
+          font-family: system-ui, sans-serif;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          transform: ${isActive ? 'scale(1.12)' : 'scale(1)'};
+          transition: transform 0.15s ease;
+        ">
+          ${escapeHtml(countLabel)}
+        </div>
+      `,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+      popupAnchor: [0, -(size / 2 + 4)],
+    });
+  }
+
+  const single = node.clusters[0];
+  const distLabel = formatJobDistanceMeta(single).pinLabel;
+  const salaryLabel = formatShortSalaryLabel(single.sampleSalary);
   const safeDist = escapeHtml(distLabel);
   const safeSalary = salaryLabel ? escapeHtml(salaryLabel) : '';
-  const isCluster = count > 1;
+  const badgeText = showSalary && safeSalary ? `${safeDist} · ${safeSalary}` : safeDist;
 
-  const badgeText = isCluster
-    ? `${count} việc · ${safeDist}`
-    : showSalary && safeSalary
-      ? `${safeDist} · ${safeSalary}`
-      : safeDist;
-
-  const background = isCluster
-    ? isActive
-      ? '#4338CA'
-      : '#4F46E5'
-    : isActive
-      ? '#1D4ED8'
-      : '#2563EB';
-  const shadowColor = isCluster ? 'rgba(79, 70, 229, 0.42)' : 'rgba(37, 99, 235, 0.4)';
+  const pillBg = isActive ? '#2563EB' : '#FFFFFF';
+  const pillColor = isActive ? '#FFFFFF' : '#0F172A';
+  const pillBorder = isActive ? '#FFFFFF' : '#E2E8F0';
+  const iconBg = isActive ? 'rgba(255, 255, 255, 0.2)' : '#10B981';
 
   return L.divIcon({
     className: 'tp-job-map-marker',
     html: `
-      <div style="position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: transform 0.2s ease;">
+      <div style="position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer;">
         <div style="
           display: inline-flex;
           align-items: center;
-          gap: 4px;
-          padding: 4px 9px;
-          background: ${background};
-          color: white;
+          gap: 5px;
+          padding: 4px 9px 4px 5px;
+          background: ${pillBg};
+          color: ${pillColor};
           font-size: 11px;
           font-weight: 700;
           font-family: system-ui, sans-serif;
           border-radius: 9999px;
-          border: 2px solid white;
-          box-shadow: 0 4px 12px ${shadowColor};
+          border: 1.5px solid ${pillBorder};
+          box-shadow: 0 4px 12px rgba(15, 23, 42, 0.16);
           white-space: nowrap;
-          transform: ${isActive ? 'scale(1.12)' : 'scale(1)'};
+          transform: ${isActive ? 'scale(1.08)' : 'scale(1)'};
+          transition: transform 0.15s ease;
         ">
-          ${
-            isCluster
-              ? `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg>`
-              : `<svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>`
-          }
+          <span style="
+            width: 18px;
+            height: 18px;
+            border-radius: 9999px;
+            background: ${iconBg};
+            color: #FFFFFF;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+          ">
+            <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+          </span>
           <span>${badgeText}</span>
         </div>
       </div>
     `,
-    iconSize: [isCluster || (showSalary && safeSalary) ? 124 : 84, 30],
-    iconAnchor: [isCluster || (showSalary && safeSalary) ? 62 : 42, 15],
+    iconSize: [showSalary && safeSalary ? 128 : 92, 30],
+    iconAnchor: [showSalary && safeSalary ? 64 : 46, 15],
     popupAnchor: [0, -18],
   });
 }
@@ -206,13 +252,38 @@ function buildJobActionsHtml(
 }
 
 function buildClusterPopupHtml(
-  cluster: JobLocationCluster<JobItem>,
+  cluster: {
+    lat: number;
+    lon: number;
+    jobCount: number;
+    distanceKm: number | null;
+    roadDistanceKm: number | null;
+    durationMinutes: number | null;
+    jobs: JobItem[];
+  },
   origin?: { lat: number; lon: number } | null,
+  options?: { isLoadingJobs?: boolean },
 ): string {
   const distMeta = formatJobDistanceMeta(cluster);
   const distLabel = distMeta.badgeLabel;
 
-  if (cluster.jobs.length === 1) {
+  if (options?.isLoadingJobs && cluster.jobs.length === 0) {
+    return `
+      <div style="font-family: system-ui, sans-serif; padding: 8px; min-width: 220px;">
+        <p style="font-size: 12px; font-weight: 800; color: #312E81; margin: 0;">
+          ${cluster.jobCount} vị trí tại địa điểm này
+        </p>
+        <p style="font-size: 11px; font-weight: 600; color: #059669; margin: 3px 0 6px 0;">
+          Cách bạn ${escapeHtml(distLabel)}
+        </p>
+        <p style="font-size: 11px; color: #64748B; margin: 0;">
+          Đang tải danh sách công việc...
+        </p>
+      </div>
+    `;
+  }
+
+  if (cluster.jobs.length === 1 && cluster.jobCount <= 1) {
     const job = cluster.jobs[0];
     const jobId = String(job._id || (job as any).id);
     const safeCompanyName = escapeHtml(job.company?.name || 'Công ty tuyển dụng');
@@ -277,11 +348,13 @@ function buildClusterPopupHtml(
     })
     .join('');
 
+  const displayCount = Math.max(cluster.jobCount, cluster.jobs.length);
+
   return `
     <div style="font-family: system-ui, sans-serif; padding: 4px; min-width: 245px; max-width: 290px;">
       <div style="padding-bottom: 6px;">
         <p style="font-size: 12px; font-weight: 800; color: #312E81; margin: 0;">
-          ${cluster.jobs.length} vị trí tại cùng địa điểm
+          ${displayCount} vị trí tại cùng địa điểm
         </p>
         <p style="font-size: 10px; font-weight: 600; color: #059669; margin: 2px 0 0 0;">
           Cách bạn ${escapeHtml(distLabel)}
@@ -325,7 +398,11 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
   const [mapZoom, setMapZoom] = useState<number>(13);
 
   const [jobs, setJobs] = useState<JobItem[]>([]);
+  const [mapClusters, setMapClusters] = useState<MapClusterItem[]>([]);
   const [totalJobs, setTotalJobs] = useState<number>(0);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [hasMore, setHasMore] = useState<boolean>(false);
+  const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [routingMeta, setRoutingMeta] = useState<MapRoutingMeta | null>(null);
   const [selectedRoute, setSelectedRoute] = useState<MapRouteResponse | null>(null);
   const [routeTargetJob, setRouteTargetJob] = useState<JobItem | null>(null);
@@ -342,6 +419,12 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
   const routeAbortRef = useRef<AbortController | null>(null);
   const routeCacheRef = useRef<Map<string, MapRouteResponse>>(new Map());
+  const clusterJobsCacheRef = useRef<Map<string, JobItem[]>>(new Map());
+  const jobsByIdRef = useRef<Map<string, JobItem>>(new Map());
+  const pendingPopupClusterKeyRef = useRef<string | null>(null);
+  const listContainerRef = useRef<HTMLDivElement>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
+  const isFetchingMoreRef = useRef<boolean>(false);
   const jobsRef = useRef<JobItem[]>(jobs);
   jobsRef.current = jobs;
   const loadRouteForJobRef = useRef<
@@ -351,14 +434,12 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     Map<
       string,
       {
-        cluster: JobLocationCluster<JobItem>;
+        node: MapDisplayNode<MapClusterItem>;
         marker: L.Marker;
-        distLabel: string;
-        salaryLabel: string;
       }
     >
   >(new Map());
-  const jobToClusterKeyRef = useRef<Map<string, string>>(new Map());
+  const clusterKeyToMarkerIdRef = useRef<Map<string, string>>(new Map());
   const prevActiveJobIdRef = useRef<string | null>(null);
   const activeJobIdRef = useRef<string | null>(activeJobId);
   activeJobIdRef.current = activeJobId;
@@ -621,10 +702,20 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
       routeAbortRef.current?.abort();
       routeAbortRef.current = null;
       routeCacheRef.current.clear();
+      clusterJobsCacheRef.current.clear();
+      jobsByIdRef.current.clear();
+      pendingPopupClusterKeyRef.current = null;
+      isFetchingMoreRef.current = false;
       if (routeLayerRef.current) {
         routeLayerRef.current.remove();
         routeLayerRef.current = null;
       }
+      setJobs([]);
+      setMapClusters([]);
+      setTotalJobs(0);
+      setCurrentPage(1);
+      setHasMore(false);
+      setIsLoadingMore(false);
       setSelectedRoute(null);
       setRouteTargetJob(null);
       setRoutingMeta(null);
@@ -729,6 +820,9 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
       const cacheKey = `${effectiveMode}:${origin.lat.toFixed(4)},${origin.lon.toFixed(4)}:${job.lat.toFixed(4)},${job.lon.toFixed(4)}`;
 
       routeAbortRef.current?.abort();
+      routeAbortRef.current = null;
+      // Close any open map popup so the plotted polyline is completely unobstructed
+      mapInstanceRef.current?.closePopup();
       setRouteTargetJob(job);
       setRouteErrorNotice(null);
 
@@ -810,10 +904,14 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     }
   };
 
-  // Fetch jobs by location when coordinates or filters change
+  // Fetch page 1 + full mapClusters when coordinates or filters change
   const fetchJobs = useCallback(async () => {
     if (!isOpen || !currentCoords) return;
     setIsLoading(true);
+    setCurrentPage(1);
+    setHasMore(false);
+    isFetchingMoreRef.current = false;
+    clusterJobsCacheRef.current.clear();
 
     try {
       const salaryBounds = parseSalaryPresetValue(filterSalary);
@@ -827,17 +925,59 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
           workingModel: filterWorkingModel || undefined,
           ...salaryBounds,
           mode: travelMode,
-          limit: 50,
+          includeClusters: true,
+          page: 1,
+          limit: 30,
         },
         accessToken,
       );
 
-      setJobs(res.result || []);
-      setTotalJobs(res.meta?.total || 0);
+      const nextJobs = res.result || [];
+      const nextTotal = res.meta?.total || 0;
+      const nextMap = new Map<string, JobItem>();
+      nextJobs.forEach((j) => nextMap.set(String(j._id || (j as any).id), j));
+      jobsByIdRef.current = nextMap;
+
+      const serverClusters: MapClusterItem[] =
+        res.meta?.mapClusters ??
+        clusterJobsByLocation(nextJobs).map((c) => {
+          const sample = c.jobs[0];
+          const parsedSalary =
+            sample?.salary != null ? Number(sample.salary) : null;
+          return {
+            clusterKey: c.key,
+            lat: c.lat,
+            lon: c.lon,
+            jobCount: c.jobs.length,
+            distanceKm: c.distanceKm,
+            roadDistanceKm: c.roadDistanceKm,
+            durationMinutes: c.durationMinutes,
+            companyName: sample?.company?.name ?? null,
+            companyLogo: sample?.company?.logo ?? null,
+            sampleJobId: sample ? String(sample._id || (sample as any).id) : null,
+            sampleJobName: sample?.name ?? null,
+            sampleSalary:
+              parsedSalary != null && Number.isFinite(parsedSalary)
+                ? parsedSalary
+                : null,
+            sampleWorkingModel: sample?.workingModel ?? null,
+          };
+        });
+
+      setJobs(nextJobs);
+      setMapClusters(serverClusters);
+      setTotalJobs(nextTotal);
+      setCurrentPage(1);
+      setHasMore(nextJobs.length < nextTotal);
       setRoutingMeta(res.meta?.routing ?? null);
+      if (listContainerRef.current) {
+        listContainerRef.current.scrollTop = 0;
+      }
     } catch {
       setJobs([]);
+      setMapClusters([]);
       setTotalJobs(0);
+      setHasMore(false);
       setRoutingMeta(null);
     } finally {
       setIsLoading(false);
@@ -853,6 +993,93 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     travelMode,
     accessToken,
   ]);
+
+  const loadMoreJobs = useCallback(async () => {
+    if (!isOpen || !currentCoords || !hasMore || isLoading || isFetchingMoreRef.current) {
+      return;
+    }
+
+    isFetchingMoreRef.current = true;
+    setIsLoadingMore(true);
+
+    try {
+      const nextPage = currentPage + 1;
+      const salaryBounds = parseSalaryPresetValue(filterSalary);
+      const res = await searchJobsByLocationApi(
+        {
+          lat: currentCoords.lat,
+          lon: currentCoords.lon,
+          radius: radiusKm,
+          query: debouncedKeyword.trim() || undefined,
+          level: filterLevel || undefined,
+          workingModel: filterWorkingModel || undefined,
+          ...salaryBounds,
+          mode: travelMode,
+          includeClusters: false,
+          page: nextPage,
+          limit: 30,
+        },
+        accessToken,
+      );
+
+      const incoming = res.result || [];
+      setJobs((prev) => {
+        const seen = new Set(prev.map((j) => String(j._id || (j as any).id)));
+        const appended: JobItem[] = [];
+        for (const item of incoming) {
+          const id = String(item._id || (item as any).id);
+          if (!seen.has(id)) {
+            seen.add(id);
+            appended.push(item);
+            jobsByIdRef.current.set(id, item);
+          }
+        }
+        return appended.length > 0 ? [...prev, ...appended] : prev;
+      });
+      setCurrentPage(nextPage);
+      const totalPages = res.meta?.pages ?? 1;
+      setHasMore(nextPage < totalPages && incoming.length > 0);
+    } catch {
+      // Keep existing list on transient pagination error
+    } finally {
+      isFetchingMoreRef.current = false;
+      setIsLoadingMore(false);
+    }
+  }, [
+    isOpen,
+    currentCoords,
+    hasMore,
+    isLoading,
+    currentPage,
+    filterSalary,
+    radiusKm,
+    debouncedKeyword,
+    filterLevel,
+    filterWorkingModel,
+    travelMode,
+    accessToken,
+  ]);
+
+  // Trigger infinite scroll when reaching bottom of left column list
+  useEffect(() => {
+    const sentinel = loadMoreSentinelRef.current;
+    const root = listContainerRef.current;
+    if (!sentinel || !root || !hasMore || typeof IntersectionObserver === 'undefined') {
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMoreJobs();
+        }
+      },
+      { root, rootMargin: '120px' },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loadMoreJobs]);
 
   useEffect(() => {
     if (isOpen && currentCoords && locationStatus === 'ready') {
@@ -952,9 +1179,9 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
           if (!jobId) return;
           ev.preventDefault();
           ev.stopPropagation();
-          const matchedJob = jobsRef.current.find(
-            (j) => String(j._id || (j as any).id) === jobId,
-          );
+          const matchedJob =
+            jobsByIdRef.current.get(jobId) ??
+            jobsRef.current.find((j) => String(j._id || (j as any).id) === jobId);
           if (matchedJob) {
             setActiveJobId(jobId);
             void loadRouteForJobRef.current?.(matchedJob);
@@ -988,76 +1215,271 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     }
   }, [currentCoords, radiusKm]);
 
-  // Render clustered job markers when job results change (do not tear down on hover/zoom)
+  const getJobsForCluster = useCallback((cluster: MapClusterItem): JobItem[] => {
+    const cached = clusterJobsCacheRef.current.get(cluster.clusterKey);
+    if (cached && cached.length > 0) {
+      return cached;
+    }
+
+    const fromLoaded = jobsRef.current.filter((job) => {
+      if (job.lat == null || job.lon == null) return false;
+      const key = `${Number(job.lat).toFixed(4)},${Number(job.lon).toFixed(4)}`;
+      return key === cluster.clusterKey;
+    });
+
+    if (fromLoaded.length >= cluster.jobCount) {
+      clusterJobsCacheRef.current.set(cluster.clusterKey, fromLoaded);
+      return fromLoaded;
+    }
+
+    if (fromLoaded.length > 0) {
+      return fromLoaded;
+    }
+
+    if (cluster.sampleJobId && cluster.sampleJobName) {
+      const sample: JobItem = {
+        _id: cluster.sampleJobId,
+        name: cluster.sampleJobName,
+        salary: cluster.sampleSalary ?? undefined,
+        workingModel: cluster.sampleWorkingModel ?? undefined,
+        company: cluster.companyName
+          ? {
+              name: cluster.companyName,
+              logo: cluster.companyLogo ?? undefined,
+            }
+          : undefined,
+        lat: cluster.lat,
+        lon: cluster.lon,
+        distanceKm: cluster.distanceKm ?? undefined,
+        roadDistanceKm: cluster.roadDistanceKm,
+        durationMinutes: cluster.durationMinutes,
+      };
+      jobsByIdRef.current.set(cluster.sampleJobId, sample);
+      return [sample];
+    }
+
+    return [];
+  }, []);
+
+  const fetchClusterJobs = useCallback(
+    async (cluster: MapClusterItem): Promise<JobItem[]> => {
+      const existing = clusterJobsCacheRef.current.get(cluster.clusterKey);
+      if (existing && existing.length >= cluster.jobCount) {
+        return existing;
+      }
+
+      const origin = currentCoordsRef.current;
+      if (!origin) return getJobsForCluster(cluster);
+
+      try {
+        const salaryBounds = parseSalaryPresetValue(filterSalary);
+        const res = await searchJobsByLocationApi(
+          {
+            lat: origin.lat,
+            lon: origin.lon,
+            radius: radiusKm,
+            query: debouncedKeyword.trim() || undefined,
+            level: filterLevel || undefined,
+            workingModel: filterWorkingModel || undefined,
+            ...salaryBounds,
+            mode: travelMode,
+            clusterLat: cluster.lat,
+            clusterLon: cluster.lon,
+            includeClusters: false,
+            page: 1,
+            limit: Math.min(100, Math.max(20, cluster.jobCount)),
+          },
+          accessToken,
+        );
+
+        const list = res.result || [];
+        if (list.length > 0) {
+          clusterJobsCacheRef.current.set(cluster.clusterKey, list);
+          list.forEach((item) => {
+            jobsByIdRef.current.set(String(item._id || (item as any).id), item);
+          });
+          return list;
+        }
+      } catch {
+        // Fallback to locally known items on transient network failure
+      }
+      return getJobsForCluster(cluster);
+    },
+    [
+      accessToken,
+      debouncedKeyword,
+      filterLevel,
+      filterSalary,
+      filterWorkingModel,
+      getJobsForCluster,
+      radiusKm,
+      travelMode,
+    ],
+  );
+
+  // Render TopCV-style zoom-aware spatial clusters whenever clusters or mapZoom change
   useEffect(() => {
     if (!mapInstanceRef.current) return;
     const map = mapInstanceRef.current;
 
+    const currentlyOpenPopupMarkerId = Array.from(jobMarkersRef.current.entries()).find(
+      ([, entry]) => entry.marker.isPopupOpen(),
+    )?.[0];
+
     jobMarkersRef.current.forEach(({ marker }) => marker.remove());
     jobMarkersRef.current.clear();
-    jobToClusterKeyRef.current.clear();
+    clusterKeyToMarkerIdRef.current.clear();
 
-    const clusters = clusterJobsByLocation(jobs);
-    const showSalaryOnPin = mapZoomRef.current >= 14;
+    const displayNodes = clusterPinsForZoom(mapClusters, mapZoom);
+    const showSalaryOnPin = mapZoom >= 14;
 
-    clusters.forEach((cluster) => {
-      const distLabel = formatJobDistanceMeta(cluster).pinLabel;
-      const primaryJob = cluster.jobs[0];
-      const salaryLabel = formatShortSalaryLabel(primaryJob?.salary);
-      const isClusterActive = cluster.jobs.some(
-        (j) => String(j._id || (j as any).id) === activeJobIdRef.current,
+    const activeJob = activeJobIdRef.current
+      ? jobsByIdRef.current.get(activeJobIdRef.current) ??
+        jobsRef.current.find((j) => String(j._id || (j as any).id) === activeJobIdRef.current)
+      : undefined;
+    const activeCoordKey =
+      activeJob?.lat != null && activeJob?.lon != null
+        ? `${Number(activeJob.lat).toFixed(4)},${Number(activeJob.lon).toFixed(4)}`
+        : null;
+
+    displayNodes.forEach((node) => {
+      const isActive = Boolean(
+        activeCoordKey && node.clusters.some((c) => c.clusterKey === activeCoordKey),
       );
 
-      const marker = L.marker([cluster.lat, cluster.lon], {
-        icon: createJobMarkerIcon({
-          distLabel,
-          salaryLabel,
+      const marker = L.marker([node.lat, node.lon], {
+        icon: createDisplayMarkerIcon(node, {
           showSalary: showSalaryOnPin,
-          count: cluster.jobs.length,
-          isActive: isClusterActive,
+          isActive,
         }),
       }).addTo(map);
 
-      const popupHtml = buildClusterPopupHtml(cluster, currentCoordsRef.current);
-      marker.bindPopup(popupHtml, { maxWidth: 310 });
+      if (node.isMultiLocation) {
+        marker.on('click', () => {
+          const targetZoom = Math.min(17, map.getZoom() + 2);
+          const bounds = L.latLngBounds(
+            node.clusters.map((c) => [c.lat, c.lon] as [number, number]),
+          );
+          if (bounds.isValid() && targetZoom > map.getZoom()) {
+            map.fitBounds(bounds, { padding: [70, 70], maxZoom: targetZoom, animate: true });
+          } else {
+            map.setView([node.lat, node.lon], targetZoom, { animate: true });
+          }
+        });
+      } else {
+        const buildingCluster = node.clusters[0];
+        const initialJobs = getJobsForCluster(buildingCluster);
+        const needsFetchAll = initialJobs.length < buildingCluster.jobCount;
 
-      marker.on('click', () => {
-        const firstId = String(primaryJob._id || (primaryJob as any).id);
-        setActiveJobId(firstId);
-        void loadRouteForJobRef.current?.(primaryJob);
-      });
+        const initialHtml = buildClusterPopupHtml(
+          {
+            lat: buildingCluster.lat,
+            lon: buildingCluster.lon,
+            jobCount: buildingCluster.jobCount,
+            distanceKm: buildingCluster.distanceKm,
+            roadDistanceKm: buildingCluster.roadDistanceKm,
+            durationMinutes: buildingCluster.durationMinutes,
+            jobs: initialJobs,
+          },
+          currentCoordsRef.current,
+          { isLoadingJobs: needsFetchAll && initialJobs.length === 0 },
+        );
 
-      jobMarkersRef.current.set(cluster.key, {
-        cluster,
-        marker,
-        distLabel,
-        salaryLabel,
-      });
+        marker.bindPopup(initialHtml, { maxWidth: 310 });
 
-      cluster.jobs.forEach((job) => {
-        const jobId = String(job._id || (job as any).id);
-        jobToClusterKeyRef.current.set(jobId, cluster.key);
+        marker.on('click', () => {
+          const firstJobId = initialJobs[0]
+            ? String(initialJobs[0]._id || (initialJobs[0] as any).id)
+            : buildingCluster.sampleJobId;
+          if (firstJobId) {
+            setActiveJobId(firstJobId);
+          }
+
+          if (initialJobs.length < buildingCluster.jobCount) {
+            void fetchClusterJobs(buildingCluster).then((loadedJobs) => {
+              const updatedHtml = buildClusterPopupHtml(
+                {
+                  lat: buildingCluster.lat,
+                  lon: buildingCluster.lon,
+                  jobCount: buildingCluster.jobCount,
+                  distanceKm: buildingCluster.distanceKm,
+                  roadDistanceKm: buildingCluster.roadDistanceKm,
+                  durationMinutes: buildingCluster.durationMinutes,
+                  jobs: loadedJobs.length > 0 ? loadedJobs : initialJobs,
+                },
+                currentCoordsRef.current,
+              );
+              marker.setPopupContent(updatedHtml);
+            });
+          }
+        });
+      }
+
+      jobMarkersRef.current.set(node.id, { node, marker });
+      node.clusters.forEach((c) => {
+        clusterKeyToMarkerIdRef.current.set(c.clusterKey, node.id);
       });
     });
-  }, [jobs]);
 
-  // Update cluster marker icons smoothly when active job or map zoom changes
+    const targetPopupKey = pendingPopupClusterKeyRef.current || currentlyOpenPopupMarkerId;
+    if (targetPopupKey) {
+      const markerId = clusterKeyToMarkerIdRef.current.get(targetPopupKey) || targetPopupKey;
+      const entry = jobMarkersRef.current.get(markerId);
+      if (entry && !entry.node.isMultiLocation) {
+        const buildingCluster = entry.node.clusters[0];
+        const loaded = getJobsForCluster(buildingCluster);
+        if (loaded.length < buildingCluster.jobCount) {
+          void fetchClusterJobs(buildingCluster).then((fullJobs) => {
+            entry.marker.setPopupContent(
+              buildClusterPopupHtml(
+                {
+                  lat: buildingCluster.lat,
+                  lon: buildingCluster.lon,
+                  jobCount: buildingCluster.jobCount,
+                  distanceKm: buildingCluster.distanceKm,
+                  roadDistanceKm: buildingCluster.roadDistanceKm,
+                  durationMinutes: buildingCluster.durationMinutes,
+                  jobs: fullJobs.length > 0 ? fullJobs : loaded,
+                },
+                currentCoordsRef.current,
+              ),
+            );
+          });
+        }
+        entry.marker.openPopup();
+        pendingPopupClusterKeyRef.current = null;
+      }
+    }
+  }, [mapClusters, mapZoom, fetchClusterJobs, getJobsForCluster]);
+
+  // Highlight active pin/cluster icon smoothly without tearing down map layers
   useEffect(() => {
     const showSalary = mapZoom >= 14;
-    const prevId = prevActiveJobIdRef.current;
-    const prevClusterKey = prevId ? jobToClusterKeyRef.current.get(prevId) : undefined;
-    const nextClusterKey = activeJobId ? jobToClusterKeyRef.current.get(activeJobId) : undefined;
+    const prevJob = prevActiveJobIdRef.current
+      ? jobsByIdRef.current.get(prevActiveJobIdRef.current) ??
+        jobsRef.current.find((j) => String(j._id || (j as any).id) === prevActiveJobIdRef.current)
+      : undefined;
+    const nextJob = activeJobId
+      ? jobsByIdRef.current.get(activeJobId) ??
+        jobsRef.current.find((j) => String(j._id || (j as any).id) === activeJobId)
+      : undefined;
 
-    jobMarkersRef.current.forEach((entry, key) => {
-      const isActive = Boolean(nextClusterKey && key === nextClusterKey);
-      const wasActive = Boolean(prevClusterKey && key === prevClusterKey);
-      if (isActive || wasActive || entry.cluster.jobs.length === 1) {
+    const prevKey =
+      prevJob?.lat != null && prevJob?.lon != null
+        ? clusterKeyToMarkerIdRef.current.get(`${Number(prevJob.lat).toFixed(4)},${Number(prevJob.lon).toFixed(4)}`)
+        : undefined;
+    const nextKey =
+      nextJob?.lat != null && nextJob?.lon != null
+        ? clusterKeyToMarkerIdRef.current.get(`${Number(nextJob.lat).toFixed(4)},${Number(nextJob.lon).toFixed(4)}`)
+        : undefined;
+
+    jobMarkersRef.current.forEach((entry, id) => {
+      const isActive = Boolean(nextKey && id === nextKey);
+      const wasActive = Boolean(prevKey && id === prevKey);
+      if (isActive || wasActive) {
         entry.marker.setIcon(
-          createJobMarkerIcon({
-            distLabel: entry.distLabel,
-            salaryLabel: entry.salaryLabel,
+          createDisplayMarkerIcon(entry.node, {
             showSalary,
-            count: entry.cluster.jobs.length,
             isActive,
           }),
         );
@@ -1067,33 +1489,49 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
     prevActiveJobIdRef.current = activeJobId;
   }, [activeJobId, mapZoom]);
 
-  // Handle card hover: highlight cluster marker on map
+  // Handle card hover: highlight corresponding marker without forcing popup open
   const handleCardHover = (job: JobItem) => {
     const jobId = String(job._id || (job as any).id);
     setActiveJobId(jobId);
-    const clusterKey = jobToClusterKeyRef.current.get(jobId);
-    if (clusterKey && mapInstanceRef.current) {
-      const entry = jobMarkersRef.current.get(clusterKey);
-      if (entry && !entry.marker.isPopupOpen()) {
-        entry.marker.openPopup();
-      }
-    }
   };
 
-  // Handle card click: center map on job cluster and load real road route
+  // Handle card click: focus building on map and open popup (do not fetch/draw route yet)
   const handleCardClick = (job: JobItem) => {
     const jobId = String(job._id || (job as any).id);
     setActiveJobId(jobId);
-    const clusterKey = jobToClusterKeyRef.current.get(jobId);
     if (job.lat != null && job.lon != null && mapInstanceRef.current) {
-      mapInstanceRef.current.panTo([job.lat, job.lon], { animate: true, duration: 0.5 });
-      if (clusterKey) {
-        const entry = jobMarkersRef.current.get(clusterKey);
-        if (entry && !entry.marker.isPopupOpen()) {
-          entry.marker.openPopup();
+      const map = mapInstanceRef.current;
+      const coordKey = `${Number(job.lat).toFixed(4)},${Number(job.lon).toFixed(4)}`;
+      const markerId = clusterKeyToMarkerIdRef.current.get(coordKey);
+      const entry = markerId ? jobMarkersRef.current.get(markerId) : undefined;
+
+      if (entry && !entry.node.isMultiLocation) {
+        map.panTo([job.lat, job.lon], { animate: true, duration: 0.45 });
+        const buildingCluster = entry.node.clusters[0];
+        const loaded = getJobsForCluster(buildingCluster);
+        if (loaded.length < buildingCluster.jobCount) {
+          void fetchClusterJobs(buildingCluster).then((fullJobs) => {
+            entry.marker.setPopupContent(
+              buildClusterPopupHtml(
+                {
+                  lat: buildingCluster.lat,
+                  lon: buildingCluster.lon,
+                  jobCount: buildingCluster.jobCount,
+                  distanceKm: buildingCluster.distanceKm,
+                  roadDistanceKm: buildingCluster.roadDistanceKm,
+                  durationMinutes: buildingCluster.durationMinutes,
+                  jobs: fullJobs.length > 0 ? fullJobs : loaded,
+                },
+                currentCoordsRef.current,
+              ),
+            );
+          });
         }
+        entry.marker.openPopup();
+      } else {
+        pendingPopupClusterKeyRef.current = coordKey;
+        map.setView([job.lat, job.lon], Math.max(map.getZoom(), 16), { animate: true });
       }
-      void loadRouteForJob(job);
     }
     if (onSelectJob) {
       onSelectJob(job);
@@ -1461,11 +1899,11 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
 
         {/* MAIN SPLIT-VIEW (Dual Pane) - 30% List / 70% Map */}
         {locationStatus === 'ready' && (
-          <div className="flex-1 flex overflow-hidden">
+          <div className="flex-1 min-h-0 flex overflow-hidden">
             {/* LEFT PANE: JOB LIST (30% width on desktop) */}
-            <div className="w-full lg:w-[32%] xl:w-[30%] h-full flex flex-col bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-10 shrink-0">
+            <div className="w-full lg:w-[32%] xl:w-[30%] h-full min-h-0 flex flex-col bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 z-10 shrink-0">
               {/* Header Summary */}
-              <div className="px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+              <div className="px-4 py-3 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
                 <div className="flex items-center gap-2">
                   <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                     {isLoading ? (
@@ -1487,8 +1925,137 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                 </span>
               </div>
 
-              {/* Scrollable Job Cards List */}
-              <div className="flex-1 overflow-y-auto p-3 sm:p-4">
+              {/* Docked Active Route Summary (outside map canvas so pins and route stay clear) */}
+              {(isLoadingRoute || routeTargetJob) && (
+                <div className="shrink-0 px-3 pt-3 pb-2.5 bg-blue-50/70 dark:bg-slate-800/90 border-b border-blue-200/80 dark:border-slate-700">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-700 dark:text-blue-400">
+                        <Route className="w-3.5 h-3.5 shrink-0" />
+                        <span>Lộ trình đi làm dự kiến</span>
+                      </div>
+                      {routeTargetJob && (
+                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                          {routeTargetJob.name}
+                          {routeTargetJob.company?.name
+                            ? ` — ${routeTargetJob.company.name}`
+                            : ''}
+                        </p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearActiveRoute}
+                      aria-label="Đóng lộ trình đang vẽ"
+                      className="p-1 rounded-lg text-slate-400 hover:bg-white hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {isLoadingRoute ? (
+                    <div className="mt-2 flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+                      <span>Đang tính tuyến đường ngắn nhất...</span>
+                    </div>
+                  ) : selectedRoute ? (
+                    <div className="mt-2 space-y-2">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
+                          {selectedRoute.roadDistanceKm != null ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800">
+                                <Navigation className="w-3 h-3" />
+                                {selectedRoute.roadDistanceKm} km
+                              </span>
+                              {selectedRoute.durationMinutes != null && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800">
+                                  <Clock className="w-3 h-3" />
+                                  ~{selectedRoute.durationMinutes} phút
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800">
+                              {selectedRoute.distanceKm} km (chim bay)
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+                          <button
+                            type="button"
+                            onClick={() => handleTravelModeChange('bike')}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                              travelMode === 'bike'
+                                ? 'bg-blue-600 text-white'
+                                : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            <Bike className="w-3 h-3" />
+                            <span>Xe máy</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleTravelModeChange('car')}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                              travelMode === 'car'
+                                ? 'bg-blue-600 text-white'
+                                : 'text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            <Car className="w-3 h-3" />
+                            <span>Ô tô</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {(routeErrorNotice || selectedRoute.fallbackReason) && (
+                        <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
+                          {routeErrorNotice || selectedRoute.fallbackReason}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-blue-200/60 dark:border-slate-700">
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {selectedRoute.provider === 'goong'
+                            ? 'Nguồn lộ trình: Goong Maps'
+                            : selectedRoute.provider === 'osrm'
+                              ? 'Nguồn lộ trình: OSRM'
+                              : 'Đường nối trực tiếp'}
+                        </span>
+                        {routeTargetJob?.lat != null && routeTargetJob?.lon != null && (
+                          <a
+                            href={buildGoogleMapsDirectionsUrl(
+                              routeTargetJob.lat,
+                              routeTargetJob.lon,
+                              currentCoords,
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-[11px] font-bold text-white transition-colors"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Mở Google Maps</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+
+              {/* Scrollable Job Cards List (Infinite Scroll) */}
+              <div
+                ref={listContainerRef}
+                onScroll={(e) => {
+                  const el = e.currentTarget;
+                  if (el.scrollHeight - el.scrollTop - el.clientHeight < 140) {
+                    void loadMoreJobs();
+                  }
+                }}
+                className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4"
+              >
                 {jobs.length === 0 && !isLoading ? (
                   <div className="h-full flex flex-col items-center justify-center text-center p-6">
                     <div className="w-14 h-14 rounded-2xl bg-blue-50 dark:bg-slate-800 flex items-center justify-center text-blue-600 mb-3">
@@ -1645,13 +2212,35 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                         </div>
                       );
                     })}
+
+                    {/* Infinite Scroll Sentinel & Load-More Footer */}
+                    <div ref={loadMoreSentinelRef} className="pt-2 pb-1 flex flex-col items-center justify-center">
+                      {isLoadingMore ? (
+                        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 py-2">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-600" />
+                          <span>Đang tải thêm việc làm...</span>
+                        </div>
+                      ) : hasMore ? (
+                        <button
+                          type="button"
+                          onClick={() => void loadMoreJobs()}
+                          className="text-xs font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 py-2 cursor-pointer"
+                        >
+                          Tải thêm việc làm ({jobs.length}/{totalJobs})
+                        </button>
+                      ) : jobs.length > 0 ? (
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 py-1">
+                          Đã hiển thị tất cả {totalJobs} việc làm phù hợp
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
                 )}
               </div>
             </div>
 
             {/* RIGHT PANE: INTERACTIVE LEAFLET MAP (70% width on desktop) */}
-            <div className="flex-1 h-full relative">
+            <div className="flex-1 min-h-0 h-full relative">
               {/* Map Canvas Container */}
               <div ref={mapContainerRef} className="w-full h-full z-0" />
 
@@ -1674,128 +2263,6 @@ export const JobLocationSearchModal: React.FC<JobLocationSearchModalProps> = ({
                   </div>
                 )}
               </div>
-
-              {/* Floating Active Route Summary Banner */}
-              {(isLoadingRoute || routeTargetJob) && (
-                <div className="absolute bottom-4 left-4 right-16 sm:right-auto sm:min-w-[340px] sm:max-w-md z-20 pointer-events-auto">
-                  <div className="rounded-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-xl border border-slate-200/90 dark:border-slate-700 p-3.5">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 text-[11px] font-bold text-blue-600 dark:text-blue-400">
-                          <Route className="w-3.5 h-3.5 shrink-0" />
-                          <span>Lộ trình đi làm dự kiến</span>
-                        </div>
-                        {routeTargetJob && (
-                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate mt-0.5">
-                            {routeTargetJob.name}
-                            {routeTargetJob.company?.name
-                              ? ` — ${routeTargetJob.company.name}`
-                              : ''}
-                          </p>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={clearActiveRoute}
-                        aria-label="Đóng lộ trình đang vẽ"
-                        className="p-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {isLoadingRoute ? (
-                      <div className="mt-2.5 flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                        <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-                        <span>Đang tính tuyến đường ngắn nhất...</span>
-                      </div>
-                    ) : selectedRoute ? (
-                      <div className="mt-2.5 space-y-2">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
-                            {selectedRoute.roadDistanceKm != null ? (
-                              <>
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800">
-                                  <Navigation className="w-3 h-3" />
-                                  {selectedRoute.roadDistanceKm} km
-                                </span>
-                                {selectedRoute.durationMinutes != null && (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800">
-                                    <Clock className="w-3 h-3" />
-                                    ~{selectedRoute.durationMinutes} phút
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800">
-                                {selectedRoute.distanceKm} km (chim bay)
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
-                            <button
-                              type="button"
-                              onClick={() => handleTravelModeChange('bike')}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                                travelMode === 'bike'
-                                  ? 'bg-blue-600 text-white'
-                                  : 'text-slate-600 dark:text-slate-300'
-                              }`}
-                            >
-                              <Bike className="w-3 h-3" />
-                              <span>Xe máy</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleTravelModeChange('car')}
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
-                                travelMode === 'car'
-                                  ? 'bg-blue-600 text-white'
-                                  : 'text-slate-600 dark:text-slate-300'
-                              }`}
-                            >
-                              <Car className="w-3 h-3" />
-                              <span>Ô tô</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        {(routeErrorNotice || selectedRoute.fallbackReason) && (
-                          <p className="text-[11px] text-amber-700 dark:text-amber-300 leading-snug">
-                            {routeErrorNotice || selectedRoute.fallbackReason}
-                          </p>
-                        )}
-
-                        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
-                          <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                            {selectedRoute.provider === 'goong'
-                              ? 'Nguồn lộ trình: Goong Maps'
-                              : selectedRoute.provider === 'osrm'
-                                ? 'Nguồn lộ trình: OSRM'
-                                : 'Đường nối trực tiếp'}
-                          </span>
-                          {routeTargetJob?.lat != null && routeTargetJob?.lon != null && (
-                            <a
-                              href={buildGoogleMapsDirectionsUrl(
-                                routeTargetJob.lat,
-                                routeTargetJob.lon,
-                                currentCoords,
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-[11px] font-bold text-white transition-colors"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              <span>Mở Google Maps</span>
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         )}

@@ -3,7 +3,11 @@ import { JobsService } from 'src/jobs/jobs.service';
 import { Role } from 'src/decorator/customize';
 
 describe('JobsService map search & coordinate sync', () => {
-  function createQueryBuilderMock(entities: any[] = [], raw: any[] = []) {
+  function createQueryBuilderMock(
+    entities: any[] = [],
+    raw: any[] = [],
+    rawClusterRows?: any[],
+  ) {
     const qb: any = {
       andWhere: jest.fn(),
       addSelect: jest.fn(),
@@ -18,6 +22,26 @@ describe('JobsService map search & coordinate sync', () => {
     qb.orderBy.mockReturnValue(qb);
     qb.offset.mockReturnValue(qb);
     qb.limit.mockReturnValue(qb);
+
+    if (rawClusterRows) {
+      const clusterQb: any = {
+        select: jest.fn(),
+        addSelect: jest.fn(),
+        groupBy: jest.fn(),
+        addGroupBy: jest.fn(),
+        orderBy: jest.fn(),
+        limit: jest.fn(),
+        getRawMany: jest.fn().mockResolvedValue(rawClusterRows),
+      };
+      clusterQb.select.mockReturnValue(clusterQb);
+      clusterQb.addSelect.mockReturnValue(clusterQb);
+      clusterQb.groupBy.mockReturnValue(clusterQb);
+      clusterQb.addGroupBy.mockReturnValue(clusterQb);
+      clusterQb.orderBy.mockReturnValue(clusterQb);
+      clusterQb.limit.mockReturnValue(clusterQb);
+      qb.clone = jest.fn().mockReturnValue(clusterQb);
+    }
+
     return qb;
   }
 
@@ -350,5 +374,109 @@ describe('JobsService map search & coordinate sync', () => {
       'car',
     );
     expect(route.roadDistanceKm).toBe(4.3);
+  });
+
+  it('returns all mapClusters in radius on page 1 and filters by cluster coordinates when clicked', async () => {
+    const entities = [
+      { _id: 'job-1', name: 'Job Cluster 1', lat: 21.02, lon: 105.8 },
+    ];
+    const raw = [
+      { distance_km: '2.0', effective_lat: '21.02', effective_lon: '105.8' },
+    ];
+    const rawClusters = [
+      {
+        cluster_lat: '21.0200',
+        cluster_lon: '105.8000',
+        job_count: 14,
+        distance_km: '2.0',
+        sample_job_id: 'job-1',
+        sample_job_name: 'Job Cluster 1',
+        sample_salary: 25000000,
+        sample_working_model: 'Hybrid',
+        company_name: 'Company A',
+        company_logo: null,
+      },
+      {
+        cluster_lat: '21.0450',
+        cluster_lon: '105.9150',
+        job_count: 20,
+        distance_km: '4.8',
+        sample_job_id: 'job-far-1',
+        sample_job_name: 'Far Job',
+        sample_salary: 30000000,
+        sample_working_model: 'Onsite',
+        company_name: 'Company B',
+        company_logo: null,
+      },
+    ];
+
+    const qb = createQueryBuilderMock(entities, raw, rawClusters);
+    const matrixItems = new Map<string, any>([
+      [
+        'cluster:21.0200,105.8000',
+        {
+          key: 'cluster:21.0200,105.8000',
+          roadDistanceKm: 2.8,
+          durationMinutes: 9,
+          provider: 'goong',
+        },
+      ],
+      [
+        'cluster:21.0450,105.9150',
+        {
+          key: 'cluster:21.0450,105.9150',
+          roadDistanceKm: 6.1,
+          durationMinutes: 14,
+          provider: 'goong',
+        },
+      ],
+    ]);
+
+    const mapRoutingService = {
+      getDefaultProvider: jest.fn().mockReturnValue('goong'),
+      getDistanceMatrix: jest.fn().mockResolvedValue({
+        items: matrixItems,
+        meta: { mode: 'bike', provider: 'goong', isFallback: false },
+      }),
+    };
+
+    const { service } = buildService({
+      isCandidatePremium: true,
+      qb,
+      mapRoutingService,
+    });
+
+    const page1 = await service.searchJobsByLocation(
+      { lat: 21.0285, lon: 105.8542, radiusKm: 10, page: 1, limit: 30 },
+      { _id: 'user-1', role: Role.USER } as any,
+    );
+
+    expect(page1.meta.mapClusters).toHaveLength(2);
+    expect(page1.meta.mapClusters[1]).toMatchObject({
+      clusterKey: '21.0450,105.9150',
+      jobCount: 20,
+      companyName: 'Company B',
+      roadDistanceKm: 6.1,
+      durationMinutes: 14,
+    });
+
+    // Requesting a specific cluster filters around that building coordinate and skips full mapClusters
+    const singleCluster = await service.searchJobsByLocation(
+      {
+        lat: 21.0285,
+        lon: 105.8542,
+        radiusKm: 10,
+        clusterLat: 21.045,
+        clusterLon: 105.915,
+        includeClusters: false,
+      },
+      { _id: 'user-1', role: Role.USER } as any,
+    );
+
+    expect(qb.andWhere).toHaveBeenCalledWith(
+      expect.stringContaining(':clusterLat'),
+      expect.objectContaining({ clusterLat: 21.045, clusterLon: 105.915 }),
+    );
+    expect(singleCluster.meta.mapClusters).toBeUndefined();
   });
 });

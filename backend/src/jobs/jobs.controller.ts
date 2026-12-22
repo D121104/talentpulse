@@ -166,6 +166,9 @@ export class JobsController {
     @Query('maxSalary') maxSalary: string,
     @Query('negotiable') negotiable: string,
     @Query('mode') mode: string,
+    @Query('clusterLat') clusterLat: string,
+    @Query('clusterLon') clusterLon: string,
+    @Query('includeClusters') includeClusters: string,
     @Query('page') page: string,
     @Query('limit') limit: string,
     @User() user: IUser,
@@ -173,6 +176,14 @@ export class JobsController {
     const parsedLat = parseFloat(lat);
     const parsedLon = parseFloat(lon);
     const parsedRadius = parseFloat(radius) || 10;
+    const parsedClusterLat =
+      clusterLat !== undefined && clusterLat !== ''
+        ? parseFloat(clusterLat)
+        : undefined;
+    const parsedClusterLon =
+      clusterLon !== undefined && clusterLon !== ''
+        ? parseFloat(clusterLon)
+        : undefined;
 
     if (
       !Number.isFinite(parsedLat) ||
@@ -198,6 +209,18 @@ export class JobsController {
         negotiable:
           negotiable !== undefined ? negotiable === 'true' : undefined,
         mode: mode === 'car' ? 'car' : 'bike',
+        clusterLat:
+          parsedClusterLat !== undefined && Number.isFinite(parsedClusterLat)
+            ? parsedClusterLat
+            : undefined,
+        clusterLon:
+          parsedClusterLon !== undefined && Number.isFinite(parsedClusterLon)
+            ? parsedClusterLon
+            : undefined,
+        includeClusters:
+          includeClusters !== undefined
+            ? includeClusters !== 'false'
+            : undefined,
         page: Number(page) || 1,
         limit: Number(limit) || 30,
       },

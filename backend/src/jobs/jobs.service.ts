@@ -157,6 +157,24 @@ export function applyCompanyDiversity(
   return result;
 }
 
+export interface MapSearchCluster {
+  clusterKey: string;
+  lat: number;
+  lon: number;
+  jobCount: number;
+  distanceKm: number | null;
+  roadDistanceKm: number | null;
+  durationMinutes: number | null;
+  travelMode: MapTravelMode;
+  routingProvider: MapDistanceMatrixMeta['provider'];
+  companyName: string | null;
+  companyLogo: string | null;
+  sampleJobId: string | null;
+  sampleJobName: string | null;
+  sampleSalary: number | null;
+  sampleWorkingModel: string | null;
+}
+
 @Injectable()
 export class JobsService {
   constructor(
@@ -2158,6 +2176,9 @@ export class JobsService {
       maxSalary?: number;
       negotiable?: boolean;
       mode?: MapTravelMode;
+      clusterLat?: number;
+      clusterLon?: number;
+      includeClusters?: boolean;
       page?: number;
       limit?: number;
     },
@@ -2245,7 +2266,28 @@ export class JobsService {
       }
     }
 
+    const hasClusterFilter =
+      params.clusterLat != null &&
+      params.clusterLon != null &&
+      Number.isFinite(params.clusterLat) &&
+      Number.isFinite(params.clusterLon);
+
+    if (hasClusterFilter) {
+      qb.andWhere(
+        `(
+          ABS(COALESCE(job.lat, "canonicalCompany".lat, ST_Y(COALESCE(job."locationPoint", "canonicalCompany"."location")::geometry)) - :clusterLat) <= 0.0002
+          AND ABS(COALESCE(job.lon, "canonicalCompany".lon, ST_X(COALESCE(job."locationPoint", "canonicalCompany"."location")::geometry)) - :clusterLon) <= 0.0002
+        )`,
+        {
+          clusterLat: Number(params.clusterLat),
+          clusterLon: Number(params.clusterLon),
+        },
+      );
+    }
+
     const total = await qb.getCount();
+    const shouldIncludeClusters =
+      params.includeClusters !== false && page === 1 && !hasClusterFilter;
 
     if (total === 0) {
       const routing: MapDistanceMatrixMeta = {
@@ -2261,19 +2303,109 @@ export class JobsService {
           pages: 1,
           total: 0,
           routing,
+          ...(shouldIncludeClusters ? { mapClusters: [] } : {}),
         },
         result: [],
       };
     }
 
+    type RawClusterSeed = {
+      clusterKey: string;
+      lat: number;
+      lon: number;
+      jobCount: number;
+      distanceKm: number | null;
+      companyName: string | null;
+      companyLogo: string | null;
+      sampleJobId: string | null;
+      sampleJobName: string | null;
+      sampleSalary: number | null;
+      sampleWorkingModel: string | null;
+    };
+
+    let clusterSeeds: RawClusterSeed[] = [];
+    if (shouldIncludeClusters && typeof qb.clone === 'function') {
+      const coordLatExpr = `COALESCE(job.lat, "canonicalCompany".lat, ST_Y(COALESCE(job."locationPoint", "canonicalCompany"."location")::geometry))`;
+      const coordLonExpr = `COALESCE(job.lon, "canonicalCompany".lon, ST_X(COALESCE(job."locationPoint", "canonicalCompany"."location")::geometry))`;
+      const rawClusterRows = await qb
+        .clone()
+        .select(`ROUND((${coordLatExpr})::numeric, 4)`, 'cluster_lat')
+        .addSelect(`ROUND((${coordLonExpr})::numeric, 4)`, 'cluster_lon')
+        .addSelect('COUNT(job."_id")::int', 'job_count')
+        .addSelect(
+          `MIN(ST_Distance(COALESCE(job."locationPoint", "canonicalCompany"."location")::geography, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography) / 1000.0)`,
+          'distance_km',
+        )
+        .addSelect(
+          `(ARRAY_AGG(job."_id"::text ORDER BY job."createdAt" DESC))[1]`,
+          'sample_job_id',
+        )
+        .addSelect(
+          `(ARRAY_AGG(job.name ORDER BY job."createdAt" DESC))[1]`,
+          'sample_job_name',
+        )
+        .addSelect(
+          `(ARRAY_AGG(job.salary ORDER BY job."createdAt" DESC))[1]`,
+          'sample_salary',
+        )
+        .addSelect(
+          `(ARRAY_AGG(job."workingModel" ORDER BY job."createdAt" DESC))[1]`,
+          'sample_working_model',
+        )
+        .addSelect(
+          `(ARRAY_AGG(COALESCE("canonicalCompany".name, job.company->>'name') ORDER BY job."createdAt" DESC))[1]`,
+          'company_name',
+        )
+        .addSelect(
+          `(ARRAY_AGG(COALESCE("canonicalCompany".logo, job.company->>'logo') ORDER BY job."createdAt" DESC))[1]`,
+          'company_logo',
+        )
+        .groupBy(`ROUND((${coordLatExpr})::numeric, 4)`)
+        .addGroupBy(`ROUND((${coordLonExpr})::numeric, 4)`)
+        .orderBy('distance_km', 'ASC')
+        .limit(200)
+        .getRawMany();
+
+      clusterSeeds = rawClusterRows
+        .map((row: any) => {
+          const cLat = parseFloat(row.cluster_lat);
+          const cLon = parseFloat(row.cluster_lon);
+          if (!Number.isFinite(cLat) || !Number.isFinite(cLon)) return null;
+          const dist =
+            row.distance_km != null ? parseFloat(row.distance_km) : null;
+          const parsedSalary =
+            row.sample_salary != null ? Number(row.sample_salary) : null;
+          return {
+            clusterKey: `${cLat.toFixed(4)},${cLon.toFixed(4)}`,
+            lat: cLat,
+            lon: cLon,
+            jobCount: Number(row.job_count) || 1,
+            distanceKm:
+              dist != null && Number.isFinite(dist)
+                ? Math.round(dist * 10) / 10
+                : null,
+            companyName: row.company_name || null,
+            companyLogo: row.company_logo || null,
+            sampleJobId: row.sample_job_id || null,
+            sampleJobName: row.sample_job_name || null,
+            sampleSalary:
+              parsedSalary != null && Number.isFinite(parsedSalary)
+                ? parsedSalary
+                : null,
+            sampleWorkingModel: row.sample_working_model || null,
+          };
+        })
+        .filter((item): item is RawClusterSeed => item !== null);
+    }
+
     // Two-stage coarse-to-fine: fetch a bounded nearest PostGIS pool so road sorting
-    // can promote nearby jobs that have shorter road routes than straight-line neighbors.
+    // remains stable across infinite-scroll pages within the radius.
     const canReorderByRoad = Boolean(
-      this.mapRoutingService && skip + limit <= 100,
+      this.mapRoutingService && !hasClusterFilter && skip + limit <= 500,
     );
     const fetchOffset = canReorderByRoad ? 0 : skip;
     const fetchLimit = canReorderByRoad
-      ? Math.min(100, Math.max(skip + limit, Math.min(total, 60)))
+      ? Math.min(500, Math.max(skip + limit, Math.min(total, 500)))
       : limit;
 
     qb.addSelect(
@@ -2322,30 +2454,73 @@ export class JobsService {
       routingProvider: 'straight_line' as MapDistanceMatrixMeta['provider'],
     }));
 
-    if (this.mapRoutingService && poolItems.length > 0) {
-      const destinations = poolItems
-        .filter(
-          (item) =>
-            item.lat != null &&
-            item.lon != null &&
-            Number.isFinite(Number(item.lat)) &&
-            Number.isFinite(Number(item.lon)),
-        )
-        .map((item) => ({
-          key: String(item._id),
-          lat: Number(item.lat),
-          lon: Number(item.lon),
-        }));
+    let mapClusters: MapSearchCluster[] | undefined;
+
+    if (this.mapRoutingService && (poolItems.length > 0 || clusterSeeds.length > 0)) {
+      const destByCoord = new Map<
+        string,
+        { key: string; lat: number; lon: number }
+      >();
+
+      for (const seed of clusterSeeds) {
+        destByCoord.set(seed.clusterKey, {
+          key: `cluster:${seed.clusterKey}`,
+          lat: seed.lat,
+          lon: seed.lon,
+        });
+      }
+
+      for (const item of poolItems) {
+        if (
+          item.lat == null ||
+          item.lon == null ||
+          !Number.isFinite(Number(item.lat)) ||
+          !Number.isFinite(Number(item.lon))
+        ) {
+          continue;
+        }
+        const latNum = Number(item.lat);
+        const lonNum = Number(item.lon);
+        const coordKey = `${latNum.toFixed(4)},${lonNum.toFixed(4)}`;
+        if (!destByCoord.has(coordKey)) {
+          destByCoord.set(coordKey, {
+            key: `cluster:${coordKey}`,
+            lat: latNum,
+            lon: lonNum,
+          });
+        }
+      }
 
       const matrixResult = await this.mapRoutingService.getDistanceMatrix(
         { lat: params.lat, lon: params.lon },
-        destinations,
+        Array.from(destByCoord.values()),
         normalizedMode,
       );
       routingMeta = matrixResult.meta;
 
+      const matrixByCoordKey = new Map<
+        string,
+        { roadDistanceKm: number | null; durationMinutes: number | null; provider: MapDistanceMatrixMeta['provider'] }
+      >();
+      destByCoord.forEach((dest, coordKey) => {
+        const match = matrixResult.items.get(dest.key);
+        if (match) {
+          matrixByCoordKey.set(coordKey, {
+            roadDistanceKm: match.roadDistanceKm,
+            durationMinutes: match.durationMinutes,
+            provider: match.provider,
+          });
+        }
+      });
+
       enrichedItems = poolItems.map((item) => {
-        const match = matrixResult.items.get(String(item._id));
+        const coordKey =
+          item.lat != null && item.lon != null
+            ? `${Number(item.lat).toFixed(4)},${Number(item.lon).toFixed(4)}`
+            : '';
+        const match =
+          matrixResult.items.get(String(item._id)) ??
+          (coordKey ? matrixByCoordKey.get(coordKey) : undefined);
         return {
           ...item,
           roadDistanceKm: match?.roadDistanceKm ?? null,
@@ -2364,17 +2539,78 @@ export class JobsService {
           if (aPrimary !== bPrimary) {
             return aPrimary - bPrimary;
           }
-          return (
-            (a.distanceKm ?? Number.POSITIVE_INFINITY) -
-            (b.distanceKm ?? Number.POSITIVE_INFINITY)
-          );
+          const aStraight = a.distanceKm ?? Number.POSITIVE_INFINITY;
+          const bStraight = b.distanceKm ?? Number.POSITIVE_INFINITY;
+          if (aStraight !== bStraight) {
+            return aStraight - bStraight;
+          }
+          return String(a._id).localeCompare(String(b._id));
         });
       }
+
+      if (shouldIncludeClusters && clusterSeeds.length > 0) {
+        mapClusters = clusterSeeds.map((seed) => {
+          const match = matrixByCoordKey.get(seed.clusterKey);
+          return {
+            ...seed,
+            roadDistanceKm: match?.roadDistanceKm ?? null,
+            durationMinutes: match?.durationMinutes ?? null,
+            travelMode: normalizedMode,
+            routingProvider: match?.provider ?? matrixResult.meta.provider,
+          };
+        });
+      }
+    } else if (shouldIncludeClusters && clusterSeeds.length > 0) {
+      mapClusters = clusterSeeds.map((seed) => ({
+        ...seed,
+        roadDistanceKm: null,
+        durationMinutes: null,
+        travelMode: normalizedMode,
+        routingProvider: 'straight_line',
+      }));
     }
 
     const result = canReorderByRoad
       ? enrichedItems.slice(skip, skip + limit)
       : enrichedItems;
+
+    if (shouldIncludeClusters && !mapClusters) {
+      const grouped = new Map<string, MapSearchCluster>();
+      for (const item of enrichedItems) {
+        if (item.lat == null || item.lon == null) continue;
+        const latNum = Number(item.lat);
+        const lonNum = Number(item.lon);
+        const clusterKey = `${latNum.toFixed(4)},${lonNum.toFixed(4)}`;
+        const existing = grouped.get(clusterKey);
+        if (existing) {
+          existing.jobCount += 1;
+        } else {
+          const parsedSalary =
+            item.salary != null ? Number(item.salary) : null;
+          grouped.set(clusterKey, {
+            clusterKey,
+            lat: latNum,
+            lon: lonNum,
+            jobCount: 1,
+            distanceKm: item.distanceKm ?? null,
+            roadDistanceKm: item.roadDistanceKm ?? null,
+            durationMinutes: item.durationMinutes ?? null,
+            travelMode: normalizedMode,
+            routingProvider: item.routingProvider ?? 'straight_line',
+            companyName: item.company?.name ?? null,
+            companyLogo: item.company?.logo ?? null,
+            sampleJobId: String(item._id),
+            sampleJobName: item.name ?? null,
+            sampleSalary:
+              parsedSalary != null && Number.isFinite(parsedSalary)
+                ? parsedSalary
+                : null,
+            sampleWorkingModel: item.workingModel ?? null,
+          });
+        }
+      }
+      mapClusters = Array.from(grouped.values());
+    }
 
     return {
       meta: {
@@ -2383,6 +2619,7 @@ export class JobsService {
         pages: Math.ceil(total / limit) || 1,
         total,
         routing: routingMeta,
+        ...(shouldIncludeClusters ? { mapClusters: mapClusters ?? [] } : {}),
       },
       result,
     };

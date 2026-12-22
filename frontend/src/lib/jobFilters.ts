@@ -265,3 +265,178 @@ export function clusterJobsByLocation<
 
   return Array.from(map.values());
 }
+
+export interface ZoomClusterInput {
+  clusterKey: string;
+  lat: number;
+  lon: number;
+  jobCount: number;
+  distanceKm: number | null;
+  roadDistanceKm: number | null;
+  durationMinutes: number | null;
+  companyName?: string | null;
+  companyLogo?: string | null;
+  sampleJobId?: string | null;
+  sampleJobName?: string | null;
+  sampleSalary?: number | null;
+  sampleWorkingModel?: string | null;
+}
+
+export interface MapDisplayNode<T extends ZoomClusterInput = ZoomClusterInput> {
+  id: string;
+  lat: number;
+  lon: number;
+  totalJobs: number;
+  clusters: T[];
+  isMultiLocation: boolean;
+  distanceKm: number | null;
+  roadDistanceKm: number | null;
+  durationMinutes: number | null;
+}
+
+export function projectLatLonToWorldPx(
+  lat: number,
+  lon: number,
+  zoom: number,
+): { x: number; y: number } {
+  const scale = 256 * 2 ** zoom;
+  const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, lat));
+  const radLat = (clampedLat * Math.PI) / 180;
+  const x = ((lon + 180) / 360) * scale;
+  const y =
+    (0.5 -
+      Math.log((1 + Math.sin(radLat)) / (1 - Math.sin(radLat))) /
+        (4 * Math.PI)) *
+    scale;
+  return { x, y };
+}
+
+export function getClusterRadiusPxForZoom(zoom: number): number {
+  if (zoom <= 10) return 82;
+  if (zoom <= 11) return 70;
+  if (zoom <= 12) return 58;
+  if (zoom <= 13) return 46;
+  if (zoom <= 14) return 34;
+  if (zoom <= 15) return 22;
+  return 0;
+}
+
+export function clusterPinsForZoom<T extends ZoomClusterInput>(
+  clusters: T[],
+  zoom: number,
+): MapDisplayNode<T>[] {
+  if (!clusters || clusters.length === 0) return [];
+
+  const valid = clusters
+    .filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lon))
+    .slice()
+    .sort((a, b) => b.jobCount - a.jobCount);
+
+  const radiusPx = getClusterRadiusPxForZoom(zoom);
+
+  if (radiusPx <= 0) {
+    return valid.map((c) => ({
+      id: c.clusterKey,
+      lat: c.lat,
+      lon: c.lon,
+      totalJobs: c.jobCount,
+      clusters: [c],
+      isMultiLocation: false,
+      distanceKm: c.distanceKm,
+      roadDistanceKm: c.roadDistanceKm,
+      durationMinutes: c.durationMinutes,
+    }));
+  }
+
+  const radiusSq = radiusPx * radiusPx;
+  const projected = valid.map((item) => ({
+    item,
+    pt: projectLatLonToWorldPx(item.lat, item.lon, zoom),
+  }));
+
+  const groups: Array<{
+    sumX: number;
+    sumY: number;
+    weight: number;
+    latSum: number;
+    lonSum: number;
+    clusters: T[];
+    totalJobs: number;
+    distanceKm: number | null;
+    roadDistanceKm: number | null;
+    durationMinutes: number | null;
+  }> = [];
+
+  for (const { item, pt } of projected) {
+    let bestGroup: (typeof groups)[number] | null = null;
+    let bestDistSq = radiusSq;
+
+    for (const group of groups) {
+      const cx = group.sumX / group.clusters.length;
+      const cy = group.sumY / group.clusters.length;
+      const dx = pt.x - cx;
+      const dy = pt.y - cy;
+      const distSq = dx * dx + dy * dy;
+      if (distSq <= bestDistSq) {
+        bestDistSq = distSq;
+        bestGroup = group;
+      }
+    }
+
+    const weight = Math.max(1, item.jobCount);
+    if (bestGroup) {
+      bestGroup.clusters.push(item);
+      bestGroup.sumX += pt.x;
+      bestGroup.sumY += pt.y;
+      bestGroup.latSum += item.lat * weight;
+      bestGroup.lonSum += item.lon * weight;
+      bestGroup.weight += weight;
+      bestGroup.totalJobs += item.jobCount;
+      if (
+        item.distanceKm != null &&
+        (bestGroup.distanceKm == null || item.distanceKm < bestGroup.distanceKm)
+      ) {
+        bestGroup.distanceKm = item.distanceKm;
+      }
+      if (
+        item.roadDistanceKm != null &&
+        (bestGroup.roadDistanceKm == null ||
+          item.roadDistanceKm < bestGroup.roadDistanceKm)
+      ) {
+        bestGroup.roadDistanceKm = item.roadDistanceKm;
+        bestGroup.durationMinutes =
+          item.durationMinutes ?? bestGroup.durationMinutes;
+      }
+    } else {
+      groups.push({
+        sumX: pt.x,
+        sumY: pt.y,
+        weight,
+        latSum: item.lat * weight,
+        lonSum: item.lon * weight,
+        clusters: [item],
+        totalJobs: item.jobCount,
+        distanceKm: item.distanceKm,
+        roadDistanceKm: item.roadDistanceKm,
+        durationMinutes: item.durationMinutes,
+      });
+    }
+  }
+
+  return groups.map((group) => {
+    const sortedKeys = group.clusters.map((c) => c.clusterKey).sort();
+    const isMultiLocation = group.clusters.length > 1;
+    const single = group.clusters[0];
+    return {
+      id: isMultiLocation ? `area:${sortedKeys.join('|')}` : single.clusterKey,
+      lat: isMultiLocation ? group.latSum / group.weight : single.lat,
+      lon: isMultiLocation ? group.lonSum / group.weight : single.lon,
+      totalJobs: group.totalJobs,
+      clusters: group.clusters,
+      isMultiLocation,
+      distanceKm: group.distanceKm,
+      roadDistanceKm: group.roadDistanceKm,
+      durationMinutes: group.durationMinutes,
+    };
+  });
+}
