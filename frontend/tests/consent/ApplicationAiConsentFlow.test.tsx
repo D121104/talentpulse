@@ -286,7 +286,7 @@ describe('Application AI consent checkbox & HR displays', () => {
     expect(csv).toContain('"Không khả dụng"');
   });
 
-  it('shows distinct badges in HR table and expandable unconsented list in AI Rank Modal', async () => {
+  it('hides AI column in HR table, preserves badges in detail modal and unconsented list in AI Rank Modal', async () => {
     vi.mocked(employerApi.getHrJobs).mockResolvedValue({
       meta: {},
       result: [{ _id: 'job-1', name: 'Backend Dev' } as any],
@@ -357,8 +357,18 @@ describe('Application AI consent checkbox & HR displays', () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Không bật AI')).toBeTruthy();
-    expect(screen.getByText('Chưa khả dụng')).toBeTruthy();
+    expect(await screen.findByText('Nguyen Khong AI')).toBeTruthy();
+    expect(screen.queryByText('AI Matching')).toBeNull();
+
+    fireEvent.click(screen.getByText('Nguyen Khong AI'));
+    expect((await screen.findAllByText('Không bật AI')).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đóng' })[0]);
+    await waitFor(() => expect(screen.queryByText('Đánh giá AI Matching')).toBeNull());
+
+    fireEvent.click(screen.getByText('Tran Phong Van'));
+    expect((await screen.findAllByText('Chưa khả dụng')).length).toBeGreaterThanOrEqual(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đóng' })[0]);
+    await waitFor(() => expect(screen.queryByText('Đánh giá AI Matching')).toBeNull());
 
     fireEvent.click(screen.getByRole('button', { name: /AI Xếp hạng ứng viên/i }));
 
@@ -440,7 +450,11 @@ describe('Application AI consent checkbox & HR displays', () => {
       </MemoryRouter>,
     );
 
+    fireEvent.click(await screen.findByText('Scored Candidate'));
     expect((await screen.findAllByText('Đang chấm AI')).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Đóng' })[0]);
+    await waitFor(() => expect(screen.queryByText('Đánh giá AI Matching')).toBeNull());
+
     fireEvent.click(screen.getByRole('button', { name: /AI Xếp hạng ứng viên/i }));
     fireEvent.click(await screen.findByRole('button', { name: 'Xem hồ sơ' }));
 

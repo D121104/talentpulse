@@ -882,14 +882,12 @@ export function CandidateManagementTab({
                 <tr>
                   <th className="px-6 py-4">{t('employer.candidatesTab.colCandidate')}</th>
                   <th className="px-6 py-4">{t('employer.candidatesTab.colJob')}</th>
-                  <th className="px-4 py-4 text-center">AI Matching</th>
                   <th className="px-6 py-4">{t('employer.candidatesTab.colApplyDate')}</th>
                   <th className="px-6 py-4 text-right">{t('employer.candidatesTab.colStatus')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {filteredApps.map((app) => {
-                  const aiBadge = getApplicationAiBadgeMeta(app);
                   const jobTitle = app.jobId?.name || 'Tin tuyển dụng đã xóa';
                   const isJobDeleted = Boolean(app.jobId?.isDeleted || !app.jobId?.name);
                   return (
@@ -949,18 +947,6 @@ export function CandidateManagementTab({
                               .join(' · ')}
                           </div>
                         )}
-                      </td>
-
-                      <td className="px-4 py-4 text-center whitespace-nowrap">
-                        <span
-                          title={aiBadge.title}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold ${aiBadge.className}`}
-                        >
-                          {aiBadge.percentText !== null && (
-                            <Sparkles className="h-3 w-3 shrink-0" />
-                          )}
-                          <span>{aiBadge.label}</span>
-                        </span>
                       </td>
 
                       <td className="px-6 py-4 text-xs text-slate-500 dark:text-slate-400">
