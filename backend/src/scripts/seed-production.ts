@@ -701,7 +701,6 @@ async function main(): Promise<void> {
       seedProductionDatabase(manager, { adminPassword, demoPassword }),
     );
     process.stdout.write(
-      `Seed complete: packages+${summary.packagesCreated}(reused ${summary.packagesReused}), companies+${summary.companiesCreated}(reused ${summary.companiesReused}), users+${summary.usersCreated}(reused ${summary.usersReused}), skills+${summary.skillsCreated}(reused ${summary.skillsReused}), jobs+${summary.jobsCreated}(reused ${summary.jobsReused}), onlineCvs+${summary.onlineCvsCreated}(reused ${summary.onlineCvsReused}), outbox+${summary.outboxQueued}.\n`,
       `Seed complete: packages+${summary.packagesCreated}(reused ${summary.packagesReused}), companies+${summary.companiesCreated}(reused ${summary.companiesReused}), users+${summary.usersCreated}(reused ${summary.usersReused}), skills+${summary.skillsCreated}(reused ${summary.skillsReused}), jobs+${summary.jobsCreated}(reused ${summary.jobsReused}), onlineCvs+${summary.onlineCvsCreated}(reused ${summary.onlineCvsReused}), careerProfiles+${summary.careerProfilesCreated}(reused ${summary.careerProfilesReused}), outbox+${summary.outboxQueued}.\n`,
     );
 
