@@ -27,10 +27,9 @@ from talentpulse_ai.infrastructure.provider_factory import (
     validate_ec2_qdrant_url,
 )
 from talentpulse_ai.modules.agent_foundation.router import router as agent_foundation_router
-from talentpulse_ai.modules.cv_analysis.analysis import MatchAnalysisService
 from talentpulse_ai.modules.cv_analysis.cv_facts import CVFactExtractor
 from talentpulse_ai.modules.cv_analysis.evidence import EvidenceService
-from talentpulse_ai.modules.cv_analysis.matching import EmbeddingSemanticScorer, MatchService
+from talentpulse_ai.modules.cv_analysis.matching import MatchService
 from talentpulse_ai.modules.cv_analysis.router import router
 from talentpulse_ai.modules.cv_generator.agent import CvGenerationAgent
 from talentpulse_ai.modules.cv_generator.router import router as cv_generation_router
@@ -269,7 +268,6 @@ def create_app(
     application.state.vector_provider = active_vector
     application.state.generation_provider = generation_service.provider
     application.state.intent_service = IntentService(generation_service.provider)
-    application.state.match_analysis_service = MatchAnalysisService(generation_service.provider)
     application.state.cv_generation_agent = CvGenerationAgent(
         AgentModelAdapter(
             generation_service.provider,
@@ -300,11 +298,7 @@ def create_app(
 
     application.state.cv_structured_extractor = CVStructuredExtractor(evidence_provider)
     application.state.matching_service = matching_service or MatchService(
-        EmbeddingSemanticScorer(
-            active_embedding,
-            version=getattr(active_embedding, "model_name", "embedding-semantic-v1"),
-        ),
-        evidence_service=EvidenceService(evidence_provider, cv_facts=cv_facts),
+        evidence_service=EvidenceService(evidence_provider, cv_facts=cv_facts)
     )
     application.state.job_indexing_service = JobIndexingService(
         cast(DocumentEmbeddingProvider, active_embedding),

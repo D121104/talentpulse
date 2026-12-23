@@ -51,8 +51,10 @@ describe('requirement evidence', () => {
     expect(screen.getByText('CV đã chứng minh 1/2 yêu cầu bắt buộc')).toBeTruthy();
   });
 
-  it('marks an older HR assessment as legacy', () => {
-    render(<MatchingAnalysis candidate={{ analysisAvailable: true } as AIRankedCandidate} />);
-    expect(screen.getByText(/Kết quả cũ \(legacy\)/)).toBeTruthy();
+  it('does not render historical scores without an evidence assessment', () => {
+    const { container } = render(
+      <MatchingAnalysis candidate={{ analysisAvailable: true } as AIRankedCandidate} />,
+    );
+    expect(container.textContent).toBe('');
   });
 });

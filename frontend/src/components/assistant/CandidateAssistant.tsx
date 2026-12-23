@@ -651,7 +651,7 @@ export default function CandidateAssistant() {
                   <AssistantMessageContent content={item.content} citations={item.citations ?? null} locale={assistantLocale} />
                   {item.blocks?.filter(block => block.type === 'MATCH_RESULT').map((block, index) => isRequirementEvidence(block.data?.assessment)
                     ? <RequirementEvidence key={index} assessment={block.data.assessment} />
-                    : <p key={index} className="text-xs text-amber-800 dark:text-amber-300">Kết quả cũ (legacy), chưa có đối chiếu bằng chứng theo yêu cầu.</p>)}
+                    : null)}
                   </>
                 ) : (
                   <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">

@@ -6,11 +6,10 @@ from typing import Any, NoReturn
 
 import pytest
 
-from talentpulse_ai.core.exceptions import ProviderFailure, ProviderFailureDetails, ServiceError
+from talentpulse_ai.core.exceptions import ProviderFailure, ProviderFailureDetails
 from talentpulse_ai.scripts.evaluation import hosted_generation_eval as evaluation
 from talentpulse_ai.scripts.evaluation.hosted_generation_eval import (
     JOURNEYS,
-    _failure_outcome,
     apply_human_reviews,
     evaluate,
     evaluate_application_journeys,
@@ -88,12 +87,6 @@ def test_provider_schema_rejection_is_distinct_from_other_request_rejection() ->
     report = evaluate(load_dataset(DATASET)[:1], {"gemini": rejected})
 
     assert report["results"][0]["outcome"] == "schema_rejection"
-
-
-def test_application_validation_failure_is_reported_separately() -> None:
-    error = ServiceError("invalid_analysis_output", "Analysis output was rejected.", 502)
-
-    assert _failure_outcome(error) == "application_validation_failure"
 
 
 def test_dataset_scanned_before_dispatch(tmp_path: Path) -> None:
@@ -184,7 +177,7 @@ def test_cli_dispatches_application_journeys_after_fixture_preflight(
     monkeypatch.setattr(evaluation, "evaluate_application_journeys", run_application)
 
     exit_code = evaluation.main()
-    assert dispatched == [("gemini", 210, None)]
+    assert dispatched == [("gemini", 180, None)]
     assert exit_code == 0
     report = json.loads(output.read_text())
     assert report["scope"] == "application_generation_services"
@@ -253,7 +246,7 @@ def test_cli_accepts_repeated_journey_filters(
     monkeypatch.setattr(evaluation, "evaluate_application_journeys", run_application)
 
     assert evaluation.main() == 0
-    assert received == [(210, ("CV_GENERATION", "CV_LOCALIZATION"))]
+    assert received == [(180, ("CV_GENERATION", "CV_LOCALIZATION"))]
 
 
 def test_bedrock_live_provider_uses_production_bounded_client_factory(

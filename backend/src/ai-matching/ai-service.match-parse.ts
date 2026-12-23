@@ -52,29 +52,8 @@ export interface GroundedCVFact {
   value: string;
   excerpt: string;
 }
-export type AiExperienceLevel =
-  | 'intern'
-  | 'junior'
-  | 'mid'
-  | 'senior'
-  | 'lead'
-  | 'principal';
-export type AiWorkMode = 'onsite' | 'hybrid' | 'remote';
-export interface CVProfileSnapshot {
-  skills: string[];
-  years_experience: number | null;
-  level: AiExperienceLevel | null;
-  location: string | null;
-  work_modes: AiWorkMode[];
-}
 export interface JobProfileSnapshot {
   required_skills: string[];
-  preferred_skills: string[];
-  min_years_experience: number | null;
-  max_years_experience: number | null;
-  level: AiExperienceLevel | null;
-  location: string | null;
-  work_modes: AiWorkMode[];
 }
 export type MatchIdentity = JobIndexIdentity;
 export interface RequirementEvidenceCounts {
@@ -108,9 +87,8 @@ export interface MatchRequest {
   job_source_version: string;
   idempotency_key: string;
   locale: string;
-  candidate: CVProfileSnapshot;
   job: JobProfileSnapshot;
-  evidence_input?: {
+  evidence_input: {
     cv_text: string;
     jd_text: string;
     cv_facts?: GroundedCVFact[];
@@ -136,12 +114,6 @@ export function minimizeMatchEvidenceText(text: string): string {
     .trim()
     .slice(0, 12000);
 }
-export interface MatchComponent {
-  score: number;
-  weight: number;
-  available: boolean;
-  evidence: string[];
-}
 export interface MatchResponse {
   request_id: string;
   trace_id: string;
@@ -154,16 +126,9 @@ export interface MatchResponse {
   idempotency_key: string;
   locale: string;
   overall_score: number;
-  components: Record<string, MatchComponent>;
-  matched_skills: string[];
-  missing_required_skills: string[];
-  strengths: string[];
-  gaps: string[];
-  explanation: string;
   degraded: boolean;
   scoring_version: string;
-  semantic_component_version: string;
-  assessment?: RequirementEvidenceAssessment;
+  assessment: RequirementEvidenceAssessment;
 }
 
 export function validateRequirementEvidenceAssessment(
@@ -302,26 +267,23 @@ export function validateMatchRequest(request: MatchRequest): void {
     'job_source_version',
     'idempotency_key',
     'locale',
-    'candidate',
     'job',
     'evidence_input',
   ]);
-  if (request.evidence_input !== undefined) {
-    if (!isRecord(request.evidence_input))
-      throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid evidence input');
-    assertExactKeys(request.evidence_input, ['cv_text', 'jd_text', 'cv_facts']);
-    if (
-      !isSafeString(request.evidence_input.cv_text, 0, 100000) ||
-      !isSafeString(request.evidence_input.jd_text, 0, 12000)
-    ) {
-      throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid evidence input');
-    }
-    if (request.evidence_input.cv_facts !== undefined) {
-      assertGroundedCVFacts(
-        request.evidence_input.cv_facts,
-        request.evidence_input.cv_text,
-      );
-    }
+  if (!isRecord(request.evidence_input))
+    throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid evidence input');
+  assertExactKeys(request.evidence_input, ['cv_text', 'jd_text', 'cv_facts']);
+  if (
+    !isSafeString(request.evidence_input.cv_text, 0, 100000) ||
+    !isSafeString(request.evidence_input.jd_text, 0, 12000)
+  ) {
+    throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid evidence input');
+  }
+  if (request.evidence_input.cv_facts !== undefined) {
+    assertGroundedCVFacts(
+      request.evidence_input.cv_facts,
+      request.evidence_input.cv_text,
+    );
   }
   assertExactKeys(request.identity, [
     'request_id',
@@ -348,77 +310,14 @@ export function validateMatchRequest(request: MatchRequest): void {
   ) {
     throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match request');
   }
-  validateProfile(request.candidate, false);
-  validateProfile(request.job, true);
+  validateJobProfile(request.job);
 }
 
-function validateProfile(value: unknown, isJob: boolean): void {
+function validateJobProfile(value: unknown): void {
   if (!isRecord(value))
     throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match request');
-  const keys = isJob
-    ? [
-        'required_skills',
-        'preferred_skills',
-        'min_years_experience',
-        'max_years_experience',
-        'level',
-        'location',
-        'work_modes',
-      ]
-    : ['skills', 'years_experience', 'level', 'location', 'work_modes'];
-  assertExactKeys(value, keys);
-  const skillValues = isJob
-    ? [value.required_skills, value.preferred_skills]
-    : [value.skills];
-  for (const item of skillValues) assertStringArray(item, 200);
-  const years = isJob
-    ? [value.min_years_experience, value.max_years_experience]
-    : [value.years_experience];
-  if (
-    years.some(
-      (item) =>
-        item !== null &&
-        (typeof item !== 'number' ||
-          !Number.isFinite(item) ||
-          item < 0 ||
-          item > 80),
-    )
-  ) {
-    throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match request');
-  }
-  if (
-    isJob &&
-    years[0] !== null &&
-    years[1] !== null &&
-    (years[1] as number) < (years[0] as number)
-  ) {
-    throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match request');
-  }
-  if (
-    value.level !== null &&
-    !['intern', 'junior', 'mid', 'senior', 'lead', 'principal'].includes(
-      String(value.level),
-    )
-  ) {
-    throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match request');
-  }
-  if (
-    value.location !== null &&
-    (!isString(value.location) ||
-      value.location.length < 1 ||
-      value.location.length > 160)
-  ) {
-    throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match request');
-  }
-  if (
-    !Array.isArray(value.work_modes) ||
-    value.work_modes.length > 3 ||
-    value.work_modes.some(
-      (item) => !['onsite', 'hybrid', 'remote'].includes(String(item)),
-    )
-  ) {
-    throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match request');
-  }
+  assertExactKeys(value, ['required_skills']);
+  assertStringArray(value.required_skills, 200);
 }
 
 export function validateParseResponse(
@@ -529,7 +428,7 @@ export function matchingGroundedCVFacts(
   return available;
 }
 
-/** Reuse only stored fact excerpts for current parsed CVs; raw text is a legacy fallback. */
+/** Reuse stored grounded excerpts when available; otherwise extract from bounded CV text. */
 export function buildMatchingCVEvidence(
   facts: GroundedCVFact[] | null | undefined,
   fallbackText: string,
@@ -560,62 +459,46 @@ export function validateMatchResponse(
     'idempotency_key',
     'locale',
     'overall_score',
-    'components',
-    'matched_skills',
-    'missing_required_skills',
-    'strengths',
-    'gaps',
-    'explanation',
     'degraded',
     'scoring_version',
-    'semantic_component_version',
     'assessment',
   ]);
-  if (value.assessment !== undefined) {
-    const assessment = validateRequirementEvidenceAssessment(value.assessment);
-    if (request.evidence_input) {
-      if (
-        value.scoring_version !== assessment.version ||
-        value.overall_score !== (assessment.required_score ?? 0) ||
-        value.degraded !== assessment.extraction_degraded
-      ) {
-        throw new AiServiceError(
-          'AI_INVALID_RESPONSE',
-          'Inconsistent evidence score',
-        );
-      }
-      for (const row of assessment.criteria) {
-        if (
-          !row.jd_excerpt &&
-          row.status !== 'unknown' &&
-          !(
-            row.priority === 'required' &&
-            request.job.required_skills.includes(row.label)
-          )
-        ) {
-          throw new AiServiceError(
-            'AI_INVALID_RESPONSE',
-            'Missing requirement evidence',
-          );
-        }
-        if (
-          (row.jd_excerpt &&
-            !request.evidence_input.jd_text.includes(row.jd_excerpt)) ||
-          (row.cv_excerpt &&
-            !request.evidence_input.cv_text.includes(row.cv_excerpt))
-        ) {
-          throw new AiServiceError(
-            'AI_INVALID_RESPONSE',
-            'Ungrounded evidence assessment',
-          );
-        }
-      }
-    }
-  } else if (request.evidence_input !== undefined) {
+  const assessment = validateRequirementEvidenceAssessment(value.assessment);
+  if (
+    value.scoring_version !== assessment.version ||
+    value.overall_score !== (assessment.required_score ?? 0) ||
+    value.degraded !== assessment.extraction_degraded
+  ) {
     throw new AiServiceError(
       'AI_INVALID_RESPONSE',
-      'Evidence assessment required',
+      'Inconsistent evidence score',
     );
+  }
+  for (const row of assessment.criteria) {
+    if (
+      !row.jd_excerpt &&
+      row.status !== 'unknown' &&
+      !(
+        row.priority === 'required' &&
+        request.job.required_skills.includes(row.label)
+      )
+    ) {
+      throw new AiServiceError(
+        'AI_INVALID_RESPONSE',
+        'Missing requirement evidence',
+      );
+    }
+    if (
+      (row.jd_excerpt &&
+        !request.evidence_input.jd_text.includes(row.jd_excerpt)) ||
+      (row.cv_excerpt &&
+        !request.evidence_input.cv_text.includes(row.cv_excerpt))
+    ) {
+      throw new AiServiceError(
+        'AI_INVALID_RESPONSE',
+        'Ungrounded evidence assessment',
+      );
+    }
   }
   if (
     value.request_id !== request.identity.request_id ||
@@ -643,39 +526,12 @@ export function validateMatchResponse(
     !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(value.idempotency_key) ||
     !isString(value.locale) ||
     !/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{2,8})?$/.test(value.locale) ||
-    !isScore(value.overall_score) ||
-    !isRecord(value.components) ||
-    Object.keys(value.components).length > 20
+    !isScore(value.overall_score)
   )
     throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match response');
-  for (const component of Object.values(value.components)) {
-    if (!isRecord(component))
-      throw new AiServiceError(
-        'AI_INVALID_RESPONSE',
-        'Invalid match component',
-      );
-    assertExactKeys(component, ['score', 'weight', 'available', 'evidence']);
-    if (
-      !isScore(component.score) ||
-      !isScore(component.weight) ||
-      typeof component.available !== 'boolean'
-    )
-      throw new AiServiceError(
-        'AI_INVALID_RESPONSE',
-        'Invalid match component',
-      );
-    assertStringArray(component.evidence, 20);
-  }
-  assertStringArray(value.matched_skills, 200);
-  assertStringArray(value.missing_required_skills, 200);
-  assertStringArray(value.strengths, 20);
-  assertStringArray(value.gaps, 20);
   if (
-    !isString(value.explanation) ||
-    value.explanation.length > 2000 ||
     typeof value.degraded !== 'boolean' ||
-    !isString(value.scoring_version) ||
-    !isString(value.semantic_component_version)
+    value.scoring_version !== 'requirement-evidence-v1'
   )
     throw new AiServiceError('AI_INVALID_RESPONSE', 'Invalid match response');
   return value as unknown as MatchResponse;

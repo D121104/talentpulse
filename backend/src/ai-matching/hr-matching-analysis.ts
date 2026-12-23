@@ -1,13 +1,19 @@
-import { CVMatchResult } from './entities/cv-match-result.entity';
 import {
   Application,
   ApplicationStatus,
 } from 'src/applications/entities/application.entity';
+import { ApplicationAiScoreSummary } from 'src/applications/dto/application-ai-score.dto';
+import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
+import { CVMatchResult } from './entities/cv-match-result.entity';
 import {
   RequirementEvidenceAssessment,
   validateRequirementEvidenceAssessment,
 } from './ai-service.match-parse';
+import {
+  EVIDENCE_MATCH_SCORING_VERSION,
+  hasCurrentMatchingVersions,
+} from './matching-versions';
 
 export function persistedEvidenceAssessment(
   result: CVMatchResult,
@@ -21,6 +27,13 @@ export function persistedEvidenceAssessment(
   } catch {
     return undefined;
   }
+}
+
+export function mapHRMatchingAnalysis(
+  result: CVMatchResult,
+): { assessment: RequirementEvidenceAssessment } | undefined {
+  const assessment = persistedEvidenceAssessment(result);
+  return assessment ? { assessment } : undefined;
 }
 
 export const ELIGIBLE_AI_MATCH_APPLICATION_STATUSES: readonly ApplicationStatus[] =
@@ -41,114 +54,6 @@ export function isEligibleAiMatchApplicationStatus(
   status: ApplicationStatus,
 ): boolean {
   return ELIGIBLE_AI_MATCH_STATUS_SET.has(status);
-}
-import { onlineCvContentHash } from 'src/online-cvs/online-cv-snapshot.utils';
-import {
-  EVIDENCE_MATCH_SCORING_VERSION,
-  hasCurrentMatchingVersions,
-} from './matching-versions';
-import { ApplicationAiScoreSummary } from 'src/applications/dto/application-ai-score.dto';
-import {
-  IHRMatchingAnalysis,
-  IMatchingAnalysisComponent,
-} from './dto/ai-match-result.dto';
-
-function record(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function text(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value : null;
-}
-
-function texts(value: unknown): string[] {
-  return Array.isArray(value)
-    ? value.filter(
-        (item): item is string => typeof item === 'string' && !!item.trim(),
-      )
-    : [];
-}
-
-function unit(value: unknown): value is number {
-  return (
-    typeof value === 'number' &&
-    Number.isFinite(value) &&
-    value >= 0 &&
-    value <= 1
-  );
-}
-
-function component(
-  value: unknown,
-  compatibility = false,
-): IMatchingAnalysisComponent {
-  const input = record(value);
-  const available =
-    input.available === true && unit(input.score) && unit(input.weight);
-  return {
-    score: available && unit(input.score) ? input.score : null,
-    weight:
-      available && !compatibility && unit(input.weight) ? input.weight : 0,
-    available,
-    evidence: texts(input.evidence),
-  };
-}
-
-/** Project JSONB onto a closed public contract; never forward provider objects. */
-export function mapHRMatchingAnalysis(
-  result: CVMatchResult,
-): IHRMatchingAnalysis {
-  const components = record(result.components);
-  const compatibility = record(result.compatibility);
-  const explanation = text(result.explanation);
-  // The persisted v2 and v3 pipelines explicitly request English. Older rows
-  // do not persist provenance/locale, so do not guess or claim translation.
-  const knownVersion = ['cv-job-match-v2', 'cv-job-match-v3'].includes(
-    result.scoringVersion,
-  );
-  const locale = knownVersion ? 'en' : 'und';
-  const assessment = persistedEvidenceAssessment(result);
-  return {
-    ...(assessment ? { assessment } : {}),
-    scoreKind:
-      result.scoringVersion === EVIDENCE_MATCH_SCORING_VERSION
-        ? EVIDENCE_MATCH_SCORING_VERSION
-        : 'legacy',
-    source: 'persisted_cv_match_result',
-    textLocale: locale,
-    components: {
-      semantic: component(components.semantic),
-      skills: component(components.skills),
-      experience: component(components.experience),
-    },
-    compatibility: {
-      location: component(components.location ?? compatibility.location, true),
-      workMode: component(components.work_mode ?? compatibility.workMode, true),
-    },
-    matchedSkills: texts(result.matchedSkills),
-    missingRequiredSkills: texts(result.missingSkills),
-    strengths: texts(compatibility.strengths),
-    gaps: texts(compatibility.gaps),
-    versions: {
-      scoring: text(result.scoringVersion),
-      model: text(result.modelVersion),
-      normalization: text(result.normalizationVersion),
-    },
-    degraded: typeof result.degraded === 'boolean' ? result.degraded : null,
-    explanation: {
-      text: explanation,
-      source: !explanation
-        ? 'unavailable'
-        : knownVersion
-        ? 'deterministic_matching'
-        : 'stored_unknown',
-      locale: explanation ? locale : 'und',
-    },
-  };
 }
 
 function resolveApplicationCvState(
@@ -257,17 +162,12 @@ export function applicationAiScore(
   ) {
     return { status: 'STALE', overallScore: null };
   }
-  const evidenceVersion =
-    result.scoringVersion === EVIDENCE_MATCH_SCORING_VERSION;
   const assessment = persistedEvidenceAssessment(result);
+  if (!assessment) return { status: 'STALE', overallScore: null };
   return {
     status: result.status,
-    scoreKind: evidenceVersion ? EVIDENCE_MATCH_SCORING_VERSION : 'legacy',
+    scoreKind: EVIDENCE_MATCH_SCORING_VERSION,
     overallScore:
-      result.status === 'COMPLETED' && Number.isFinite(result.matchScore)
-        ? evidenceVersion
-          ? assessment?.required_score ?? null
-          : result.matchScore
-        : null,
+      result.status === 'COMPLETED' ? assessment.required_score : null,
   };
 }

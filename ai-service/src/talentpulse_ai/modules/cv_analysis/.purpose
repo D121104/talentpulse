@@ -1,26 +1,18 @@
 version: 1.0.0
 description: >-
-  CV analysis endpoints parse uploaded documents, calculate deterministic and
-  semantic CV/job match signals, then generate a validated narrative separately.
+  CV endpoints preserve native PDF/DOCX reading and bounded OCR, extract grounded
+  CV facts, and score only verified evidence against job requirements.
 components:
   cv-parser:
     description: Parser validates CV media, preserves native PDF/DOCX reading and bounded OCR selection, then uses contact-masked structured LLM extraction with exact source-grounded facts to derive compatibility arrays; unavailable or invalid extraction fails safely without regex fallback.
     paths: [parser.py, extraction.py, schemas.py]
     components: ["#cv-analysis", "#nest-ai-service-client"]
-  cv-semantic-matcher:
-    description: MatchService combines normalized profile/job text embeddings with deterministic skill and compatibility signals.
-    paths: [matching.py, skills.py]
-    components: ["#embedding-provider-adapters", "#cv-analysis"]
-  cv-match-analysis:
-    description: MatchAnalysisService explains supplied scoring facts using structured generation and rejects unsupported narrative claims.
-    paths: [analysis.py]
-    components: ["#llm-provider-adapters", "#cv-semantic-matcher", "#cv-analysis"]
   cv-requirement-evidence:
-    description: Consent-scoped CV/JD comparison extracts and verifies structured JD requirements with bounded provider retries, then computes deterministic coverage using only validated persisted cv_facts when supplied; exhausted provider failures remain retryable instead of persisting empty scores. Omitted facts retain the online-CV extraction path, and raw CV prose cannot supplement an explicitly supplied empty facts array.
+    description: Consent-scoped CV/JD comparison extracts and verifies structured JD requirements with bounded provider retries, then computes deterministic required coverage using only validated persisted cv_facts when supplied; exhausted provider failures remain retryable instead of persisting empty scores. Omitted facts retain the online-CV extraction path, and raw CV prose cannot supplement an explicitly supplied empty facts array.
     paths: [cv_facts.py, evidence.py, matching.py, schemas.py]
     components: ["#llm-provider-adapters", "#cv-analysis"]
   cv-analysis-endpoints:
-    description: Scoped FastAPI routes expose parse, match, and match-analysis contracts to the NestJS client.
-    paths: [router.py, dependencies.py, schemas.py]
-    components: ["#ai-service-jwt-scope-auth", "#cv-parser", "#cv-semantic-matcher", "#cv-match-analysis"]
+    description: Scoped FastAPI routes expose CV parsing and evidence-only matching contracts to the NestJS client.
+    paths: [router.py, schemas.py]
+    components: ["#ai-service-jwt-scope-auth", "#cv-parser", "#cv-requirement-evidence"]
     gates: ["^ai-service-jwt-scope"]

@@ -76,11 +76,12 @@ describe('automatic matching reconciliation', () => {
 });
 
 describe('CVProcessingService queue payloads', () => {
-  it('requeues legacy degraded evidence results once', async () => {
+  it('requeues stale scoring and degraded evidence results once', async () => {
     const result = {
       _id: 'degraded-result',
-      status: CVProcessingStatus.FAILED,
-      errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
+      status: CVProcessingStatus.COMPLETED,
+      scoringVersion: 'cv-job-match-v3',
+      errorMessage: null,
     };
     const query = {
       where: jest.fn().mockReturnThis(),
@@ -95,30 +96,27 @@ describe('CVProcessingService queue payloads', () => {
     const queue = { add: jest.fn().mockResolvedValue(undefined) };
     const service = new CVProcessingService(repo as never, queue as never);
 
-    await expect(service.reprocessDegradedCVs('job-1')).resolves.toBe(1);
+    await expect(service.reprocessStaleCVs('job-1')).resolves.toBe(1);
 
     expect(query.where).toHaveBeenCalledWith('result.jobId = :jobId', {
       jobId: 'job-1',
     });
     expect(query.andWhere).toHaveBeenCalledWith(
-      expect.stringContaining("result.compatibility -> 'assessment'"),
-    );
-    expect(query.andWhere).toHaveBeenCalledWith(
-      expect.stringContaining('result.status = :failedStatus'),
+      expect.stringContaining(
+        'result.scoringVersion IS DISTINCT FROM :version',
+      ),
       expect.objectContaining({
-        failedStatus: CVProcessingStatus.FAILED,
+        version: 'requirement-evidence-v1',
         legacyMarker: 'EVIDENCE_EXTRACTION_DEGRADED',
+        degradedMarker: 'EVIDENCE_EXTRACTION_DEGRADED_V2',
       }),
-    );
-    expect(query.andWhere).toHaveBeenCalledWith(
-      expect.stringContaining('IS DISTINCT FROM :degradedMarker'),
-      { degradedMarker: 'EVIDENCE_EXTRACTION_DEGRADED_V2' },
     );
     expect(repo.update).toHaveBeenCalledWith(
       expect.objectContaining({
         _id: 'degraded-result',
-        status: CVProcessingStatus.FAILED,
-        errorMessage: 'EVIDENCE_EXTRACTION_DEGRADED',
+        isDeleted: false,
+        jobId: 'job-1',
+        status: CVProcessingStatus.COMPLETED,
       }),
       expect.objectContaining({ status: CVProcessingStatus.PENDING }),
     );
@@ -164,8 +162,7 @@ describe('CVProcessingService queue payloads', () => {
       'status',
     );
     expect(qb.setParameters).toHaveBeenCalledWith({
-      scoringVersions: ['cv-job-match-v3', 'requirement-evidence-v1'],
-      normalizationVersion: 'skill-normalization-v2',
+      scoringVersions: ['requirement-evidence-v1'],
     });
   });
   it.each(['requirement-evidence-v1', 'cv-job-match-v3', 'cv-job-match-v2'])(
@@ -241,7 +238,7 @@ describe('CVProcessingService queue payloads', () => {
     expect(current).not.toBe(legacy);
     expect(current).toBe(
       `cv-match:app:${createHash('sha256')
-        .update('app:cv:job:requirement-evidence-v1:skill-normalization-v2')
+        .update('app:cv:job:requirement-evidence-v1')
         .digest('hex')}`,
     );
     expect(consentIdempotencyKey('app', 'cv', 'job')).toBe(current);
@@ -563,11 +560,7 @@ it.each([undefined, 'exact-application'])(
     );
     expect(queryBuilder.andWhere).toHaveBeenCalledWith(
       'result.scoringVersion IN (:...scoringVersions)',
-      { scoringVersions: ['cv-job-match-v3', 'requirement-evidence-v1'] },
-    );
-    expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-      'result.normalizationVersion = :normalizationVersion',
-      { normalizationVersion: 'skill-normalization-v2' },
+      { scoringVersions: ['requirement-evidence-v1'] },
     );
     for (const predicate of [
       'application.aiRankingConsentGranted = true',

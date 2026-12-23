@@ -349,11 +349,9 @@ export class AiServiceTransport {
         );
       }
       throw new AiServiceError(
-        (path === '/internal/v1/cv/match-analysis' &&
-          code === 'invalid_analysis_output') ||
-        (path === '/internal/v1/rag/generate' &&
-          response.status === 502 &&
-          code === 'generation_invalid_output')
+        path === '/internal/v1/rag/generate' &&
+        response.status === 502 &&
+        code === 'generation_invalid_output'
           ? 'AI_INVALID_RESPONSE'
           : 'AI_SERVICE_REJECTED',
         'AI service rejected the request',

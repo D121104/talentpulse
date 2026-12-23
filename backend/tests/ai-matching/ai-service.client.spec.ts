@@ -33,22 +33,10 @@ const matchRequest = {
   job_source_version: 'job-source-v1',
   idempotency_key: 'cv-match:00000000-0000-4000-8000-000000000001:fixture-v1',
   locale: 'en',
-  candidate: {
-    skills: ['TypeScript'],
-    years_experience: null,
-    level: null,
-    location: null,
-    work_modes: [],
-  },
   job: {
     required_skills: ['TypeScript'],
-    preferred_skills: [],
-    min_years_experience: null,
-    max_years_experience: null,
-    level: null,
-    location: null,
-    work_modes: [],
   },
+  evidence_input: { cv_text: 'TypeScript', jd_text: 'Required TypeScript' },
 };
 const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const auth = {
@@ -81,16 +69,26 @@ const matchResponse = {
   job_source_version: matchRequest.job_source_version,
   idempotency_key: matchRequest.idempotency_key,
   locale: matchRequest.locale,
-  overall_score: 0.8,
-  components: {},
-  matched_skills: ['TypeScript'],
-  missing_required_skills: [],
-  strengths: [],
-  gaps: [],
-  explanation: 'matched',
+  overall_score: 1,
   degraded: false,
-  scoring_version: 'v1',
-  semantic_component_version: 'v1',
+  scoring_version: 'requirement-evidence-v1',
+  assessment: {
+    criteria: [
+      {
+        id: 'r1',
+        label: 'TypeScript',
+        priority: 'required',
+        status: 'met',
+        jd_excerpt: 'Required TypeScript',
+        cv_excerpt: 'TypeScript',
+      },
+    ],
+    required: { met: 1, not_met: 0, unknown: 0, total: 1 },
+    preferred: { met: 0, not_met: 0, unknown: 0, total: 0 },
+    required_score: 1,
+    extraction_degraded: false,
+    version: 'requirement-evidence-v1',
+  },
 };
 const cvDraftRequest = {
   identity: {

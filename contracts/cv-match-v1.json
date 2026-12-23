@@ -13,33 +13,15 @@
     "job_source_version": "job-source-v1",
     "idempotency_key": "cv-match:44444444-4444-4444-8444-444444444444:job-source-v1",
     "locale": "en",
-    "candidate": {
-      "skills": [
-        "Python",
-        "PostgreSQL"
-      ],
-      "years_experience": 4.0,
-      "level": "mid",
-      "location": "Hanoi",
-      "work_modes": [
-        "hybrid"
-      ]
-    },
     "job": {
       "required_skills": [
         "Python",
         "Docker"
-      ],
-      "preferred_skills": [
-        "PostgreSQL"
-      ],
-      "min_years_experience": 3.0,
-      "max_years_experience": 8.0,
-      "level": "mid",
-      "location": "Hanoi",
-      "work_modes": [
-        "hybrid"
       ]
+    },
+    "evidence_input": {
+      "cv_text": "Python and PostgreSQL project experience.",
+      "jd_text": "Required: Python and Docker. Preferred: PostgreSQL."
     }
   },
   "response": {
@@ -53,65 +35,33 @@
     "job_source_version": "job-source-v1",
     "idempotency_key": "cv-match:44444444-4444-4444-8444-444444444444:job-source-v1",
     "locale": "en",
-    "overall_score": 0.9,
-    "components": {
-      "skills": {
-        "score": 0.75,
-        "weight": 0.35,
-        "available": true,
-        "evidence": [
-          "required skill coverage"
-        ]
-      },
-      "experience": {
-        "score": 1.0,
-        "weight": 0.15,
-        "available": true,
-        "evidence": [
-          "experience is compatible"
-        ]
-      },
-      "semantic": {
-        "score": 0.8,
-        "weight": 0.5,
-        "available": true,
-        "evidence": [
-          "semantic scorer=fixture-v1"
-        ]
-      },
-      "location": {
-        "score": 1.0,
-        "weight": 0.0,
-        "available": true,
-        "evidence": [
-          "location match=true"
-        ]
-      },
-      "work_mode": {
-        "score": 1.0,
-        "weight": 0.0,
-        "available": true,
-        "evidence": [
-          "work mode overlap=true"
-        ]
-      }
-    },
-    "matched_skills": [
-      "Python",
-      "PostgreSQL"
-    ],
-    "missing_required_skills": [
-      "Docker"
-    ],
-    "strengths": [
-      "Matches required skills."
-    ],
-    "gaps": [
-      "Docker is missing."
-    ],
-    "explanation": "Fixture deterministic match.",
+    "overall_score": 0.5,
     "degraded": false,
-    "scoring_version": "cv-job-match-v2",
-    "semantic_component_version": "fixture-v1"
+    "scoring_version": "requirement-evidence-v1",
+    "assessment": {
+      "version": "requirement-evidence-v1",
+      "criteria": [
+        {
+          "id": "r1",
+          "label": "Python",
+          "priority": "required",
+          "status": "met",
+          "jd_excerpt": "Required: Python",
+          "cv_excerpt": "Python"
+        },
+        {
+          "id": "r2",
+          "label": "Docker",
+          "priority": "required",
+          "status": "not_met",
+          "jd_excerpt": "Required: Python and Docker",
+          "cv_excerpt": null
+        }
+      ],
+      "required": { "met": 1, "not_met": 1, "unknown": 0, "total": 2 },
+      "preferred": { "met": 0, "not_met": 0, "unknown": 0, "total": 0 },
+      "required_score": 0.5,
+      "extraction_degraded": false
+    }
   }
 }

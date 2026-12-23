@@ -1,36 +1,5 @@
-export interface IMatchingAnalysisComponent {
-  score: number | null;
-  weight: number;
-  available: boolean;
-  evidence: string[];
-}
-
-/** Scores/weights are 0..1; unavailable scores are null, never negative evidence. */
 export interface IHRMatchingAnalysis {
-  assessment?: RequirementEvidenceAssessment;
-  scoreKind: 'requirement-evidence-v1' | 'legacy';
-  source: 'persisted_cv_match_result';
-  textLocale: 'en' | 'und';
-  components: Record<
-    'semantic' | 'skills' | 'experience',
-    IMatchingAnalysisComponent
-  >;
-  compatibility: Record<'location' | 'workMode', IMatchingAnalysisComponent>;
-  matchedSkills: string[];
-  missingRequiredSkills: string[];
-  strengths: string[];
-  gaps: string[];
-  versions: {
-    scoring: string | null;
-    model: string | null;
-    normalization: string | null;
-  };
-  degraded: boolean | null;
-  explanation: {
-    text: string | null;
-    source: 'deterministic_matching' | 'stored_unknown' | 'unavailable';
-    locale: 'en' | 'und';
-  };
+  assessment: RequirementEvidenceAssessment;
 }
 
 export interface ICandidateMatchResult {
@@ -44,13 +13,12 @@ export interface ICandidateMatchResult {
   cvTitle: string;
   cvUrl: string;
   matchScore: number | null;
-  scoreKind: 'requirement-evidence-v1' | 'legacy';
+  scoreKind: 'requirement-evidence-v1';
   matchedSkills: string[];
   missingSkills: string[];
   shortExplanation: string;
   analysisAvailable: boolean;
   aiAnalysis?: IHRMatchingAnalysis;
-  analysisVersionKey?: string;
   applicationStatus: string;
   appliedAt: string;
 }

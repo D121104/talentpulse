@@ -2,16 +2,6 @@ import { apiRequest, parseApiErrorResponse } from "./api";
 
 import { API_URL } from "./api";
 
-export interface NarrativeStatement { text: string; evidence: string[] }
-export interface MatchNarrative {
-  analysisVersionKey: string;
-  locale: 'vi' | 'en';
-  source: 'llm' | 'deterministic_fallback';
-  fallbackReason: null | 'provider_unavailable' | 'provider_timeout' | 'invalid_output';
-  narrativeVersion: 'match-narrative-v1';
-  analysis: { summary: NarrativeStatement; strengths: NarrativeStatement[]; pointsToVerify: NarrativeStatement[] };
-  evidenceLabels: Record<string, string>;
-}
 
 export interface SkillItem {
   _id: string;
@@ -315,7 +305,7 @@ export interface ApplicationItem {
   _id: string;
   aiRankingConsentGranted?: boolean | null;
   aiScore?: {
-    scoreKind?: 'requirement-evidence-v1' | 'legacy';
+    scoreKind?: 'requirement-evidence-v1';
     status: 'COMPLETED' | 'PENDING' | 'PROCESSING' | 'FAILED' | 'MISSING' | 'STALE' | 'UNAVAILABLE';
     overallScore: number | null;
   } | null;
@@ -365,26 +355,8 @@ export interface ApplicationItem {
   };
 }
 
-export interface MatchingAnalysisComponent {
-  score: number | null;
-  weight: number;
-  available: boolean;
-  evidence: string[];
-}
-
 export interface HRMatchingAnalysis {
-  assessment?: import('../components/RequirementEvidence').RequirementEvidenceAssessment | null;
-  source: 'persisted_cv_match_result';
-  textLocale: 'en' | 'und';
-  components: Record<'semantic' | 'skills' | 'experience', MatchingAnalysisComponent>;
-  compatibility: Record<'location' | 'workMode', MatchingAnalysisComponent>;
-  matchedSkills: string[];
-  missingRequiredSkills: string[];
-  strengths: string[];
-  gaps: string[];
-  versions: { scoring: string | null; model: string | null; normalization: string | null };
-  degraded: boolean | null;
-  explanation: { text: string | null; source: 'deterministic_matching' | 'stored_unknown' | 'unavailable'; locale: 'en' | 'und' };
+  assessment: import('../components/RequirementEvidence').RequirementEvidenceAssessment;
 }
 
 export interface NoConsentCandidateItem {
@@ -402,8 +374,7 @@ export interface NoConsentCandidateItem {
 }
 
 export interface AIRankedCandidate {
-  scoreKind?: 'requirement-evidence-v1' | 'legacy';
-  analysisVersionKey?: string;
+  scoreKind: 'requirement-evidence-v1';
   applicationId: string;
   candidateId: string;
   candidateName: string;
@@ -435,7 +406,7 @@ export interface CandidatePublicItem {
   companyMatchScore?: number | null;
   matchedKeywords?: string[];
   aiScore?: {
-    scoreKind?: 'requirement-evidence-v1' | 'legacy';
+    scoreKind?: 'requirement-evidence-v1';
     status: 'COMPLETED' | 'PENDING' | 'PROCESSING' | 'FAILED' | 'STALE' | 'MISSING' | 'UNAVAILABLE';
     overallScore: number | null;
   };
@@ -850,9 +821,6 @@ export const employerApi = {
       body: options || {},
       accessToken,
     }),
-
-  getMatchNarrative: (jobId: string, applicationId: string, body: { locale: 'vi' | 'en'; analysisVersionKey: string }, accessToken: string, signal: AbortSignal) =>
-    apiRequest<MatchNarrative>(`/applications/by-job/${jobId}/ai-analysis/${applicationId}`, { method: 'POST', body, accessToken, signal }),
 
   getAIRankedCandidates: (jobId: string, topN = 10, accessToken: string, signal?: AbortSignal) =>
     apiRequest<{

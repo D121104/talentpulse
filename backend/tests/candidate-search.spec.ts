@@ -252,15 +252,14 @@ describe('advanced candidate search', () => {
     return { service, app, result, job, applications, results, entitlements };
   }
 
-  it('returns stored zero for exact CV only on Free, with no heuristic percentage or detail leakage', async () => {
+  it('does not expose an obsolete score for an exact CV on Free', async () => {
     const h = jobHarness();
     const response = await h.service.searchCandidates({ jobId: 'job' }, {
       _id: 'hr',
     } as never);
     expect(response.result.find((r) => r.cvId === 'cv').aiScore).toEqual({
-      status: 'COMPLETED',
-      overallScore: 0,
-      scoreKind: 'legacy',
+      status: 'STALE',
+      overallScore: null,
     });
     expect(response.result.find((r) => r.cvId === 'other-cv').aiScore).toEqual({
       status: 'UNAVAILABLE',
@@ -308,7 +307,7 @@ describe('advanced candidate search', () => {
     }
     if (state === 'failed') {
       h.result.status = 'FAILED';
-      status = 'FAILED';
+      status = 'STALE';
     }
     const response = await h.service.searchCandidates({ jobId: 'job' }, {
       _id: 'hr',
@@ -316,7 +315,6 @@ describe('advanced candidate search', () => {
     expect(response.result.find((r) => r.cvId === 'cv').aiScore).toEqual({
       status,
       overallScore: null,
-      ...(state === 'failed' ? { scoreKind: 'legacy' } : {}),
     });
   });
 
@@ -390,7 +388,7 @@ describe('advanced candidate search', () => {
       const row = response.result.find((r) => r.cvId === 'online');
       expect(row.aiScore).toEqual(
         state === 'exact'
-          ? { status: 'COMPLETED', overallScore: 0, scoreKind: 'legacy' }
+          ? { status: 'STALE', overallScore: null }
           : { status: 'UNAVAILABLE', overallScore: null },
       );
       expect(h.applications.find.mock.calls[0][0].where).toContainEqual(

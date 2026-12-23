@@ -3,5 +3,5 @@ import { CVProcessingStatus } from 'src/ai-matching/entities/cv-match-result.ent
 export interface ApplicationAiScoreSummary {
   status: CVProcessingStatus | 'MISSING' | 'STALE' | 'UNAVAILABLE';
   overallScore: number | null;
-  scoreKind?: 'requirement-evidence-v1' | 'legacy';
+  scoreKind?: 'requirement-evidence-v1';
 }

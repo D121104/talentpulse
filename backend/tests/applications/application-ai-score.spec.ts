@@ -85,27 +85,46 @@ describe('Application list AI score reporting', () => {
     async (requiredScore) => {
       const h = harness();
       const counts = { total: 0, met: 0, not_met: 0, unknown: 0 };
-      const criteria = requiredScore === null ? [] : [{
-        id: 'r1', label: 'TypeScript required', priority: 'required',
-        status: requiredScore === 1 ? 'met' : 'unknown',
-        jd_excerpt: 'TypeScript required',
-        cv_excerpt: requiredScore === 1 ? 'private TypeScript experience' : null,
-      }];
+      const criteria =
+        requiredScore === null
+          ? []
+          : [
+              {
+                id: 'r1',
+                label: 'TypeScript required',
+                priority: 'required',
+                status: requiredScore === 1 ? 'met' : 'unknown',
+                jd_excerpt: 'TypeScript required',
+                cv_excerpt:
+                  requiredScore === 1 ? 'private TypeScript experience' : null,
+              },
+            ];
       Object.assign(h.result, {
         scoringVersion: 'requirement-evidence-v1',
         matchScore: 0.82,
-        compatibility: { assessment: {
-          version: 'requirement-evidence-v1', criteria,
-          required: requiredScore === null ? counts : {
-            total: 1, met: requiredScore, not_met: 0, unknown: 1 - requiredScore,
+        compatibility: {
+          assessment: {
+            version: 'requirement-evidence-v1',
+            criteria,
+            required:
+              requiredScore === null
+                ? counts
+                : {
+                    total: 1,
+                    met: requiredScore,
+                    not_met: 0,
+                    unknown: 1 - requiredScore,
+                  },
+            preferred: counts,
+            required_score: requiredScore,
+            extraction_degraded: requiredScore === null,
           },
-          preferred: counts, required_score: requiredScore,
-          extraction_degraded: requiredScore === null,
-        } },
+        },
       });
       const response = await h.service.findAll({}, h.user);
       expect(response.result[0].aiScore).toEqual({
-        status: 'COMPLETED', scoreKind: 'requirement-evidence-v1',
+        status: 'COMPLETED',
+        scoreKind: 'requirement-evidence-v1',
         overallScore: requiredScore,
       });
       expect(JSON.stringify(response)).not.toContain('private');
@@ -127,7 +146,7 @@ describe('Application list AI score reporting', () => {
   );
 
   it.each(['findAll', 'findByJob'] as const)(
-    '%s returns a fresh zero without raw entities',
+    '%s hides legacy scores and keeps raw entities private',
     async (method) => {
       const h = harness();
       const response =
@@ -135,9 +154,8 @@ describe('Application list AI score reporting', () => {
           ? await h.service.findAll({}, h.user)
           : await h.service.findByJob('job', {}, h.user);
       expect(response.result[0].aiScore).toEqual({
-        status: 'COMPLETED',
-        overallScore: 0,
-        scoreKind: 'legacy',
+        status: 'STALE',
+        overallScore: null,
       });
       expect(response.result[0]).not.toHaveProperty('user');
       expect(response.result[0]).not.toHaveProperty('cv');
@@ -167,6 +185,7 @@ describe('Application list AI score reporting', () => {
     let expected = state;
     if (['PENDING', 'PROCESSING', 'FAILED'].includes(state))
       h.result.status = state;
+    if (state === 'FAILED') expected = 'STALE';
     if (state === 'STALE') h.result.contentHash = 'old';
     if (state === 'JOB_CHANGED') {
       h.result.jobSourceVersion = 'old';
@@ -198,7 +217,6 @@ describe('Application list AI score reporting', () => {
     expect(response.result[0].aiScore).toEqual({
       status: expected,
       overallScore: null,
-      ...(state === 'FAILED' ? { scoreKind: 'legacy' } : {}),
     });
   });
 
@@ -229,7 +247,8 @@ describe('Application list AI score reporting', () => {
     ]);
     const response = await h.service.findAll({}, h.user);
     expect(response.result.map((row) => row.aiScore.overallScore)).toEqual([
-      0, 83,
+      null,
+      null,
     ]);
     expect(h.scores.find).toHaveBeenCalledTimes(1);
   });
@@ -257,15 +276,14 @@ describe('Application list AI score reporting', () => {
     'INTERVIEWING',
     'SUITABLE',
     'APPROVED',
-  ])('preserves completed AI score when application status is %s', async (status) => {
+  ])('hides legacy score when application status is %s', async (status) => {
     const h = harness();
     h.app.status = status;
     h.result.matchScore = 0.82;
     const response = await h.service.findAll({}, h.user);
     expect(response.result[0].aiScore).toEqual({
-      status: 'COMPLETED',
-      overallScore: 0.82,
-      scoreKind: 'legacy',
+      status: 'STALE',
+      overallScore: null,
     });
   });
 
@@ -323,9 +341,8 @@ describe('Application list AI score reporting', () => {
       });
       const response = await h.service.findAll({}, h.user);
       expect(response.result[0].aiScore).toEqual({
-        status: 'COMPLETED',
-        overallScore: 0,
-        scoreKind: 'legacy',
+        status: 'STALE',
+        overallScore: null,
       });
       const selection = h.scores.find.mock.calls[0][0].select;
       expect(selection).not.toHaveProperty('explanation');
@@ -355,7 +372,7 @@ describe('Application list AI score reporting', () => {
       h.user,
     );
     expect(response.result).toHaveLength(20);
-    expect(response.result[19].aiScore.overallScore).toBe(19);
+    expect(response.result[19].aiScore.overallScore).toBeNull();
     expect(response.meta.total).toBe(100);
     expect(h.scores.find.mock.calls[0][0].where.applicationId._value).toEqual(
       apps.map((app) => app._id),
@@ -387,7 +404,7 @@ describe('Application list AI score reporting', () => {
     expect(h.scores.find).not.toHaveBeenCalled();
   });
 
-  it('scores OnlineCV applications cleanly and turns STALE when OnlineCV content changes', async () => {
+  it('hides legacy OnlineCV scores and keeps them stale after content changes', async () => {
     const h = harness();
     const onlineCv = {
       _id: 'online-cv-1',
@@ -407,9 +424,8 @@ describe('Application list AI score reporting', () => {
 
     const freshResponse = await h.service.findAll({}, h.user);
     expect(freshResponse.result[0].aiScore).toEqual({
-      status: 'COMPLETED',
-      overallScore: 88,
-      scoreKind: 'legacy',
+      status: 'STALE',
+      overallScore: null,
     });
 
     onlineCv.skills = ['TypeScript', 'NestJS', 'Kubernetes'];

@@ -34,10 +34,7 @@ import {
   CVProcessingJobData,
 } from 'src/ai-matching/cv-processing.processor';
 import { CVProcessingService } from 'src/ai-matching/cv-processing.service';
-import {
-  CURRENT_MATCH_SCORING_VERSION,
-  CURRENT_SKILL_NORMALIZATION_VERSION,
-} from 'src/ai-matching/matching-versions';
+import { EVIDENCE_MATCH_SCORING_VERSION } from 'src/ai-matching/matching-versions';
 import { getJobSourceVersion } from 'src/job-indexing/job-indexing.normalization';
 import { downloadTrustedCv } from 'src/ai-matching/cv-download';
 
@@ -555,7 +552,6 @@ integrationDescribe(
         userCvsService,
         { create: jest.fn() } as any,
         processingService,
-        new ConfigService(),
         { findOne: jest.fn().mockResolvedValue(fixture.job) } as any,
         {} as any,
         {} as any,
@@ -598,9 +594,18 @@ integrationDescribe(
           status: CVProcessingStatus.COMPLETED,
           contentHash: fixture.parsed.contentHash,
           jobSourceVersion,
-          scoringVersion: CURRENT_MATCH_SCORING_VERSION,
-          normalizationVersion: CURRENT_SKILL_NORMALIZATION_VERSION,
+          scoringVersion: EVIDENCE_MATCH_SCORING_VERSION,
           matchScore: 0.8,
+          compatibility: {
+            assessment: {
+              version: EVIDENCE_MATCH_SCORING_VERSION,
+              criteria: [],
+              required: { met: 4, not_met: 1, unknown: 0, total: 5 },
+              preferred: { met: 0, not_met: 0, unknown: 0, total: 0 },
+              required_score: 0.8,
+              extraction_degraded: false,
+            },
+          },
         }),
       );
       const rank = () =>
@@ -613,7 +618,7 @@ integrationDescribe(
       await services.resultRepo.update(result._id, { scoringVersion: 'old' });
       expect(await rank()).toEqual([]);
       await services.resultRepo.update(result._id, {
-        scoringVersion: CURRENT_MATCH_SCORING_VERSION,
+        scoringVersion: EVIDENCE_MATCH_SCORING_VERSION,
       });
       await fixture.jobRepo.update(fixture.job._id, {
         company: { _id: randomUUID(), name: 'Other company' },
@@ -744,10 +749,10 @@ integrationDescribe(
           matchedSkills: [],
           missingSkills: [],
           scoringVersion: 'requirement-evidence-v1',
-          modelVersion: 'unavailable-v1',
-          normalizationVersion: 'skill-normalization-v2',
+          modelVersion: null,
+          normalizationVersion: null,
           degraded: true,
-          components: {},
+          components: null,
           compatibility: expect.objectContaining({
             assessment: expect.objectContaining({
               version: 'requirement-evidence-v1',
@@ -755,17 +760,12 @@ integrationDescribe(
               required_score: null,
               extraction_degraded: true,
             }),
-            matchedSkills: [],
-            missingRequiredSkills: [],
-            semanticComponentVersion: 'unavailable-v1',
           }),
         }),
       );
       // Storage keeps its numeric sentinel; the assessment is authoritative.
       expect(persisted.matchScore).toBe(0);
-      expect(persisted.explanation).not.toContain(
-        'Canonical synthetic job description',
-      );
+      expect(persisted.explanation).toBeNull();
     });
 
     it('recovers apply-before-READY, serializes duplicate events, and refreshes completed stale results', async () => {
@@ -929,7 +929,6 @@ integrationDescribe(
         {} as any,
         { create: jest.fn() } as any,
         s.processingService,
-        new ConfigService(),
         { findOne: jest.fn().mockResolvedValue(fixture.job) } as any,
         {} as any,
         {} as any,
@@ -1007,7 +1006,7 @@ integrationDescribe(
         },
       );
       await expect(
-        s.processingService.reprocessDegradedCVs(fixture.job._id),
+        s.processingService.reprocessStaleCVs(fixture.job._id),
       ).resolves.toBe(1);
       expect(s.queued.add).toHaveBeenLastCalledWith(
         'reprocess-cv',

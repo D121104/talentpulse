@@ -51,20 +51,10 @@ def match_payload(**overrides: Any) -> dict[str, Any]:
         "job_source_version": "job-source-v1",
         "idempotency_key": "cv-match:test:cv-content-v1:job-source-v1",
         "locale": "en",
-        "candidate": {
-            "skills": ["Python", "PostgreSQL"],
-            "years_experience": 4.0,
-            "level": "mid",
-            "location": "Hanoi",
-            "work_modes": ["hybrid"],
-        },
         "job": {
             "required_skills": ["python", "Docker"],
-            "preferred_skills": ["PostgreSQL"],
-            "min_years_experience": 3.0,
-            "level": "mid",
-            "location": "Hanoi",
         },
+        "evidence_input": {"cv_text": "Python", "jd_text": "Required Python"},
     }
     payload.update(overrides)
     return payload

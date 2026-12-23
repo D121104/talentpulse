@@ -309,8 +309,11 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
         job_source_version: result.jobSourceVersion,
         idempotency_key: data.consentIdempotencyKey,
         locale: 'en',
-        overall_score: 0,
-        components: {},
+        scoring_version: 'requirement-evidence-v1',
+        assessment: expect.objectContaining({
+          version: 'requirement-evidence-v1',
+          extraction_degraded: true,
+        }),
       }),
     );
     expect(processingPayload).toEqual(
@@ -328,9 +331,11 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
         matchedSkills: [],
         missingSkills: [],
         scoringVersion: 'requirement-evidence-v1',
-        modelVersion: 'unavailable-v1',
-        normalizationVersion: 'skill-normalization-v2',
+        modelVersion: null,
+        normalizationVersion: null,
         degraded: true,
+        components: null,
+        explanation: null,
         processedAt: expect.any(Date),
       }),
     );
@@ -344,26 +349,10 @@ describe('NestJS -> FastAPI CV matching loopback contract', () => {
           required_score: null,
           extraction_degraded: true,
         },
-        matchedSkills: [],
-        missingRequiredSkills: [],
-        strengths: [],
-        gaps: [],
-        semanticComponentVersion: 'unavailable-v1',
       }),
     );
-
-    const components = persisted.components as Record<
-      string,
-      Record<string, unknown>
-    >;
-    expect(components).toEqual({});
-    expect(
-      Object.values(components).every((component) => {
-        const evidence = component.evidence;
-        return Array.isArray(evidence) && evidence.length <= 20;
-      }),
-    ).toBe(true);
-    expect(String(persisted.explanation).length).toBeLessThanOrEqual(2_000);
+    expect(persisted.components).toBeNull();
+    expect(persisted.explanation).toBeNull();
     expect(resultRepo.update).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({

@@ -7,7 +7,7 @@ import {
 import { InjectQueue } from '@nestjs/bull';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Queue } from 'bull';
-import { createHash, randomUUID } from 'crypto';
+import { randomUUID } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
 import { isUUID } from 'class-validator';
 import { UserCV, USER_CV_AI_SELECT } from './entities/usercv.entity';
@@ -291,36 +291,6 @@ export class UserCVsService {
         ? cv.groundedFacts ?? undefined
         : undefined,
     };
-  }
-
-  async updateParsedData(
-    cvId: string,
-    data: {
-      parsedText: string;
-      skills?: string[];
-      education?: string[];
-      experience?: string[];
-      certificates?: string[];
-      parseStatus?: CVParseStatus;
-    },
-  ) {
-    const updatePayload: Partial<UserCV> = {
-      parsedText: data.parsedText,
-      groundedFacts: null,
-      parseStatus: data.parseStatus || CVParseStatus.READY,
-      parsedAt: new Date(),
-    };
-    if (data.skills) updatePayload.skills = data.skills;
-    if (data.education) updatePayload.education = data.education;
-    if (data.experience) updatePayload.experience = data.experience;
-    if (data.certificates) updatePayload.certificates = data.certificates;
-    if (data.parsedText) {
-      updatePayload.contentHash = createHash('sha256')
-        .update(data.parsedText, 'utf8')
-        .digest('hex');
-    }
-
-    await this.userCVRepo.update(cvId, updatePayload);
   }
 
   async findByUser(user: IUser) {

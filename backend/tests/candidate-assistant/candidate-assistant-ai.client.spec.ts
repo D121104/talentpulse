@@ -339,21 +339,8 @@ describe('CandidateAssistantAiServiceClient', () => {
         job_source_version: selectedJob.jobSourceVersion,
         idempotency_key: expect.stringMatching(/^cv-match:/),
         locale: 'vi-VN',
-        candidate: {
-          skills: ['Node.js'],
-          years_experience: null,
-          level: null,
-          location: null,
-          work_modes: [],
-        },
         job: {
           required_skills: [],
-          preferred_skills: [],
-          min_years_experience: null,
-          max_years_experience: null,
-          level: 'senior',
-          location: 'Hanoi',
-          work_modes: [],
         },
         evidence_input: {
           cv_text: cv.sanitizedText,

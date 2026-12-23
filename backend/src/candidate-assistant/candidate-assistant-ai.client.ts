@@ -656,45 +656,14 @@ export class CandidateAssistantAiServiceClient
       job_source_version: job.jobSourceVersion,
       idempotency_key: `cv-match:${cv.cvId}:${idempotencyFingerprint}`,
       locale,
-      candidate: {
-        skills: cv.skills.slice(0, 200),
-        years_experience: null,
-        level: null,
-        location: null,
-        work_modes: [],
-      },
       job: {
         required_skills: [],
-        preferred_skills: [],
-        min_years_experience: null,
-        max_years_experience: null,
-        level: this.matchLevel(job.level),
-        location: job.location,
-        work_modes: [],
       },
       evidence_input: {
         ...buildMatchingCVEvidence(cv.groundedFacts, cv.sanitizedText),
         jd_text: minimizeMatchEvidenceText(job.description ?? ''),
       },
     };
-  }
-
-  private matchLevel(
-    value: string | null,
-  ): 'intern' | 'junior' | 'mid' | 'senior' | 'lead' | 'principal' | null {
-    if (!value) return null;
-    const normalized = value.trim().toLowerCase();
-    return ['intern', 'junior', 'mid', 'senior', 'lead', 'principal'].includes(
-      normalized,
-    )
-      ? (normalized as
-          | 'intern'
-          | 'junior'
-          | 'mid'
-          | 'senior'
-          | 'lead'
-          | 'principal')
-      : null;
   }
 
   private mapError(error: unknown): CandidateAssistantProviderError {

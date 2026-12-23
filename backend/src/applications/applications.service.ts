@@ -16,23 +16,6 @@ import {
   OnModuleInit,
   Logger,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { randomUUID } from 'crypto';
-import {
-  AiServiceClient,
-  AiServiceError,
-} from 'src/ai-matching/ai-service.client';
-import {
-  analysisVersionKey,
-  narrativeFacts,
-  fallbackNarrative,
-  NarrativeRequest,
-  MatchNarrative,
-} from 'src/ai-matching/match-narrative';
-import {
-  MatchAnalysisDto,
-  MatchAnalysisResponse,
-} from './dto/match-analysis.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Repository } from 'typeorm';
 import { InjectQueue } from '@nestjs/bull';
@@ -108,7 +91,6 @@ export class ApplicationsService implements OnModuleInit {
     private readonly userCVsService: UserCVsService,
     private readonly notificationsService: NotificationsService,
     private readonly cvProcessingService: CVProcessingService,
-    _configService: ConfigService,
     @Inject(forwardRef(() => JobsService))
     private readonly jobsService: JobsService,
 
@@ -118,8 +100,6 @@ export class ApplicationsService implements OnModuleInit {
 
     @Optional()
     private readonly onlineCVsService?: OnlineCVsService,
-    @Optional()
-    private readonly aiServiceClient?: AiServiceClient,
   ) {}
 
   async onModuleInit() {
@@ -1201,7 +1181,7 @@ export class ApplicationsService implements OnModuleInit {
       throw new NotFoundException('Công ty của công việc không tồn tại');
     }
     const currentJobSourceVersion = getJobSourceVersion(job, canonicalCompany);
-    await this.cvProcessingService.reprocessDegradedCVs(jobId);
+    await this.cvProcessingService.reprocessStaleCVs(jobId);
     const [rankedResults, noConsentApps] = await Promise.all([
       this.cvProcessingService.getRankedCandidates(
         jobId,
@@ -1220,9 +1200,10 @@ export class ApplicationsService implements OnModuleInit {
           ? extractOnlineCvStructuredFields(onlineCvInfo)
           : null;
         const appInfo = result.application;
-        const evidenceVersion =
-          result.scoringVersion === EVIDENCE_MATCH_SCORING_VERSION;
         const assessment = persistedEvidenceAssessment(result);
+        const aiAnalysis = entitlements.limits.canViewCandidateAiAnalysis
+          ? mapHRMatchingAnalysis(result)
+          : undefined;
 
         return {
           applicationId: appInfo?._id || result.applicationId || '',
@@ -1234,28 +1215,29 @@ export class ApplicationsService implements OnModuleInit {
           ...(onlineCvInfo ? { onlineCvId: onlineCvInfo._id } : {}),
           cvTitle: cvInfo?.title || onlineFields?.title || 'CV',
           cvUrl: cvInfo?.url || onlineCvInfo?.pdfUrl || '',
-          matchScore: evidenceVersion
-            ? assessment?.required_score ?? null
-            : result.matchScore,
-          scoreKind: evidenceVersion
-            ? EVIDENCE_MATCH_SCORING_VERSION
-            : 'legacy',
+          matchScore: assessment?.required_score ?? null,
+          scoreKind: EVIDENCE_MATCH_SCORING_VERSION,
           matchedSkills: entitlements.limits.canViewCandidateAiAnalysis
-            ? result.matchedSkills || []
+            ? assessment?.criteria
+                .filter((criterion) => criterion.status === 'met')
+                .map((criterion) => criterion.label) || []
             : [],
           missingSkills: entitlements.limits.canViewCandidateAiAnalysis
-            ? result.missingSkills || []
+            ? assessment?.criteria
+                .filter(
+                  (criterion) =>
+                    criterion.priority === 'required' &&
+                    criterion.status === 'not_met',
+                )
+                .map((criterion) => criterion.label) || []
             : [],
           shortExplanation: entitlements.limits.canViewCandidateAiAnalysis
-            ? result.explanation || ''
+            ? assessment
+              ? `Required evidence: ${assessment.required.met}/${assessment.required.total}`
+              : ''
             : '',
           analysisAvailable: entitlements.limits.canViewCandidateAiAnalysis,
-          ...(entitlements.limits.canViewCandidateAiAnalysis
-            ? {
-                aiAnalysis: mapHRMatchingAnalysis(result),
-                analysisVersionKey: analysisVersionKey(result),
-              }
-            : {}),
+          ...(aiAnalysis ? { aiAnalysis } : {}),
           applicationStatus: appInfo?.status || 'PENDING',
           appliedAt: appInfo?.createdAt
             ? new Date(appInfo.createdAt).toISOString()
@@ -1327,208 +1309,6 @@ export class ApplicationsService implements OnModuleInit {
       .andWhere('user.deletedAt IS NULL')
       .orderBy('app.createdAt', 'DESC')
       .getMany();
-  }
-
-  async getMatchAnalysis(
-    jobId: string,
-    applicationId: string,
-    dto: MatchAnalysisDto,
-    user: IUser,
-  ): Promise<MatchAnalysisResponse> {
-    const snapshot = async () => {
-      const entitlement = await this.usersService.getUserEntitlements(user._id);
-      if (
-        ![Role.HR, Role.ADMIN].includes(entitlement.role as Role) ||
-        !entitlement.limits.canViewCandidateAiAnalysis
-      ) {
-        throw new ForbiddenException(
-          'Candidate AI analysis requires Premium access',
-        );
-      }
-      const job = await this.jobsService
-        .findOneForInternal(jobId)
-        .catch((error: unknown) => {
-          if (error instanceof NotFoundException)
-            throw new ConflictException('Analysis is no longer current');
-          throw error;
-        });
-      if (!job || job.isDeleted || job.deletedAt)
-        throw new ConflictException('Analysis is no longer current');
-      if (entitlement.role === Role.HR) {
-        const hr = await this.usersService.findOne(user._id);
-        if (!hr.company?._id || hr.company._id !== job.company?._id)
-          throw new ForbiddenException('Job access denied');
-      }
-      const company = job.company?._id
-        ? await this.companyRepo.findOne({
-            where: { _id: job.company._id },
-            withDeleted: true,
-          })
-        : null;
-      if (!company || company.isDeleted || company.deletedAt)
-        throw new ConflictException('Analysis is no longer current');
-      const results = await this.cvProcessingService.getRankedCandidates(
-        jobId,
-        1,
-        getJobSourceVersion(job, company),
-        applicationId,
-      );
-      const result = results.find(
-        (r) => r.applicationId === applicationId && r.jobId === jobId,
-      );
-      if (!result || analysisVersionKey(result) !== dto.analysisVersionKey)
-        throw new ConflictException('Analysis is no longer current');
-      return result;
-    };
-    const result = await snapshot();
-    const policy = this.aiCvConsentsService.getPolicyMetadata(
-      AiCvConsentScope.CV_MATCHING,
-    );
-    if (
-      !(await this.aiCvConsentsService.hasValidConsent(
-        result.userId,
-        policy.scope,
-        policy.consentVersion,
-        policy.policyHash,
-      ))
-    ) {
-      throw new ForbiddenException(
-        AI_CV_CONSENT_ERROR_MESSAGES.INVALID_CONSENT,
-      );
-    }
-    const assessment = persistedEvidenceAssessment(result);
-    if (result.scoringVersion === EVIDENCE_MATCH_SCORING_VERSION && !assessment)
-      throw new ConflictException('Analysis is no longer current');
-    if (assessment) {
-      await snapshot();
-      const vi = dto.locale === 'vi';
-      return {
-        assessment,
-        scoreKind: 'requirement-evidence-v1',
-        analysisVersionKey: dto.analysisVersionKey,
-        locale: dto.locale,
-        source: 'deterministic_fallback',
-        fallbackReason: null,
-        narrativeVersion: 'match-narrative-v1',
-        analysis: {
-          summary: {
-            text:
-              assessment.required_score === null
-                ? vi
-                  ? 'Chưa đủ bằng chứng để tính tỷ lệ đáp ứng yêu cầu bắt buộc.'
-                  : 'Insufficient evidence to calculate required requirement coverage.'
-                : vi
-                ? `Có bằng chứng đáp ứng ${assessment.required.met}/${assessment.required.total} yêu cầu bắt buộc.`
-                : `Evidence supports ${assessment.required.met}/${assessment.required.total} required requirements.`,
-            evidence: [],
-          },
-          strengths: assessment.criteria
-            .filter((row) => row.status === 'met')
-            .map((row) => ({ text: row.label, evidence: [row.id] })),
-          pointsToVerify: assessment.criteria
-            .filter((row) => row.status !== 'met')
-            .map((row) => ({
-              text: `${row.label} — ${
-                row.status === 'unknown'
-                  ? vi
-                    ? 'Chưa đủ bằng chứng'
-                    : 'Insufficient evidence'
-                  : vi
-                  ? 'Chưa đáp ứng'
-                  : 'Not met'
-              }`,
-              evidence: [row.id],
-            })),
-        },
-        evidenceLabels: Object.fromEntries(
-          assessment.criteria.map((row) => [row.id, row.label]),
-        ),
-      };
-    }
-    const request: NarrativeRequest = {
-      identity: {
-        request_id: randomUUID(),
-        trace_id: randomUUID(),
-        operation_attempt_id: randomUUID(),
-      },
-      analysis_version_key: dto.analysisVersionKey,
-      locale: dto.locale,
-      narrative_version: 'match-narrative-v1',
-      facts: narrativeFacts(result),
-    };
-    let analysis: MatchNarrative;
-    let fallbackReason:
-      | null
-      | 'provider_unavailable'
-      | 'provider_timeout'
-      | 'invalid_output' = null;
-    let denied = false;
-    try {
-      if (!this.aiServiceClient)
-        throw new AiServiceError('AI_SERVICE_NOT_CONFIGURED');
-      analysis = await this.aiServiceClient.analyzeMatch(request);
-    } catch (error) {
-      denied =
-        error instanceof AiServiceError &&
-        error.code === 'AI_SERVICE_AUTH_FAILED';
-      fallbackReason =
-        error instanceof AiServiceError && error.code === 'AI_SERVICE_TIMEOUT'
-          ? 'provider_timeout'
-          : error instanceof AiServiceError &&
-            error.code === 'AI_INVALID_RESPONSE'
-          ? 'invalid_output'
-          : 'provider_unavailable';
-      analysis = fallbackNarrative(request);
-      this.logger.warn({
-        event: 'match_narrative_fallback',
-        reason: fallbackReason,
-        accessDenied: denied,
-      });
-    }
-    await snapshot();
-    if (denied) throw new ForbiddenException('AI service access denied');
-    const vi = dto.locale === 'vi';
-    const evidenceLabels: Record<string, string> = {
-      overall: vi ? 'Độ phù hợp tổng thể' : 'Overall match',
-    };
-    const componentLabels = {
-      semantic: vi ? 'Nội dung chuyên môn' : 'Semantic relevance',
-      skills: vi ? 'Kỹ năng' : 'Skills',
-      experience: vi ? 'Kinh nghiệm' : 'Experience',
-      location: vi ? 'Địa điểm (không tính điểm)' : 'Location (not scored)',
-      work_mode: vi
-        ? 'Hình thức làm việc (không tính điểm)'
-        : 'Work mode (not scored)',
-    };
-    for (const [name, component] of Object.entries({
-      ...request.facts.components,
-      ...request.facts.compatibility,
-    })) {
-      if (component.available) evidenceLabels[name] = componentLabels[name];
-    }
-    const mapped = mapHRMatchingAnalysis(result);
-    request.facts.matched_skill_refs.forEach((ref, i) => {
-      evidenceLabels[ref] = mapped.matchedSkills[i];
-    });
-    request.facts.missing_required_skill_refs.forEach((ref, i) => {
-      evidenceLabels[ref] = mapped.missingRequiredSkills[i];
-    });
-    return {
-      analysisVersionKey: dto.analysisVersionKey,
-      scoreKind: 'legacy',
-      locale: dto.locale,
-      source: fallbackReason
-        ? ('deterministic_fallback' as const)
-        : ('llm' as const),
-      fallbackReason,
-      narrativeVersion: 'match-narrative-v1' as const,
-      analysis: {
-        summary: analysis.summary,
-        strengths: analysis.strengths,
-        pointsToVerify: analysis.points_to_verify,
-      },
-      evidenceLabels,
-    };
   }
 
   /** Search applications by CV content. */

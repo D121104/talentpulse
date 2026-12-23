@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import CandidateNarrative from './CandidateNarrative';
 import MatchingAnalysis from './MatchingAnalysis';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -49,7 +48,6 @@ import { formatDate, formatDateTime } from '../../../lib/dateUtils';
 import { applicationCsv } from '../../../lib/applicationCsv';
 import { userApi } from '../../../lib/userApi';
 import {
-  analysisComponent,
   analysisPercent,
   resolveApplicationAiScoreStatus,
 } from '../../../lib/hrMatchingAnalysis';
@@ -174,11 +172,6 @@ const getApplicationAiBadgeMeta = (
   const score = app.aiScore;
   const displayStatus = resolveApplicationAiScoreStatus(app);
   const percentText = getApplicationAiPercent(score);
-  if (displayStatus === 'COMPLETED' && score?.scoreKind !== 'requirement-evidence-v1') return {
-    label: 'AI legacy', percentText: null,
-    className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
-    title: 'Kết quả cũ, không so sánh với đối chiếu bằng chứng theo yêu cầu.',
-  };
   if (displayStatus === 'COMPLETED' && percentText === null) return {
     label: 'Chưa đủ dữ liệu', percentText: null,
     className: 'border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
@@ -626,21 +619,19 @@ export function CandidateManagementTab({
   };
 
   const handleOpenRankedCandidateDetail = async (
-    candidate: Pick<NoConsentCandidateItem, 'applicationId'> & { matchScore?: number | null; scoreKind?: 'requirement-evidence-v1' | 'legacy' },
+    candidate: Pick<NoConsentCandidateItem, 'applicationId'> & { matchScore?: number | null; scoreKind?: 'requirement-evidence-v1' },
   ) => {
     if (!accessToken || !candidate.applicationId) return;
     try {
       const fetched = await employerApi.getApplicationDetail(candidate.applicationId, accessToken);
-      const hydrated: ApplicationItem = candidate.scoreKind
-        ? {
-            ...fetched,
-            aiScore: {
-              status: 'COMPLETED',
-              overallScore: candidate.matchScore ?? null,
-              scoreKind: candidate.scoreKind,
-            },
-          }
-        : fetched;
+      const hydrated: ApplicationItem = {
+        ...fetched,
+        aiScore: {
+          status: 'COMPLETED',
+          overallScore: candidate.matchScore ?? null,
+          scoreKind: candidate.scoreKind ?? 'requirement-evidence-v1',
+        },
+      };
       setApplications((prev) =>
         prev.map((item) => (item._id === hydrated._id ? hydrated : item)),
       );
@@ -1536,11 +1527,8 @@ export function CandidateManagementTab({
                 ) : aiRankingData?.rankedCandidates && aiRankingData.rankedCandidates.length > 0 ? (
                   <div className="space-y-3.5 max-h-[60vh] overflow-y-auto pr-1">
                     {aiRankingData.rankedCandidates.map((candidate, idx) => {
-                      const scoreText = candidate.scoreKind === 'requirement-evidence-v1' ? analysisPercent(candidate.matchScore) : null;
+                      const scoreText = analysisPercent(candidate.matchScore);
                       const scoreNumeric = Math.max(0, Math.min(100, Math.round((candidate.matchScore || 0) * 100)));
-                      const semanticStat = analysisComponent(candidate.aiAnalysis?.components?.semantic);
-                      const skillsStat = analysisComponent(candidate.aiAnalysis?.components?.skills);
-                      const experienceStat = analysisComponent(candidate.aiAnalysis?.components?.experience);
 
                       return (
                         <div
@@ -1558,7 +1546,7 @@ export function CandidateManagementTab({
                                     : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
                                 }`}
                               >
-                                  {candidate.scoreKind === 'requirement-evidence-v1' && scoreText ? `#${idx + 1}` : '·'}
+                                  {scoreText ? `#${idx + 1}` : '·'}
                               </span>
                               <div className="h-9 w-9 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-xs shrink-0 overflow-hidden border border-primary/20">
                                 {candidate.candidateAvatar ? (
@@ -1589,7 +1577,7 @@ export function CandidateManagementTab({
                             <div className="flex items-center gap-2.5 shrink-0">
                               <div className="text-right">
                                 <span className="text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
-                                  {candidate.scoreKind !== 'requirement-evidence-v1' ? 'Kết quả cũ (legacy)' : scoreText ? `${scoreText} yêu cầu bắt buộc đã chứng minh` : 'Chưa đủ dữ liệu để tính điểm'}
+                                  {scoreText ? `${scoreText} yêu cầu bắt buộc đã chứng minh` : 'Chưa đủ dữ liệu để tính điểm'}
                                 </span>
                               </div>
                               <button
@@ -1627,70 +1615,12 @@ export function CandidateManagementTab({
                             />
                           </div>}
 
-                          {/* Component metrics & skills breakdown for Premium HR */}
-                          {candidate.analysisAvailable && candidate.scoreKind !== 'requirement-evidence-v1' && (
-                            <div className="space-y-2">
-                              {candidate.aiAnalysis && (
-                                <div className="grid grid-cols-3 gap-2 text-xs">
-                                  <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900/70">
-                                    <div className="text-[11px] text-slate-500">{t('employer.candidatesTab.analysis.semantic')}</div>
-                                    <div className="font-bold text-slate-900 dark:text-white">
-                                      {semanticStat.score ?? 'Chưa có'}
-                                    </div>
-                                  </div>
-                                  <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900/70">
-                                    <div className="text-[11px] text-slate-500">{t('employer.candidatesTab.analysis.skills')}</div>
-                                    <div className="font-bold text-slate-900 dark:text-white">
-                                      {skillsStat.score ?? 'Chưa có'}
-                                    </div>
-                                  </div>
-                                  <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900/70">
-                                    <div className="text-[11px] text-slate-500">{t('employer.candidatesTab.analysis.experience')}</div>
-                                    <div className="font-bold text-slate-900 dark:text-white">
-                                      {experienceStat.score ?? 'Chưa có'}
-                                    </div>
-                                  </div>
-                                </div>
-                              )}
-
-                              {(candidate.matchedSkills?.length > 0 || candidate.missingSkills?.length > 0) && (
-                                <div className="flex flex-wrap gap-1.5">
-                                  {candidate.matchedSkills?.map((skill) => (
-                                    <span
-                                      key={`m-${skill}`}
-                                      className="rounded-md bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-800/70 dark:text-emerald-300"
-                                    >
-                                      + {skill}
-                                    </span>
-                                  ))}
-                                  {candidate.missingSkills?.map((skill) => (
-                                    <span
-                                      key={`g-${skill}`}
-                                      className="rounded-md bg-rose-50 border border-rose-200/80 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:bg-rose-950/50 dark:border-rose-800/70 dark:text-rose-300"
-                                    >
-                                      Thiếu: {skill}
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Explanation & Skills */}
-
                           {!candidate.analysisAvailable ? (
                             <div className="text-xs text-slate-600 dark:text-slate-300">
                               <p>{t('employer.candidatesTab.aiAnalysisLocked')}</p>
                               {onNavigateTab && <button type="button" onClick={() => { closeRanking(); onNavigateTab('premium'); }} className="mt-2 font-bold text-primary underline">{t('employer.searchCvTab.upgradeAdvanced')}</button>}
                             </div>
-                          ) : candidate.scoreKind === 'requirement-evidence-v1' ? <MatchingAnalysis candidate={candidate} /> : candidate.analysisVersionKey && accessToken ? <CandidateNarrative
-                            key={`${aiRankingData.jobId}/${candidate.applicationId}/${candidate.analysisVersionKey}/${locale}`}
-                            jobId={aiRankingData.jobId} applicationId={candidate.applicationId}
-                            version={candidate.analysisVersionKey} locale={locale} accessToken={accessToken}
-                            aiAnalysis={candidate.aiAnalysis}
-                            onForbidden={() => { closeRanking(); error(t('employer.candidatesTab.aiAnalysisLocked')); }}
-                            onRefresh={() => void handleOpenAiRanking(aiRankingData.jobId)}
-                          /> : <p className="text-xs text-slate-500">{t('employer.candidatesTab.narrative.refresh')}</p>}
+                          ) : <MatchingAnalysis candidate={candidate} />}
                         </div>
                       );
                     })}

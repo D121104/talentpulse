@@ -7,7 +7,6 @@ import { Cron } from '@nestjs/schedule';
 import {
   EVIDENCE_MATCH_SCORING_VERSION,
   READABLE_MATCH_SCORING_VERSIONS,
-  CURRENT_SKILL_NORMALIZATION_VERSION,
   hasCurrentMatchingVersions,
 } from './matching-versions';
 import {
@@ -479,9 +478,6 @@ export class CVProcessingService {
       .andWhere('result.scoringVersion IN (:...scoringVersions)', {
         scoringVersions: [...READABLE_MATCH_SCORING_VERSIONS],
       })
-      .andWhere('result.normalizationVersion = :normalizationVersion', {
-        normalizationVersion: CURRENT_SKILL_NORMALIZATION_VERSION,
-      })
       .andWhere(
         'application.userId = result.userId AND application.jobId = result.jobId',
       )
@@ -526,15 +522,13 @@ export class CVProcessingService {
     stale: number;
   }> {
     const reportedStatus = `CASE WHEN result.status = 'COMPLETED' AND
-      (result.scoringVersion IS NULL OR result.scoringVersion NOT IN (:...scoringVersions) OR
-       result.normalizationVersion IS DISTINCT FROM :normalizationVersion)
+      (result.scoringVersion IS NULL OR result.scoringVersion NOT IN (:...scoringVersions))
       THEN 'STALE' ELSE result.status::text END`;
     const stats = await this.cvMatchResultRepo
       .createQueryBuilder('result')
       .select(reportedStatus, 'status')
       .setParameters({
         scoringVersions: [...READABLE_MATCH_SCORING_VERSIONS],
-        normalizationVersion: CURRENT_SKILL_NORMALIZATION_VERSION,
       })
       .addSelect('COUNT(result._id)', 'count')
       .where('result.jobId = :jobId', { jobId })
@@ -590,35 +584,31 @@ export class CVProcessingService {
     return failedResults.length;
   }
 
-  async reprocessDegradedCVs(jobId: string): Promise<number> {
-    const degradedResults = await this.cvMatchResultRepo
+  async reprocessStaleCVs(jobId: string): Promise<number> {
+    const staleResults = await this.cvMatchResultRepo
       .createQueryBuilder('result')
       .where('result.jobId = :jobId', { jobId })
       .andWhere(
-        `((result.status = :completedStatus AND result.errorMessage IS NULL) ` +
+        `((result.status = :completedStatus AND result.scoringVersion IS DISTINCT FROM :version) ` +
+          `OR (result.status = :completedStatus AND result.errorMessage IS NULL ` +
+          `AND result.compatibility -> 'assessment' ->> 'version' = :version ` +
+          `AND result.compatibility -> 'assessment' ->> 'extraction_degraded' = 'true' ` +
+          `AND result.errorMessage IS DISTINCT FROM :degradedMarker) ` +
           `OR (result.status = :failedStatus AND result.errorMessage = :legacyMarker))`,
         {
           completedStatus: CVProcessingStatus.COMPLETED,
           failedStatus: CVProcessingStatus.FAILED,
           legacyMarker: 'EVIDENCE_EXTRACTION_DEGRADED',
+          version: EVIDENCE_MATCH_SCORING_VERSION,
+          degradedMarker: 'EVIDENCE_EXTRACTION_DEGRADED_V2',
         },
       )
       .andWhere('result.isDeleted = false')
-      .andWhere(
-        `result.compatibility -> 'assessment' ->> 'version' = :version`,
-        { version: EVIDENCE_MATCH_SCORING_VERSION },
-      )
-      .andWhere(
-        `result.compatibility -> 'assessment' ->> 'extraction_degraded' = 'true'`,
-      )
-      .andWhere(`result.errorMessage IS DISTINCT FROM :degradedMarker`, {
-        degradedMarker: 'EVIDENCE_EXTRACTION_DEGRADED_V2',
-      })
       .take(100)
       .getMany();
 
     let queued = 0;
-    for (const result of degradedResults) {
+    for (const result of staleResults) {
       const claim = await this.cvMatchResultRepo.update(
         {
           _id: result._id,
@@ -656,9 +646,7 @@ export class CVProcessingService {
     }
 
     if (queued > 0)
-      this.logger.log(
-        `Queued ${queued} previously degraded evidence assessments`,
-      );
+      this.logger.log(`Queued ${queued} stale CV match assessments`);
     return queued;
   }
 

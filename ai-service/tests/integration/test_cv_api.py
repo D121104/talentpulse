@@ -226,7 +226,7 @@ def test_parse_contract_rejects_unknown_fields(client) -> None:
 
 def test_match_contract_rejects_unknown_fields(client, valid_match_payload) -> None:
     payload = valid_match_payload.copy()
-    payload["candidate"]["raw_cv"] = "must not be accepted"
+    payload["candidate"] = {"raw_cv": "must not be accepted"}
     response = client.post("/internal/v1/cv/match", json=payload)
     assert response.status_code == 422
 

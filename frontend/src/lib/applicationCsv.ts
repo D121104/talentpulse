@@ -25,7 +25,7 @@ export function applicationCsv(
     return [
       app.userId?.name || '', app.userId?.email || '', app.jobId?.name || '',
       app.status, formatDate(app.createdAt), app.cvId?.url || '', percentage,
-      `${translate(`${prefix}.aiScoreStatus.${displayStatus}`)}${displayStatus === 'COMPLETED' ? score?.scoreKind === 'requirement-evidence-v1' ? ' (requirement-evidence-v1)' : ' (legacy)' : ''}`,
+      translate(`${prefix}.aiScoreStatus.${displayStatus}`),
     ];
   });
   return '\uFEFF' + [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');

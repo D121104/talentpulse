@@ -96,6 +96,47 @@ describe('Persisted HR AI entitlements', () => {
   });
 });
 
+describe('Persisted matching analysis', () => {
+  it('exposes only requirement-evidence assessments', () => {
+    const result = Object.assign(new CVMatchResult(), {
+      scoringVersion: 'requirement-evidence-v1',
+      compatibility: {
+        assessment: {
+          criteria: [
+            {
+              id: 'r1',
+              label: 'Python',
+              priority: 'required',
+              status: 'met',
+              jd_excerpt: 'Required Python',
+              cv_excerpt: 'Python',
+            },
+          ],
+          version: 'requirement-evidence-v1',
+          required: { met: 1, not_met: 0, unknown: 0, total: 1 },
+          preferred: { met: 0, not_met: 0, unknown: 0, total: 0 },
+          required_score: 1,
+          extraction_degraded: false,
+        },
+      },
+    });
+
+    expect(mapHRMatchingAnalysis(result)).toEqual({
+      assessment: result.compatibility.assessment,
+    });
+  });
+
+  it('does not map historical scoring records as a current analysis', () => {
+    const result = Object.assign(new CVMatchResult(), {
+      scoringVersion: 'cv-job-match-v3',
+      matchScore: 0.9,
+      compatibility: null,
+    });
+
+    expect(mapHRMatchingAnalysis(result)).toBeUndefined();
+  });
+});
+
 function rankingHarness(role = Role.HR, advanced = false, company = 'company') {
   const usersService = {
     getUserEntitlements: jest.fn().mockResolvedValue({
@@ -111,6 +152,34 @@ function rankingHarness(role = Role.HR, advanced = false, company = 'company') {
   const result = {
     applicationId: 'application',
     matchScore: 87,
+    scoringVersion: 'requirement-evidence-v1',
+    compatibility: {
+      assessment: {
+        version: 'requirement-evidence-v1',
+        criteria: [
+          {
+            id: 'r1',
+            label: 'NestJS',
+            priority: 'required',
+            status: 'met',
+            jd_excerpt: 'Required NestJS',
+            cv_excerpt: 'NestJS',
+          },
+          {
+            id: 'r2',
+            label: 'SQL',
+            priority: 'required',
+            status: 'not_met',
+            jd_excerpt: 'Required SQL',
+            cv_excerpt: null,
+          },
+        ],
+        required: { met: 1, not_met: 1, unknown: 0, total: 2 },
+        preferred: { met: 0, not_met: 0, unknown: 0, total: 0 },
+        required_score: 0.5,
+        extraction_degraded: false,
+      },
+    },
     user: {
       _id: 'candidate',
       name: 'Candidate',
@@ -122,7 +191,7 @@ function rankingHarness(role = Role.HR, advanced = false, company = 'company') {
     explanation: 'Skill gap',
   };
   const cvProcessingService = {
-    reprocessDegradedCVs: jest.fn().mockResolvedValue(0),
+    reprocessStaleCVs: jest.fn().mockResolvedValue(0),
     getRankedCandidates: jest.fn().mockResolvedValue([result]),
     getProcessingStatus: jest.fn().mockResolvedValue({
       total: 1,
@@ -154,7 +223,7 @@ function rankingHarness(role = Role.HR, advanced = false, company = 'company') {
 }
 
 describe('HR AI ranking and search boundaries', () => {
-  it('redacts nested and legacy analysis when persisted Premium has expired', async () => {
+  it('redacts evidence analysis when persisted Premium has expired', async () => {
     const { service, user } = rankingHarness(Role.HR, true);
     Object.assign(service, {
       usersService: Object.assign(
@@ -171,7 +240,7 @@ describe('HR AI ranking and search boundaries', () => {
     });
     const response = await service.getAIRankedCandidates('job', 10, user);
     expect(response.rankedCandidates[0]).toMatchObject({
-      matchScore: 87,
+      matchScore: 0.5,
       analysisAvailable: false,
       matchedSkills: [],
       missingSkills: [],
@@ -244,36 +313,26 @@ describe('HR AI ranking and search boundaries', () => {
     [Role.HR, true],
     [Role.ADMIN, true],
   ])(
-    'returns score/identity but gates analysis for %s advanced=%s',
+    'returns evidence score/identity but gates analysis for %s advanced=%s',
     async (role, advanced) => {
       const { service, user, cvProcessingService } = rankingHarness(
         role,
         advanced,
       );
       const response = await service.getAIRankedCandidates('job', 15, user);
-      expect(cvProcessingService.reprocessDegradedCVs).toHaveBeenCalledWith(
-        'job',
-      );
+      expect(cvProcessingService.reprocessStaleCVs).toHaveBeenCalledWith('job');
       expect(response.rankedCandidates[0]).toMatchObject({
         candidateId: 'candidate',
-        matchScore: 87,
+        matchScore: 0.5,
         analysisAvailable: advanced,
         matchedSkills: advanced ? ['NestJS'] : [],
         missingSkills: advanced ? ['SQL'] : [],
-        shortExplanation: advanced ? 'Skill gap' : '',
+        shortExplanation: advanced ? 'Required evidence: 1/2' : '',
       });
       expect(response.processingStatus?.completed).toBe(1);
       if (advanced) {
         expect(response.rankedCandidates[0].aiAnalysis).toMatchObject({
-          source: 'persisted_cv_match_result',
-          components: {
-            experience: { available: false, score: null, weight: 0 },
-          },
-          explanation: {
-            text: 'Skill gap',
-            source: 'stored_unknown',
-            locale: 'und',
-          },
+          assessment: { version: 'requirement-evidence-v1' },
         });
       } else {
         expect(response.rankedCandidates[0]).not.toHaveProperty('aiAnalysis');
@@ -290,7 +349,7 @@ describe('HR AI ranking and search boundaries', () => {
     await expect(
       service.getAIRankedCandidates('job', 10, user),
     ).rejects.toThrow('không có quyền');
-    expect(cvProcessingService.reprocessDegradedCVs).not.toHaveBeenCalled();
+    expect(cvProcessingService.reprocessStaleCVs).not.toHaveBeenCalled();
     expect(cvProcessingService.getRankedCandidates).not.toHaveBeenCalled();
   });
 
@@ -393,106 +452,4 @@ describe('HR AI ranking and search boundaries', () => {
       );
     },
   );
-});
-
-describe('Allowlisted persisted matching analysis', () => {
-  it.each(['cv-job-match-v2', 'cv-job-match-v3'])(
-    'maps legitimate %s evidence and zero-weight compatibility without provider extras',
-    (scoringVersion) => {
-      const result = Object.assign(new CVMatchResult(), {
-        scoringVersion,
-        modelVersion: 'semantic-v1',
-        normalizationVersion: 'normalization-v1',
-        degraded: false,
-        matchedSkills: ['SQL'],
-        missingSkills: ['NestJS'],
-        explanation: 'Overall score: 0.80.',
-        components: {
-          semantic: {
-            score: 0.8,
-            weight: 0.6,
-            available: true,
-            evidence: ['semantic scorer=v1'],
-            secret: 'hidden',
-          },
-          skills: { score: 0, weight: 0.4, available: true, evidence: [] },
-          location: {
-            score: 0,
-            weight: 0.9,
-            available: true,
-            evidence: ['different locations'],
-          },
-          secret: { payload: 'hidden' },
-        },
-        compatibility: {
-          strengths: ['SQL matched'],
-          gaps: ['NestJS missing'],
-          secret: 'hidden',
-        },
-      });
-      const analysis = mapHRMatchingAnalysis(result);
-      expect(analysis.components.skills).toEqual({
-        score: 0,
-        weight: 0.4,
-        available: true,
-        evidence: [],
-      });
-      expect(analysis.components.experience).toEqual({
-        score: null,
-        weight: 0,
-        available: false,
-        evidence: [],
-      });
-      expect(analysis.compatibility.location).toEqual({
-        score: 0,
-        weight: 0,
-        available: true,
-        evidence: ['different locations'],
-      });
-      expect(analysis).toMatchObject({
-        strengths: ['SQL matched'],
-        gaps: ['NestJS missing'],
-        degraded: false,
-        explanation: { source: 'deterministic_matching', locale: 'en' },
-      });
-      expect(JSON.stringify(analysis)).not.toContain('hidden');
-    },
-  );
-
-  it.each([
-    null,
-    [],
-    'old',
-    {
-      experience: {
-        score: -1,
-        weight: 2,
-        available: true,
-        evidence: [null, 'fact'],
-      },
-    },
-  ])('safely handles null/malformed legacy JSONB %s', (components) => {
-    const result = Object.assign(new CVMatchResult(), {
-      components,
-      compatibility: null,
-      matchedSkills: [null, 'SQL'],
-      missingSkills: null,
-      explanation: null,
-      degraded: null,
-    });
-    const analysis = mapHRMatchingAnalysis(result);
-    expect(analysis.components.experience).toMatchObject({
-      available: false,
-      score: null,
-      weight: 0,
-    });
-    expect(analysis.matchedSkills).toEqual(['SQL']);
-    expect(analysis.strengths).toEqual([]);
-    expect(analysis.degraded).toBeNull();
-    expect(analysis.explanation).toEqual({
-      text: null,
-      source: 'unavailable',
-      locale: 'und',
-    });
-  });
 });

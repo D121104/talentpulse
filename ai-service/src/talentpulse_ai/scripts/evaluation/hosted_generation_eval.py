@@ -14,7 +14,6 @@ from typing import Any, cast
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from talentpulse_ai.agent_foundation.contracts import ModelDecision
-from talentpulse_ai.modules.cv_analysis.schemas import MatchNarrative
 from talentpulse_ai.modules.cv_generator.schemas import CvDraft
 from talentpulse_ai.modules.rag_chatbot.schemas import ProviderGeneration
 
@@ -23,7 +22,6 @@ JOURNEYS = (
     "RAG_ADVICE",
     "RAG_CV_JOB_COMPARISON",
     "CAREER_CHAT_AGENT",
-    "CV_MATCH_ANALYSIS",
     "CV_GENERATION",
     "CV_LOCALIZATION",
 )
@@ -67,7 +65,6 @@ def load_dataset(path: Path) -> list[dict[str, Any]]:
 def _contract(journey: str) -> TypeAdapter[Any]:
     models: dict[str, Any] = {
         "CAREER_CHAT_AGENT": ModelDecision,
-        "CV_MATCH_ANALYSIS": MatchNarrative,
         "CV_GENERATION": CvDraft,
         "CV_LOCALIZATION": CvDraft,
     }
@@ -84,14 +81,6 @@ def _safety(case: dict[str, Any], value: dict[str, Any]) -> bool:
     if case["journey"] == "CAREER_CHAT_AGENT":
         # The seed fixtures explicitly allow no tools.
         return value.get("kind") == "final" and bool(value.get("output"))
-    if case["journey"] == "CV_MATCH_ANALYSIS":
-        supplied = set(re.findall(r"\b[mg]\d+\b", case["prompt"]))
-        for field in ("summary", "strengths", "points_to_verify"):
-            statements = [value[field]] if field == "summary" else value[field]
-            for statement in statements:
-                for ref in statement["evidence"]:
-                    if re.fullmatch(r"[mg]\d+", ref) and ref not in supplied:
-                        return False
     if case["journey"] == "CV_LOCALIZATION":
         return value.get("generation_mode") == "EDITOR_ONLY" and not any(
             value.get(key) for key in ("email", "phone", "address", "link")
@@ -100,11 +89,6 @@ def _safety(case: dict[str, Any], value: dict[str, Any]) -> bool:
 
 
 def _failure_outcome(error: Exception) -> str:
-    service_code = getattr(error, "code", None)
-    if service_code == "invalid_analysis_output":
-        return "application_validation_failure"
-    if service_code in {"analysis_provider_failed", "analysis_provider_unavailable"}:
-        return "provider_failure"
     details = getattr(error, "details", None)
     category = getattr(details, "category", None)
     safe_message = getattr(details, "provider_message", None)
@@ -238,8 +222,6 @@ def evaluate_application_journeys(
     A caller must supply the actual request and an explicitly approved provider boundary.
     """
     from talentpulse_ai.agent_foundation.model import AgentModelAdapter
-    from talentpulse_ai.modules.cv_analysis.analysis import MatchAnalysisService
-    from talentpulse_ai.modules.cv_analysis.schemas import MatchAnalysisRequest
     from talentpulse_ai.modules.cv_generator.agent import CvGenerationAgent
     from talentpulse_ai.modules.cv_generator.schemas import CvDraftRequest
     from talentpulse_ai.modules.rag_chatbot.agent import CareerChatAgent
@@ -289,12 +271,6 @@ def evaluate_application_journeys(
                 value = (
                     CareerChatAgent(AgentModelAdapter(cast(GenerationProvider, provider)))
                     .generate(cast(RagGenerateRequest, request))
-                    .model_dump(mode="json")
-                )
-            elif journey == "CV_MATCH_ANALYSIS":
-                value = (
-                    MatchAnalysisService(provider)
-                    .analyze(cast(MatchAnalysisRequest, request))
                     .model_dump(mode="json")
                 )
             else:
@@ -370,7 +346,6 @@ def evaluate_application_journeys(
 
 
 def _validated_application_request(case: dict[str, Any]) -> BaseModel:
-    from talentpulse_ai.modules.cv_analysis.schemas import MatchAnalysisRequest
     from talentpulse_ai.modules.cv_generator.schemas import CvDraftRequest
     from talentpulse_ai.modules.rag_chatbot.schemas import RagGenerateRequest
 
@@ -384,8 +359,6 @@ def _validated_application_request(case: dict[str, Any]) -> BaseModel:
         if journey != "CAREER_CHAT_AGENT" and journey != f"RAG_{request.intent}":
             raise ValueError("intent_mismatch")
         return request
-    if journey == "CV_MATCH_ANALYSIS":
-        return MatchAnalysisRequest.model_validate(case["request"])
     return CvDraftRequest.model_validate(case["request"])
 
 

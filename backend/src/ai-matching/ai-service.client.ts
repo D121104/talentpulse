@@ -1,11 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import {
-  NarrativeRequest,
-  MatchNarrative,
-  validateNarrative,
-  NarrativeValidationError,
-} from './match-narrative';
 import { AiServiceError } from './ai-service.common';
 import { AiServiceTransport } from './ai-service.transport';
 import {
@@ -45,17 +39,13 @@ export {
   AiMediaType,
   CVParseRequest,
   CVParseResponse,
-  AiExperienceLevel,
   GroundedCVFact,
   GroundedCVFactKind,
   buildMatchingCVEvidence,
   matchingGroundedCVFacts,
-  AiWorkMode,
-  CVProfileSnapshot,
   JobProfileSnapshot,
   MatchIdentity,
   MatchRequest,
-  MatchComponent,
   MatchResponse,
   RequirementEvidenceAssessment,
   RequirementEvidenceCounts,
@@ -87,7 +77,6 @@ export {
 
 @Injectable()
 export class AiServiceClient implements JobIndexingClient {
-  private readonly logger = new Logger(AiServiceClient.name);
   private readonly transport: AiServiceTransport;
   private readonly scopes: AiServiceTransport['scopes'];
 
@@ -123,29 +112,6 @@ export class AiServiceClient implements JobIndexingClient {
       ),
       request,
     );
-  }
-
-  async analyzeMatch(request: NarrativeRequest): Promise<MatchNarrative> {
-    const response = await this.post(
-      '/internal/v1/cv/match-analysis',
-      request,
-      this.scopes.match,
-      // Leave time for transport and validation beyond FastAPI's 60s generation budget.
-      65_000,
-    );
-    try {
-      return validateNarrative(response, request);
-    } catch (error) {
-      this.logger.warn({
-        event: 'match_narrative_validation_failed',
-        reason:
-          error instanceof NarrativeValidationError ? error.reason : 'schema',
-      });
-      throw new AiServiceError(
-        'AI_INVALID_RESPONSE',
-        'Invalid analysis response',
-      );
-    }
   }
 
   async generateCvDraft(

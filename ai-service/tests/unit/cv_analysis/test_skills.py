@@ -1,6 +1,5 @@
 import pytest
 
-from talentpulse_ai.modules.cv_analysis.matching import MatchService
 from talentpulse_ai.modules.cv_analysis.skills import canonical_skill, split_skills
 
 
@@ -47,13 +46,6 @@ def test_no_substring_or_prose_mining() -> None:
     assert "python" not in keys
     assert "sql" not in keys
     assert canonical_skill("Next.js") == canonical_skill("NextJS")
-
-
-def test_job_group_expansion() -> None:
-    assert MatchService()._ordered_unique(["Front-end Next.js, TypeScript", "nextjs"]) == [
-        ("nextjs", "Next.js"),
-        ("typescript", "TypeScript"),
-    ]
 
 
 def test_category_word_in_atomic_skill_is_preserved() -> None:

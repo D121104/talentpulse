@@ -1,7 +1,6 @@
 import { Process, Processor } from '@nestjs/bull';
 import {
   EVIDENCE_MATCH_SCORING_VERSION,
-  CURRENT_SKILL_NORMALIZATION_VERSION,
   hasCurrentMatchingVersions,
 } from './matching-versions';
 import { Logger, Optional } from '@nestjs/common';
@@ -12,8 +11,6 @@ import { EntityManager, In, IsNull, Repository } from 'typeorm';
 import {
   AiServiceClient,
   AiServiceError,
-  AiExperienceLevel,
-  AiWorkMode,
   minimizeMatchEvidenceText,
   buildMatchingCVEvidence,
   GroundedCVFact,
@@ -128,7 +125,7 @@ export function consentIdempotencyKey(
 ): string {
   const fingerprint = createHash('sha256')
     .update(
-      `${applicationId}:${cvContentVersion}:${jobSourceVersion}:${EVIDENCE_MATCH_SCORING_VERSION}:${CURRENT_SKILL_NORMALIZATION_VERSION}`,
+      `${applicationId}:${cvContentVersion}:${jobSourceVersion}:${EVIDENCE_MATCH_SCORING_VERSION}`,
       'utf8',
     )
     .digest('hex');
@@ -238,13 +235,6 @@ export function isCurrentMatchJob(
   );
 }
 
-function asLevel(value: string | null | undefined): AiExperienceLevel | null {
-  return ['intern', 'junior', 'mid', 'senior', 'lead', 'principal'].includes(
-    value || '',
-  )
-    ? (value as AiExperienceLevel)
-    : null;
-}
 function skills(value: unknown): string[] {
   return Array.isArray(value)
     ? value
@@ -455,32 +445,7 @@ export class CVProcessingProcessor {
     identity: CVMatchIdentity,
     idempotencyKey: string,
   ) {
-    const candidate = cv.raw;
     const job = recruitmentJob as RecruitmentJob & Record<string, unknown>;
-    const canonicalNumber = (...keys: string[]): number | null => {
-      const value = keys
-        .map((key) => candidate[key])
-        .find((item) => item != null);
-      return typeof value === 'number' && Number.isFinite(value) && value >= 0
-        ? value
-        : null;
-    };
-    const canonicalLocation = (value: unknown): string | null => {
-      if (typeof value !== 'string') return null;
-      const normalized = value.trim();
-      return normalized ? normalized : null;
-    };
-    const canonicalWorkModes = (value: unknown): AiWorkMode[] => {
-      const values = Array.isArray(value)
-        ? value
-        : value == null
-        ? []
-        : [value];
-      return values.filter((item): item is AiWorkMode =>
-        ['onsite', 'hybrid', 'remote'].includes(String(item)),
-      );
-    };
-    const preferredSkills = skills(job.preferredSkills ?? job.preferred_skills);
     return {
       identity,
       cv_id: cv._id,
@@ -494,44 +459,8 @@ export class CVProcessingProcessor {
         ...buildMatchingCVEvidence(cv.groundedFacts, cv.evidenceText),
         jd_text: minimizeMatchEvidenceText(recruitmentJob.description || ''),
       },
-      candidate: {
-        // Use only explicit structured canonical fields. The free-form
-        // experience array and parsed text are never interpreted as years,
-        // level, location, or work-mode evidence.
-        skills: cv.skills,
-        years_experience: canonicalNumber(
-          'yearsExperience',
-          'years_experience',
-          'experienceYears',
-        ),
-        level: asLevel(
-          typeof candidate.level === 'string' ? candidate.level : null,
-        ),
-        location: canonicalLocation(candidate.location),
-        work_modes: canonicalWorkModes(
-          candidate.workModes ?? candidate.work_modes,
-        ),
-      },
       job: {
-        required_skills: [],
-        preferred_skills: preferredSkills,
-        min_years_experience:
-          typeof job.minYearsExperience === 'number'
-            ? job.minYearsExperience
-            : typeof job.min_years_experience === 'number'
-            ? job.min_years_experience
-            : null,
-        max_years_experience:
-          typeof job.maxYearsExperience === 'number'
-            ? job.maxYearsExperience
-            : typeof job.max_years_experience === 'number'
-            ? job.max_years_experience
-            : null,
-        level: asLevel(recruitmentJob.level),
-        location: canonicalLocation(recruitmentJob.location),
-        work_modes: canonicalWorkModes(
-          job.workMode ?? job.work_mode ?? job.workModes ?? job.work_modes,
-        ),
+        required_skills: skills(job.requiredSkills ?? job.required_skills),
       },
     };
   }
@@ -539,36 +468,7 @@ export class CVProcessingProcessor {
   private compatibility(
     match: Awaited<ReturnType<AiServiceClient['matchCv']>>,
   ): Record<string, unknown> {
-    const compatibility: Record<string, unknown> = {
-      assessment: match.assessment,
-      matchedSkills: match.matched_skills,
-      missingRequiredSkills: match.missing_required_skills,
-      strengths: match.strengths,
-      gaps: match.gaps,
-      semanticComponentVersion: match.semantic_component_version,
-    };
-    for (const [responseKey, persistedKey] of [
-      ['experience', 'experience'],
-      ['location', 'location'],
-      ['work_mode', 'workMode'],
-    ] as const) {
-      const component = match.components[responseKey];
-      if (component) compatibility[persistedKey] = component;
-    }
-
-    // Keep this allowlist ready for the response contract's explicit fields;
-    // never copy an arbitrary provider response into JSONB.
-    const response = match as unknown as Record<string, unknown>;
-    for (const [responseKey, persistedKey] of [
-      ['location_compatibility', 'location'],
-      ['work_mode_compatibility', 'workMode'],
-      ['locationCompatibility', 'location'],
-      ['workModeCompatibility', 'workMode'],
-    ] as const) {
-      if (response[responseKey] !== undefined)
-        compatibility[persistedKey] = response[responseKey];
-    }
-    return compatibility;
+    return { assessment: match.assessment };
   }
 
   @Process('process-cv')
@@ -662,17 +562,14 @@ export class CVProcessingProcessor {
         },
         {
           matchScore: assessment.required_score ?? 0,
-          matchedSkills: match.matched_skills,
-          missingSkills: match.missing_required_skills,
-          explanation: match.explanation,
-          components: match.components,
+          matchedSkills: [],
+          missingSkills: [],
+          explanation: null,
+          components: null,
           compatibility: this.compatibility(match),
           scoringVersion: match.scoring_version,
-          modelVersion: match.semantic_component_version,
-          normalizationVersion:
-            match.scoring_version === EVIDENCE_MATCH_SCORING_VERSION
-              ? CURRENT_SKILL_NORMALIZATION_VERSION
-              : null,
+          modelVersion: null,
+          normalizationVersion: null,
           degraded: match.degraded,
           status: assessmentDegraded
             ? CVProcessingStatus.FAILED
