@@ -114,6 +114,66 @@ export interface SeedOnlineCvSpec {
   isSearchable: boolean;
 }
 
+export interface SeedCareerProfileSpec {
+  _id: string;
+  userId: string;
+  contact: {
+    fullName: string;
+    phone: string | null;
+    link: string | null;
+    address: string | null;
+  };
+  headline: string;
+  objective: string;
+  experience: {
+    companyName: string | null;
+    position: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    description: string | null;
+  }[];
+  education: {
+    schoolName: string | null;
+    degree: string | null;
+    major: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    description: string | null;
+  }[];
+  projects: {
+    projectName: string | null;
+    role: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    description: string | null;
+    technologies: string[];
+  }[];
+  certificates: {
+    name: string | null;
+    issuer: string | null;
+    date: string | null;
+    credentialUrl: string | null;
+  }[];
+  skills: {
+    name: string | null;
+    level: string | null;
+    description: string | null;
+  }[];
+  activities: {
+    organizationName: string | null;
+    position: string | null;
+    startDate: string | null;
+    endDate: string | null;
+    description: string | null;
+  }[];
+  awards: {
+    name: string | null;
+    issuer: string | null;
+    date: string | null;
+    description: string | null;
+  }[];
+}
+
 export const SEED_PACKAGES: readonly SeedPackageSpec[] = [
   {
     code: 'FREE_DEFAULT',
@@ -4547,12 +4607,138 @@ export const SEED_ONLINE_CVS: readonly SeedOnlineCvSpec[] = [
   })),
 ];
 
+export const SEED_CAREER_PROFILES: readonly SeedCareerProfileSpec[] = [
+  {
+    _id: '50000000-0000-4000-8000-000000000001',
+    userId: '10000000-0000-4000-8000-000000000031',
+    contact: {
+      fullName: 'Trần Quốc An',
+      phone: '0912345678',
+      link: 'https://github.com/tranquocan-dev',
+      address: 'Cầu Giấy, Hà Nội',
+    },
+    headline: 'Senior Backend / Fullstack Engineer',
+    objective:
+      'Kỹ sư phần mềm với hơn 4 năm kinh nghiệm phát triển backend và ứng dụng web sử dụng Java/Spring Boot, TypeScript/NestJS, React và PostgreSQL. Tập trung vào thiết kế API rõ ràng, tối ưu truy vấn cơ sở dữ liệu và xử lý hàng đợi bất đồng bộ ổn định.',
+    experience: [
+      {
+        companyName: 'Công ty Công nghệ Tài chính Sao Việt',
+        position: 'Backend Engineer',
+        startDate: '2023-03',
+        endDate: null,
+        description:
+          'Phát triển dịch vụ thanh toán, đối soát giao dịch và quản lý đơn hàng trên Java Spring Boot, NestJS, Kafka và PostgreSQL. Tối ưu chỉ mục bảng giao dịch, bổ sung Redis caching và viết unit/integration test cho các luồng nghiệp vụ chính.',
+      },
+      {
+        companyName: 'Công ty Phần mềm Minh Khang',
+        position: 'Junior Fullstack Developer',
+        startDate: '2021-10',
+        endDate: '2023-02',
+        description:
+          'Xây dựng giao diện quản lý nhân sự, chấm công nội bộ bằng React, TypeScript và API backend trên Spring Boot, PostgreSQL; thiết lập Docker Compose phục vụ môi trường phát triển và kiểm thử.',
+      },
+    ],
+    education: [
+      {
+        schoolName: 'Đại học Bách khoa Hà Nội',
+        degree: 'Kỹ sư',
+        major: 'Công nghệ Thông tin',
+        startDate: '2018-09',
+        endDate: '2022-06',
+        description:
+          'Tốt nghiệp loại Giỏi, GPA 3.52/4.0. Thực hiện đồ án tốt nghiệp về hệ thống quản lý tuyển dụng và tìm kiếm việc làm theo kiến trúc hướng dịch vụ.',
+      },
+    ],
+    projects: [
+      {
+        projectName: 'Hệ thống Đối soát Giao dịch Thanh toán Nội bộ',
+        role: 'Backend Engineer',
+        startDate: '2024-02',
+        endDate: '2025-06',
+        technologies: [
+          'Java',
+          'Spring Boot',
+          'PostgreSQL',
+          'Redis',
+          'Kafka',
+          'Docker',
+        ],
+        description:
+          'Thiết kế luồng nhận webhook thanh toán, đẩy tác vụ vào Kafka để đối soát bất đồng bộ và lưu nhật ký giao dịch trên PostgreSQL kèm khóa chống xử lý trùng lặp.',
+      },
+      {
+        projectName: 'Cổng Quản lý Tuyển dụng & Lịch Phỏng vấn',
+        role: 'Fullstack Developer',
+        startDate: '2025-07',
+        endDate: '2026-10',
+        technologies: [
+          'TypeScript',
+          'NestJS',
+          'React',
+          'PostgreSQL',
+          'Elasticsearch',
+          'Redis',
+        ],
+        description:
+          'Phát triển API quản lý hồ sơ ứng tuyển, ma trận đặt lịch phỏng vấn theo tuần cho nhà tuyển dụng, tìm kiếm việc làm toàn văn bằng Elasticsearch và thông báo thời gian thực qua WebSocket.',
+      },
+    ],
+    certificates: [
+      {
+        name: 'AWS Certified Solutions Architect - Associate',
+        issuer: 'Amazon Web Services',
+        date: '2024-05',
+        credentialUrl: null,
+      },
+      {
+        name: 'TOEIC 780',
+        issuer: 'IIG Vietnam',
+        date: '2023-08',
+        credentialUrl: null,
+      },
+    ],
+    skills: [
+      { name: 'Java', level: 'Thành thạo', description: null },
+      { name: 'Spring Boot', level: 'Thành thạo', description: null },
+      { name: 'TypeScript', level: 'Thành thạo', description: null },
+      { name: 'NestJS', level: 'Thành thạo', description: null },
+      { name: 'React', level: 'Khá', description: null },
+      { name: 'PostgreSQL', level: 'Thành thạo', description: null },
+      { name: 'Redis', level: 'Khá', description: null },
+      { name: 'Kafka', level: 'Khá', description: null },
+      { name: 'Docker', level: 'Khá', description: null },
+      { name: 'Elasticsearch', level: 'Khá', description: null },
+    ],
+    activities: [
+      {
+        organizationName: 'Câu lạc bộ Sinh viên IT - Đại học Bách khoa Hà Nội',
+        position: 'Thành viên Ban chuyên môn',
+        startDate: '2019-10',
+        endDate: '2021-05',
+        description:
+          'Tổ chức các buổi ôn tập cấu trúc dữ liệu, giải thuật và hướng dẫn sinh viên khóa dưới thực hành Git, REST API.',
+      },
+    ],
+    awards: [
+      {
+        name: 'Học bổng Khuyến khích học tập',
+        issuer: 'Đại học Bách khoa Hà Nội',
+        date: '2021-11',
+        description: 'Đạt học bổng loại Giỏi năm học 2020 - 2021.',
+      },
+    ],
+  },
+];
+
 export const SEED_SKILLS: readonly string[] = Array.from(
   new Set(
     [
       ...SEED_JOBS.flatMap((job) => job.skills),
       ...SEED_ONLINE_CVS.flatMap((cv) =>
         cv.skills.flatMap((entry) => entry.name.split('/')),
+      ),
+      ...SEED_CAREER_PROFILES.flatMap((profile) =>
+        profile.skills.map((entry) => entry.name || ''),
       ),
     ]
       .map((skill) => skill.trim().toUpperCase())

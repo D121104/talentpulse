@@ -16,6 +16,7 @@ import {
   OnlineCV,
   OnlineCvGenerationMode,
 } from '../online-cvs/entities/online-cv.entity';
+import { CandidateCareerProfile } from '../candidate-career-profile/entities/candidate-career-profile.entity';
 import { JobIndexOutbox } from '../job-indexing/entities/job-index-outbox.entity';
 import { resolveJobIndexRepresentationVersion } from '../job-indexing/job-indexing.constants';
 import { getJobIndexSourceVersion } from '../job-indexing/job-indexing.normalization';
@@ -24,6 +25,7 @@ import {
   TALENTPULSE_JOBS_INDEX,
 } from '../elasticsearch/elasticsearch.service';
 import {
+  SEED_CAREER_PROFILES,
   SEED_COMPANIES,
   SEED_JOBS,
   SEED_ONLINE_CVS,
@@ -53,6 +55,8 @@ export interface SeedExecutionSummary {
   jobsReused: number;
   onlineCvsCreated: number;
   onlineCvsReused: number;
+  careerProfilesCreated: number;
+  careerProfilesReused: number;
   outboxQueued: number;
   seededJobIds: string[];
 }
@@ -98,6 +102,7 @@ export async function seedProductionDatabase(
   const skillRepo = manager.getRepository(Skill);
   const jobRepo = manager.getRepository(Job);
   const onlineCvRepo = manager.getRepository(OnlineCV);
+  const careerProfileRepo = manager.getRepository(CandidateCareerProfile);
   const outboxRepo = manager.getRepository(JobIndexOutbox);
 
   const summary: SeedExecutionSummary = {
@@ -113,6 +118,8 @@ export async function seedProductionDatabase(
     jobsReused: 0,
     onlineCvsCreated: 0,
     onlineCvsReused: 0,
+    careerProfilesCreated: 0,
+    careerProfilesReused: 0,
     outboxQueued: 0,
     seededJobIds: [],
   };
@@ -589,6 +596,53 @@ export async function seedProductionDatabase(
     }
   }
 
+  // 6. Candidate Career Profiles: match by _id OR existing userId.
+  // Never overwrite career profile fields already edited by the candidate.
+  for (const profileSpec of SEED_CAREER_PROFILES) {
+    const owner = usersById.get(profileSpec.userId);
+    if (!owner) continue;
+    let existingProfile = await careerProfileRepo.findOne({
+      where: { _id: profileSpec._id },
+    });
+    if (!existingProfile) {
+      existingProfile = await careerProfileRepo.findOne({
+        where: { userId: owner._id },
+      });
+    }
+    if (!existingProfile) {
+      await careerProfileRepo.save(
+        careerProfileRepo.create({
+          _id: profileSpec._id,
+          userId: owner._id,
+          contact: {
+            fullName: profileSpec.contact.fullName || owner.name || null,
+            email: owner.email,
+            phone: profileSpec.contact.phone,
+            link: profileSpec.contact.link,
+            address: profileSpec.contact.address || owner.address || null,
+            avatar: owner.avatar || null,
+          },
+          headline: profileSpec.headline,
+          objective: profileSpec.objective,
+          experience: profileSpec.experience.map((item) => ({ ...item })),
+          education: profileSpec.education.map((item) => ({ ...item })),
+          projects: profileSpec.projects.map((item) => ({
+            ...item,
+            technologies: [...item.technologies],
+          })),
+          certificates: profileSpec.certificates.map((item) => ({ ...item })),
+          skills: profileSpec.skills.map((item) => ({ ...item })),
+          activities: profileSpec.activities.map((item) => ({ ...item })),
+          awards: profileSpec.awards.map((item) => ({ ...item })),
+          contentVersion: 1,
+        }),
+      );
+      summary.careerProfilesCreated += 1;
+    } else {
+      summary.careerProfilesReused += 1;
+    }
+  }
+
   return summary;
 }
 
@@ -648,6 +702,7 @@ async function main(): Promise<void> {
     );
     process.stdout.write(
       `Seed complete: packages+${summary.packagesCreated}(reused ${summary.packagesReused}), companies+${summary.companiesCreated}(reused ${summary.companiesReused}), users+${summary.usersCreated}(reused ${summary.usersReused}), skills+${summary.skillsCreated}(reused ${summary.skillsReused}), jobs+${summary.jobsCreated}(reused ${summary.jobsReused}), onlineCvs+${summary.onlineCvsCreated}(reused ${summary.onlineCvsReused}), outbox+${summary.outboxQueued}.\n`,
+      `Seed complete: packages+${summary.packagesCreated}(reused ${summary.packagesReused}), companies+${summary.companiesCreated}(reused ${summary.companiesReused}), users+${summary.usersCreated}(reused ${summary.usersReused}), skills+${summary.skillsCreated}(reused ${summary.skillsReused}), jobs+${summary.jobsCreated}(reused ${summary.jobsReused}), onlineCvs+${summary.onlineCvsCreated}(reused ${summary.onlineCvsReused}), careerProfiles+${summary.careerProfilesCreated}(reused ${summary.careerProfilesReused}), outbox+${summary.outboxQueued}.\n`,
     );
 
     try {

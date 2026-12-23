@@ -1,5 +1,6 @@
 import { EntityManager } from 'typeorm';
 import {
+  SEED_CAREER_PROFILES,
   SEED_COMPANIES,
   SEED_JOBS,
   SEED_ONLINE_CVS,
@@ -18,8 +19,12 @@ import { User, PremiumPlan } from '../../src/users/entities/user.entity';
 import { Skill } from '../../src/skills/entities/skill.entity';
 import { Job } from '../../src/jobs/entities/job.entity';
 import { OnlineCV } from '../../src/online-cvs/entities/online-cv.entity';
+import { CandidateCareerProfile } from '../../src/candidate-career-profile/entities/candidate-career-profile.entity';
 import { JobIndexOutbox } from '../../src/job-indexing/entities/job-index-outbox.entity';
 import { Role } from '../../src/decorator/customize';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { UpdateCandidateCareerProfileDto } from '../../src/candidate-career-profile/dto/update-candidate-career-profile.dto';
 
 function norm(value: unknown): string {
   return String(value ?? '').trim().toLowerCase();
@@ -33,6 +38,7 @@ function createInMemoryManager() {
     [Skill, []],
     [Job, []],
     [OnlineCV, []],
+    [CandidateCareerProfile, []],
     [JobIndexOutbox, []],
   ]);
 
@@ -222,6 +228,96 @@ describe('seed-production dataset & idempotency', () => {
     expect(SEED_ONLINE_CVS.some((cv) => cv.templateType === 'template2')).toBe(
       true,
     );
+
+    expect(SEED_CAREER_PROFILES).toHaveLength(1);
+    const pro1Profile = SEED_CAREER_PROFILES[0];
+    expect(pro1Profile.userId).toBe('10000000-0000-4000-8000-000000000031');
+    expect(pro1Profile.contact.link).toMatch(/^https:\/\//);
+    for (const exp of pro1Profile.experience) {
+      expect(exp.startDate).toMatch(/^\d{4}-\d{2}$/);
+      if (exp.endDate !== null) expect(exp.endDate).toMatch(/^\d{4}-\d{2}$/);
+    }
+    for (const edu of pro1Profile.education) {
+      expect(edu.startDate).toMatch(/^\d{4}-\d{2}$/);
+      if (edu.endDate !== null) expect(edu.endDate).toMatch(/^\d{4}-\d{2}$/);
+    }
+    for (const proj of pro1Profile.projects) {
+      expect(proj.startDate).toMatch(/^\d{4}-\d{2}$/);
+      if (proj.endDate !== null) expect(proj.endDate).toMatch(/^\d{4}-\d{2}$/);
+      expect(proj.technologies.length).toBeGreaterThan(0);
+    }
+    for (const cert of pro1Profile.certificates) {
+      if (cert.date !== null) expect(cert.date).toMatch(/^\d{4}-\d{2}$/);
+    }
+    for (const act of pro1Profile.activities) {
+      expect(act.startDate).toMatch(/^\d{4}-\d{2}$/);
+      if (act.endDate !== null) expect(act.endDate).toMatch(/^\d{4}-\d{2}$/);
+    }
+    for (const award of pro1Profile.awards) {
+      if (award.date !== null) expect(award.date).toMatch(/^\d{4}-\d{2}$/);
+    }
+  });
+
+  it('produces valid career profile DTO payloads compatible with UI inputs', async () => {
+    const profileSpec = SEED_CAREER_PROFILES[0];
+    const dto = plainToInstance(UpdateCandidateCareerProfileDto, {
+      contentVersion: 0,
+      fullName: profileSpec.contact.fullName,
+      email: 'candidate.pro1@talentpulse.vn',
+      phone: profileSpec.contact.phone ?? undefined,
+      link: profileSpec.contact.link ?? undefined,
+      address: profileSpec.contact.address ?? undefined,
+      headline: profileSpec.headline,
+      careerObjective: profileSpec.objective,
+      experience: profileSpec.experience.map((e) => ({
+        companyName: e.companyName ?? undefined,
+        position: e.position ?? undefined,
+        startDate: e.startDate ?? undefined,
+        endDate: e.endDate ?? undefined,
+        description: e.description ?? undefined,
+      })),
+      education: profileSpec.education.map((e) => ({
+        schoolName: e.schoolName ?? undefined,
+        degree: e.degree ?? undefined,
+        major: e.major ?? undefined,
+        startDate: e.startDate ?? undefined,
+        endDate: e.endDate ?? undefined,
+        description: e.description ?? undefined,
+      })),
+      projects: profileSpec.projects.map((p) => ({
+        projectName: p.projectName ?? undefined,
+        role: p.role ?? undefined,
+        startDate: p.startDate ?? undefined,
+        endDate: p.endDate ?? undefined,
+        description: p.description ?? undefined,
+        technologies: p.technologies.join(', '),
+      })),
+      certificates: profileSpec.certificates.map((c) => ({
+        name: c.name ?? undefined,
+        issuer: c.issuer ?? undefined,
+        date: c.date ?? undefined,
+        credentialUrl: c.credentialUrl ?? undefined,
+      })),
+      skills: profileSpec.skills.map((s) => ({
+        name: s.name ?? undefined,
+        level: s.level ?? undefined,
+        description: s.description ?? undefined,
+      })),
+      activities: profileSpec.activities.map((a) => ({
+        organizationName: a.organizationName ?? undefined,
+        position: a.position ?? undefined,
+        startDate: a.startDate ?? undefined,
+        endDate: a.endDate ?? undefined,
+        description: a.description ?? undefined,
+      })),
+      awards: profileSpec.awards.map((a) => ({
+        name: a.name ?? undefined,
+        issuer: a.issuer ?? undefined,
+        date: a.date ?? undefined,
+        description: a.description ?? undefined,
+      })),
+    });
+    expect(await validate(dto)).toHaveLength(0);
   });
 
   it('formats job descriptions using all required Vietnamese sections', () => {
@@ -290,12 +386,15 @@ describe('seed-production dataset & idempotency', () => {
     expect(first.skillsCreated).toBe(SEED_SKILLS.length);
     expect(first.jobsCreated).toBe(1040);
     expect(first.onlineCvsCreated).toBe(24);
+    expect(first.careerProfilesCreated).toBe(1);
     expect(first.outboxQueued).toBe(1040);
 
     const admin = stores.get(User)![0];
     admin.password = 'custom-existing-hash';
     const company0 = stores.get(Company)![0];
     company0.description = 'Edited by operator';
+    const profile0 = stores.get(CandidateCareerProfile)![0];
+    profile0.headline = 'Edited by candidate';
 
     const second = await seedProductionDatabase(manager, {
       adminPassword: 'NewAdminPassword!2',
@@ -316,10 +415,17 @@ describe('seed-production dataset & idempotency', () => {
     expect(second.jobsReused).toBe(1040);
     expect(second.onlineCvsCreated).toBe(0);
     expect(second.onlineCvsReused).toBe(24);
+    expect(second.careerProfilesCreated).toBe(0);
+    expect(second.careerProfilesReused).toBe(1);
     expect(second.outboxQueued).toBe(0);
 
     expect(stores.get(User)![0].password).toBe('custom-existing-hash');
     expect(stores.get(Company)![0].description).toBe('Edited by operator');
+    expect(stores.get(CandidateCareerProfile)![0].headline).toBe(
+      'Edited by candidate',
+    );
+    expect(profile0.userId).toBe('10000000-0000-4000-8000-000000000031');
+    expect(profile0.contact.email).toBe('candidate.pro1@talentpulse.vn');
   });
 
   it('reuses existing prod records matched by natural keys with different UUIDs/codes', async () => {
@@ -388,6 +494,12 @@ describe('seed-production dataset & idempotency', () => {
       isPrimary: true,
       isDeleted: false,
     });
+    stores.get(CandidateCareerProfile)!.push({
+      _id: 'prod-profile-pro1',
+      userId: 'prod-cand-pro1',
+      headline: 'Hồ sơ hiện có trên prod',
+      contentVersion: 2,
+    });
 
     // Existing job under reused prod Viettel company with matching normalized title
     stores.get(Job)!.push({
@@ -421,6 +533,8 @@ describe('seed-production dataset & idempotency', () => {
     expect(summary.skillsCreated).toBe(SEED_SKILLS.length - 2);
     expect(summary.jobsReused).toBe(1);
     expect(summary.jobsCreated).toBe(1039);
+    expect(summary.careerProfilesReused).toBe(1);
+    expect(summary.careerProfilesCreated).toBe(0);
 
     // HR Viettel account should link to the reused prod package and reused prod company
     const hrViettel = stores
@@ -439,5 +553,11 @@ describe('seed-production dataset & idempotency', () => {
       .find((cv) => cv._id === '40000000-0000-4000-8000-000000000001');
     expect(seededCvForPro1.userId).toBe('prod-cand-pro1');
     expect(seededCvForPro1.isPrimary).toBe(false);
+
+    // Existing prod career profile for prod-cand-pro1 must stay intact
+    const existingProfile = stores
+      .get(CandidateCareerProfile)!
+      .find((p) => p._id === 'prod-profile-pro1');
+    expect(existingProfile.headline).toBe('Hồ sơ hiện có trên prod');
   });
 });
