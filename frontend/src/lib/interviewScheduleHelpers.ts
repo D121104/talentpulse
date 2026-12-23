@@ -257,3 +257,103 @@ export function findBusyInterviewersInWindow(
 
   return busyReasonByHrId;
 }
+
+export function getRoundCandidateUserId(round: InterviewRoundItem): string | null {
+  if (round.application?.user?._id) {
+    return round.application.user._id;
+  }
+  const candidateParticipant = (round.participants || []).find(
+    (p) => !p.isDeleted && p.role === 'CANDIDATE',
+  );
+  return candidateParticipant?.userId || null;
+}
+
+export function findCandidateConflictInWindow(
+  rounds: InterviewRoundItem[],
+  target: { applicationId?: string; candidateUserId?: string },
+  start: Date,
+  end: Date,
+  excludeRoundId?: string,
+): { round: InterviewRoundItem; reason: string } | null {
+  if (
+    (!target.applicationId && !target.candidateUserId) ||
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    end <= start
+  ) {
+    return null;
+  }
+
+  for (const round of rounds) {
+    if (excludeRoundId && round._id === excludeRoundId) continue;
+    if (!ACTIVE_INTERVIEW_STATUSES.has(round.status)) continue;
+
+    const rStart = new Date(round.scheduledAt);
+    const rEnd = new Date(round.scheduledEndAt);
+    if (Number.isNaN(rStart.getTime()) || Number.isNaN(rEnd.getTime())) continue;
+
+    if (rStart < end && rEnd > start) {
+      const matchesApp = Boolean(
+        target.applicationId && round.applicationId === target.applicationId,
+      );
+      const matchesUser = Boolean(
+        target.candidateUserId &&
+          getRoundCandidateUserId(round) === target.candidateUserId,
+      );
+      if (matchesApp || matchesUser) {
+        const jobTitle = round.application?.job?.name
+          ? ` (${round.application.job.name})`
+          : '';
+        return {
+          round,
+          reason: `Ứng viên đã có lịch "${round.title}"${jobTitle} lúc ${toLocalTimeInputValue(rStart)}–${toLocalTimeInputValue(rEnd)}.`,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+export function validateScheduleWindowClient(
+  start: Date,
+  end: Date,
+  now: Date = new Date(),
+): string | null {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+    return 'Thời gian phỏng vấn không hợp lệ';
+  }
+  if (start.getTime() < now.getTime() - 5 * 60 * 1000) {
+    return 'Thời gian bắt đầu phỏng vấn không được nằm trong quá khứ';
+  }
+  if (start.getTime() > now.getTime() + 365 * 24 * 60 * 60 * 1000) {
+    return 'Không thể đặt lịch phỏng vấn quá 365 ngày kể từ hiện tại';
+  }
+  if (end <= start) {
+    return 'Thời gian kết thúc phải diễn ra sau thời gian bắt đầu (không hỗ trợ lịch vắt qua nửa đêm trong cùng 1 ngày)';
+  }
+  const durationMs = end.getTime() - start.getTime();
+  if (durationMs < 60 * 60 * 1000) {
+    return 'Thời lượng mỗi buổi phỏng vấn tối thiểu là 1 giờ (60 phút)';
+  }
+  if (durationMs > 8 * 60 * 60 * 1000) {
+    return 'Thời lượng mỗi buổi phỏng vấn tối đa là 8 giờ (480 phút)';
+  }
+  return null;
+}
+
+export function mergeRoundsById(
+  primary: InterviewRoundItem[],
+  secondary: InterviewRoundItem[],
+): InterviewRoundItem[] {
+  const byId = new Map<string, InterviewRoundItem>();
+  for (const r of primary) {
+    byId.set(r._id, r);
+  }
+  for (const r of secondary) {
+    if (!byId.has(r._id)) {
+      byId.set(r._id, r);
+    }
+  }
+  return Array.from(byId.values());
+}

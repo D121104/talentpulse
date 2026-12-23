@@ -10,7 +10,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Between, In, LessThan, MoreThan, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { randomUUID } from 'crypto';
 import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
@@ -37,6 +37,7 @@ import {
   Application,
   ApplicationStatus,
 } from 'src/applications/entities/application.entity';
+import { ApplicationStateMachine } from 'src/applications/application-state-machine';
 import { ApplicationsService } from 'src/applications/applications.service';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { NotificationsGateway } from 'src/notifications/notifications.gateway';
@@ -54,11 +55,28 @@ import {
   NotificationType,
 } from 'src/notifications/entities/notification.entity';
 import { UsersService } from 'src/users/users.service';
+import { User } from 'src/users/entities/user.entity';
 import { InterviewRoomGateway } from './interview-room.gateway';
 import {
   DEFAULT_STUN_ICE_SERVERS,
   WebRtcIceService,
 } from './webrtc-ice.service';
+
+const ACTIVE_INTERVIEW_SLOT_STATUSES = [
+  InterviewRoundStatus.PENDING_CONFIRMATION,
+  InterviewRoundStatus.CONFIRMED,
+  InterviewRoundStatus.IN_PROGRESS,
+  InterviewRoundStatus.RESCHEDULED,
+];
+
+const CROSS_COMPANY_CANDIDATE_BUSY_STATUSES = [
+  InterviewRoundStatus.CONFIRMED,
+  InterviewRoundStatus.IN_PROGRESS,
+];
+
+const MIN_INTERVIEW_DURATION_MS = 60 * 60 * 1000;
+const MAX_INTERVIEW_DURATION_MS = 8 * 60 * 60 * 1000;
+const MAX_ADVANCE_SCHEDULE_MS = 365 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class InterviewsService {
@@ -92,6 +110,13 @@ export class InterviewsService {
 
     @Optional()
     private readonly webrtcIceService?: WebRtcIceService,
+
+    @Optional()
+    @InjectRepository(User)
+    private readonly userRepo?: Repository<User>,
+
+    @Optional()
+    private readonly dataSource?: DataSource,
   ) {}
 
   // 1. Create a new interview round
@@ -115,23 +140,22 @@ export class InterviewsService {
       }
     }
 
+    this.assertApplicationSchedulable(application);
+
+    if (
+      Array.isArray(createDto.interviewerIds) &&
+      createDto.interviewerIds.length === 0
+    ) {
+      throw new BadRequestException('Cần chọn ít nhất 1 người phỏng vấn.');
+    }
+
     const effectiveInterviewerIds =
       createDto.interviewerIds && createDto.interviewerIds.length > 0
         ? Array.from(new Set(createDto.interviewerIds.filter(Boolean)))
         : [user._id];
 
-    // Validate times & candidate/interviewer overlap via shared helper
     const start = new Date(createDto.scheduledAt);
     const end = new Date(createDto.scheduledEndAt);
-    const durationMinutes = await this.validateTimeSlotAndOverlap(
-      application.companyId,
-      start,
-      end,
-      {
-        applicationId: application._id,
-        interviewerIds: effectiveInterviewerIds,
-      },
-    );
 
     // Generate unique roomId (required NOT NULL unique column) and resolve online/offline links
     const roomId = `room-${randomUUID().replace(/-/g, '').slice(0, 12)}`;
@@ -144,52 +168,91 @@ export class InterviewsService {
       meetingLinkInput: createDto.meetingLink,
     });
 
-    // Create Round record
-    const round = this.roundRepo.create({
-      applicationId: application._id,
-      companyId: application.companyId,
-      title: createDto.title,
-      roundNumber: createDto.roundNumber || 1,
-      roundType: createDto.roundType || InterviewRoundType.TECHNICAL,
-      status: InterviewRoundStatus.PENDING_CONFIRMATION,
-      scheduledAt: start,
-      scheduledEndAt: end,
-      durationMinutes,
-      roomId,
-      meetingLink: modeFields.meetingLink as any,
-      location: modeFields.location,
-      isOnline: modeFields.isOnline,
-      notes: createDto.notes,
-      result: InterviewResult.PENDING,
-      createdBy: {
-        _id: user._id,
-        email: user.email,
+    const lockKeys = [
+      `interview_app:${application._id}`,
+      ...(application.userId ? [`interview_cand:${application.userId}`] : []),
+      ...effectiveInterviewerIds.map((hrId) => `interview_hr:${hrId}`),
+    ];
+
+    const savedRound = await this.runWithScheduleLocks(
+      lockKeys,
+      async (manager) => {
+        await this.validateInterviewerUsers(
+          application.companyId,
+          effectiveInterviewerIds,
+          manager,
+        );
+
+        // Validate times & candidate/interviewer overlap atomically under advisory locks
+        const durationMinutes = await this.validateTimeSlotAndOverlap(
+          application.companyId,
+          start,
+          end,
+          {
+            applicationId: application._id,
+            candidateUserId: application.userId,
+            interviewerIds: effectiveInterviewerIds,
+          },
+          manager,
+        );
+
+        const roundRepoTx = manager
+          ? manager.getRepository(InterviewRound)
+          : this.roundRepo;
+        const participantRepoTx = manager
+          ? manager.getRepository(InterviewParticipant)
+          : this.participantRepo;
+
+        const round = roundRepoTx.create({
+          applicationId: application._id,
+          companyId: application.companyId,
+          title: createDto.title.trim(),
+          roundNumber: createDto.roundNumber || 1,
+          roundType: createDto.roundType || InterviewRoundType.TECHNICAL,
+          status: InterviewRoundStatus.PENDING_CONFIRMATION,
+          scheduledAt: start,
+          scheduledEndAt: end,
+          durationMinutes,
+          roomId,
+          meetingLink: modeFields.meetingLink as any,
+          location: modeFields.location,
+          isOnline: modeFields.isOnline,
+          notes: createDto.notes,
+          result: InterviewResult.PENDING,
+          createdBy: {
+            _id: user._id,
+            email: user.email,
+          },
+          updatedBy: {
+            _id: user._id,
+            email: user.email,
+          },
+        });
+
+        const persistedRound = await roundRepoTx.save(round);
+
+        // Add Candidate Participant
+        const candidateParticipant = participantRepoTx.create({
+          roundId: persistedRound._id,
+          userId: application.userId,
+          role: ParticipantRole.CANDIDATE,
+        });
+        await participantRepoTx.save(candidateParticipant);
+
+        // Add Assigned Interviewers
+        for (const interviewerId of effectiveInterviewerIds) {
+          const participant = participantRepoTx.create({
+            roundId: persistedRound._id,
+            userId: interviewerId,
+            role: ParticipantRole.INTERVIEWER,
+          });
+          await participantRepoTx.save(participant);
+        }
+
+        return persistedRound;
       },
-      updatedBy: {
-        _id: user._id,
-        email: user.email,
-      },
-    });
-
-    const savedRound = await this.roundRepo.save(round);
-
-    // Add Candidate Participant
-    const candidateParticipant = this.participantRepo.create({
-      roundId: savedRound._id,
-      userId: application.userId,
-      role: ParticipantRole.CANDIDATE,
-    });
-    await this.participantRepo.save(candidateParticipant);
-
-    // Add Assigned Interviewers
-    for (const interviewerId of effectiveInterviewerIds) {
-      const participant = this.participantRepo.create({
-        roundId: savedRound._id,
-        userId: interviewerId,
-        role: ParticipantRole.INTERVIEWER,
-      });
-      await this.participantRepo.save(participant);
-    }
+    );
+    const durationMinutes = savedRound.durationMinutes;
 
     // Move application through REVIEWING -> INTERVIEWING cleanly per state machine
     if (application.status === ApplicationStatus.PENDING) {
@@ -359,26 +422,100 @@ export class InterviewsService {
     }
 
     const isConfirm = confirmDto.action === 'CONFIRM';
-    round.status = isConfirm
-      ? InterviewRoundStatus.CONFIRMED
-      : InterviewRoundStatus.DECLINED;
+    const candidateUserId = round.application?.userId || user._id;
 
-    if (isConfirm) {
-      round.confirmedAt = new Date();
-    } else {
-      round.declinedAt = new Date();
+    if (
+      isConfirm &&
+      round.scheduledEndAt &&
+      new Date(round.scheduledEndAt).getTime() < Date.now()
+    ) {
+      throw new BadRequestException(
+        'Khung giờ phỏng vấn này đã qua, vui lòng liên hệ nhà tuyển dụng để đổi lịch mới.',
+      );
     }
 
-    if (confirmDto.feedback) {
-      round.candidateFeedback = confirmDto.feedback;
-    }
+    const savedRound = await this.runWithScheduleLocks(
+      isConfirm ? [`interview_cand:${candidateUserId}`] : [],
+      async (manager) => {
+        const roundRepoTx = manager
+          ? manager.getRepository(InterviewRound)
+          : this.roundRepo;
+        const targetRound = manager
+          ? await roundRepoTx.findOne({
+              where: { _id: id, isDeleted: false },
+              relations: ['application', 'company', 'participants'],
+            })
+          : round;
 
-    round.updatedBy = {
-      _id: user._id,
-      email: user.email,
-    };
+        if (!targetRound) {
+          throw new NotFoundException('Lịch phỏng vấn không tồn tại');
+        }
 
-    await this.roundRepo.save(round);
+        if (
+          targetRound.status !== InterviewRoundStatus.PENDING_CONFIRMATION &&
+          targetRound.status !== InterviewRoundStatus.RESCHEDULED
+        ) {
+          throw new BadRequestException(
+            `Lịch phỏng vấn này hiện ở trạng thái ${targetRound.status}, không thể thay đổi xác nhận.`,
+          );
+        }
+
+        if (isConfirm && targetRound.scheduledAt && targetRound.scheduledEndAt) {
+          const confirmConflict = await roundRepoTx
+            .createQueryBuilder('round')
+            .leftJoinAndSelect('round.application', 'conflictApp')
+            .where('round.isDeleted = false')
+            .andWhere('round._id != :excludeRoundId', {
+              excludeRoundId: targetRound._id,
+            })
+            .andWhere('round.status IN (:...confirmedStatuses)', {
+              confirmedStatuses: CROSS_COMPANY_CANDIDATE_BUSY_STATUSES,
+            })
+            .andWhere('round.scheduledAt < :end', {
+              end: new Date(targetRound.scheduledEndAt),
+            })
+            .andWhere('round.scheduledEndAt > :start', {
+              start: new Date(targetRound.scheduledAt),
+            })
+            .andWhere('conflictApp.userId = :candidateUserId', {
+              candidateUserId,
+            })
+            .orderBy('round.scheduledAt', 'ASC')
+            .getOne();
+
+          if (confirmConflict) {
+            const windowLabel = formatVietnamWindowLabel(
+              confirmConflict.scheduledAt,
+              confirmConflict.scheduledEndAt,
+            );
+            throw new BadRequestException(
+              `Bạn đã xác nhận lịch phỏng vấn "${confirmConflict.title}" trong khung giờ ${windowLabel}, không thể xác nhận trùng khung giờ này.`,
+            );
+          }
+        }
+
+        targetRound.status = isConfirm
+          ? InterviewRoundStatus.CONFIRMED
+          : InterviewRoundStatus.DECLINED;
+
+        if (isConfirm) {
+          targetRound.confirmedAt = new Date();
+        } else {
+          targetRound.declinedAt = new Date();
+        }
+
+        if (confirmDto.feedback) {
+          targetRound.candidateFeedback = confirmDto.feedback;
+        }
+
+        targetRound.updatedBy = {
+          _id: user._id,
+          email: user.email,
+        };
+
+        return roundRepoTx.save(targetRound);
+      },
+    );
 
     // Notify HR of candidate confirmation or decline
     const updatedRound = await this.findOne(id, user);
@@ -415,8 +552,8 @@ export class InterviewsService {
           targetType: NotificationTargetType.INTERVIEW,
           targetId: round._id,
           data: {
-            roundId: round._id,
-            status: round.status,
+            roundId: savedRound._id,
+            status: savedRound.status,
             action: confirmDto.action,
           },
         });
@@ -606,7 +743,15 @@ export class InterviewsService {
       });
     }
 
-    if (updateDto.title !== undefined) round.title = updateDto.title;
+    if (updateDto.title !== undefined) {
+      const trimmedTitle = updateDto.title.trim();
+      if (!trimmedTitle) {
+        throw new BadRequestException(
+          'Tiêu đề vòng phỏng vấn không được để trống.',
+        );
+      }
+      round.title = trimmedTitle;
+    }
     if (updateDto.roundType !== undefined)
       round.roundType = updateDto.roundType;
     if (updateDto.status !== undefined) {
@@ -655,17 +800,61 @@ export class InterviewsService {
       email: user.email,
     };
 
-    await this.roundRepo.save(round);
-    if (
-      Array.isArray(updateDto.interviewerIds) &&
-      updateDto.interviewerIds.length > 0
-    ) {
-      await this.syncInterviewerParticipants(
-        round._id,
-        round.participants,
-        updateDto.interviewerIds,
+    let nextInterviewerIds: string[] | null = null;
+    if (updateDto.interviewerIds !== undefined) {
+      nextInterviewerIds = Array.from(
+        new Set(updateDto.interviewerIds.filter(Boolean)),
       );
+      if (nextInterviewerIds.length === 0) {
+        throw new BadRequestException('Cần chọn ít nhất 1 người phỏng vấn.');
+      }
     }
+
+    const shouldCheckInterviewerOverlap =
+      Boolean(nextInterviewerIds && nextInterviewerIds.length > 0) &&
+      ACTIVE_INTERVIEW_SLOT_STATUSES.includes(round.status);
+
+    const lockKeys = nextInterviewerIds
+      ? nextInterviewerIds.map((hrId) => `interview_hr:${hrId}`)
+      : [];
+
+    await this.runWithScheduleLocks(lockKeys, async (manager) => {
+      if (nextInterviewerIds) {
+        await this.validateInterviewerUsers(
+          round.companyId,
+          nextInterviewerIds,
+          manager,
+        );
+      }
+
+      if (shouldCheckInterviewerOverlap && nextInterviewerIds) {
+        await this.validateTimeSlotAndOverlap(
+          round.companyId,
+          new Date(round.scheduledAt),
+          new Date(round.scheduledEndAt),
+          {
+            excludeRoundId: round._id,
+            interviewerIds: nextInterviewerIds,
+            checkPastStartTime: false,
+          },
+          manager,
+        );
+      }
+
+      const roundRepoTx = manager
+        ? manager.getRepository(InterviewRound)
+        : this.roundRepo;
+      await roundRepoTx.save(round);
+
+      if (nextInterviewerIds) {
+        await this.syncInterviewerParticipants(
+          round._id,
+          round.participants,
+          nextInterviewerIds,
+          manager,
+        );
+      }
+    });
     const updatedRound = await this.findOne(id, user);
     await this.emitInterviewRealtimeEvent(
       round.companyId,
@@ -730,6 +919,23 @@ export class InterviewsService {
       );
     }
 
+    if (
+      round.application &&
+      (round.application.status === ApplicationStatus.WITHDRAWN ||
+        round.application.status === ApplicationStatus.REJECTED)
+    ) {
+      throw new BadRequestException(
+        'Hồ sơ ứng tuyển đã đóng (rút đơn hoặc từ chối), không thể đổi lịch phỏng vấn.',
+      );
+    }
+
+    if (
+      Array.isArray(updateDto.interviewerIds) &&
+      updateDto.interviewerIds.length === 0
+    ) {
+      throw new BadRequestException('Cần chọn ít nhất 1 người phỏng vấn.');
+    }
+
     const requestedInterviewers =
       Array.isArray(updateDto.interviewerIds) &&
       updateDto.interviewerIds.length > 0
@@ -746,18 +952,16 @@ export class InterviewsService {
 
     const start = new Date(updateDto.scheduledAt ?? round.scheduledAt);
     const end = new Date(updateDto.scheduledEndAt ?? round.scheduledEndAt);
-    const durationMinutes = await this.validateTimeSlotAndOverlap(
-      round.companyId,
-      start,
-      end,
-      {
-        excludeRoundId: round._id,
-        applicationId: round.applicationId,
-        interviewerIds: effectiveInterviewerIds,
-      },
-    );
 
-    if (updateDto.title !== undefined) round.title = updateDto.title;
+    if (updateDto.title !== undefined) {
+      const trimmedTitle = updateDto.title.trim();
+      if (!trimmedTitle) {
+        throw new BadRequestException(
+          'Tiêu đề vòng phỏng vấn không được để trống.',
+        );
+      }
+      round.title = trimmedTitle;
+    }
     if (updateDto.roundType !== undefined)
       round.roundType = updateDto.roundType;
     if (updateDto.notes !== undefined) round.notes = updateDto.notes;
@@ -776,41 +980,76 @@ export class InterviewsService {
       previousMeetingLink: round.meetingLink,
     });
 
-    round.roomId = nextRoomId;
-    round.isOnline = modeFields.isOnline;
-    round.location = modeFields.location;
-    round.meetingLink = modeFields.meetingLink as any;
+    const lockKeys = [
+      `interview_app:${round.applicationId}`,
+      ...(round.application?.userId
+        ? [`interview_cand:${round.application.userId}`]
+        : []),
+      ...effectiveInterviewerIds.map((hrId) => `interview_hr:${hrId}`),
+    ];
 
-    round.scheduledAt = start;
-    round.scheduledEndAt = end;
-    round.durationMinutes = durationMinutes;
-
-    // Reset back to waiting for candidate confirmation
-    round.status = InterviewRoundStatus.PENDING_CONFIRMATION;
-    round.confirmedAt = null as any;
-    round.declinedAt = null as any;
-    round.startedAt = null as any;
-    round.endedAt = null as any;
-    round.inviteSentAt = null as any;
-    round.candidateFeedback = null as any;
-    round.result = InterviewResult.PENDING;
-
-    round.updatedBy = {
-      _id: user._id,
-      email: user.email,
-    };
-
-    await this.roundRepo.save(round);
-    if (
-      Array.isArray(updateDto.interviewerIds) &&
-      updateDto.interviewerIds.length > 0
-    ) {
-      await this.syncInterviewerParticipants(
-        round._id,
-        round.participants,
-        updateDto.interviewerIds,
+    await this.runWithScheduleLocks(lockKeys, async (manager) => {
+      await this.validateInterviewerUsers(
+        round.companyId,
+        effectiveInterviewerIds,
+        manager,
       );
-    }
+
+      const durationMinutes = await this.validateTimeSlotAndOverlap(
+        round.companyId,
+        start,
+        end,
+        {
+          excludeRoundId: round._id,
+          applicationId: round.applicationId,
+          candidateUserId: round.application?.userId,
+          interviewerIds: effectiveInterviewerIds,
+        },
+        manager,
+      );
+
+      round.roomId = nextRoomId;
+      round.isOnline = modeFields.isOnline;
+      round.location = modeFields.location;
+      round.meetingLink = modeFields.meetingLink as any;
+
+      round.scheduledAt = start;
+      round.scheduledEndAt = end;
+      round.durationMinutes = durationMinutes;
+
+      // Reset back to waiting for candidate confirmation
+      round.status = InterviewRoundStatus.PENDING_CONFIRMATION;
+      round.confirmedAt = null as any;
+      round.declinedAt = null as any;
+      round.startedAt = null as any;
+      round.endedAt = null as any;
+      round.inviteSentAt = null as any;
+      round.candidateFeedback = null as any;
+      round.result = InterviewResult.PENDING;
+
+      round.updatedBy = {
+        _id: user._id,
+        email: user.email,
+      };
+
+      const roundRepoTx = manager
+        ? manager.getRepository(InterviewRound)
+        : this.roundRepo;
+      await roundRepoTx.save(round);
+
+      if (
+        Array.isArray(updateDto.interviewerIds) &&
+        updateDto.interviewerIds.length > 0
+      ) {
+        await this.syncInterviewerParticipants(
+          round._id,
+          round.participants,
+          effectiveInterviewerIds,
+          manager,
+        );
+      }
+    });
+    const durationMinutes = round.durationMinutes;
     const updatedRound = await this.findOne(id, user);
 
     const formattedWindow = formatVietnamWindowLabel(start, end);
@@ -1028,13 +1267,100 @@ export class InterviewsService {
     return `Trực tiếp tại ${this.escapeHtml(round.location || 'Văn phòng công ty')}`;
   }
 
+  private assertApplicationSchedulable(application: Application): void {
+    if (!ApplicationStateMachine.isTerminal(application.status)) {
+      return;
+    }
+    if (application.status === ApplicationStatus.WITHDRAWN) {
+      throw new BadRequestException(
+        'Ứng viên đã rút đơn ứng tuyển, không thể lên lịch phỏng vấn.',
+      );
+    }
+    if (application.status === ApplicationStatus.REJECTED) {
+      throw new BadRequestException(
+        'Đơn ứng tuyển đã ở trạng thái từ chối, không thể lên lịch phỏng vấn.',
+      );
+    }
+    throw new BadRequestException(
+      'Hồ sơ ứng tuyển đã hoàn tất đánh giá, không thể tạo thêm lịch phỏng vấn.',
+    );
+  }
+
+  /**
+   * Serializes concurrent scheduling operations on shared entities using
+   * lexicographically sorted PostgreSQL transaction advisory locks.
+   */
+  private async runWithScheduleLocks<T>(
+    lockKeys: string[],
+    work: (manager?: EntityManager) => Promise<T>,
+  ): Promise<T> {
+    const sortedKeys = Array.from(new Set(lockKeys.filter(Boolean))).sort();
+    if (!this.dataSource || typeof this.dataSource.transaction !== 'function') {
+      return work(undefined);
+    }
+    return this.dataSource.transaction(async (manager) => {
+      for (const key of sortedKeys) {
+        await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+          key,
+        ]);
+      }
+      return work(manager);
+    });
+  }
+
+  private async validateInterviewerUsers(
+    companyId: string,
+    interviewerIds: string[],
+    manager?: EntityManager,
+  ): Promise<void> {
+    const userRepo = manager ? manager.getRepository(User) : this.userRepo;
+    if (!userRepo || interviewerIds.length === 0) return;
+
+    const users = await userRepo.find({
+      where: { _id: In(interviewerIds), isDeleted: false },
+    });
+    const userMap = new Map(users.map((u) => [u._id, u]));
+
+    for (const id of interviewerIds) {
+      const targetUser = userMap.get(id);
+      if (!targetUser) {
+        throw new BadRequestException(
+          'Một hoặc nhiều người phỏng vấn được chọn không tồn tại.',
+        );
+      }
+      if (targetUser.isLocked) {
+        throw new BadRequestException(
+          `Tài khoản người phỏng vấn "${targetUser.name || targetUser.email}" đang bị khóa.`,
+        );
+      }
+      if (targetUser.role !== Role.HR && targetUser.role !== Role.ADMIN) {
+        throw new BadRequestException(
+          `Người dùng "${targetUser.name || targetUser.email}" không có quyền người phỏng vấn.`,
+        );
+      }
+      if (
+        targetUser.role === Role.HR &&
+        targetUser.company?._id !== companyId
+      ) {
+        throw new BadRequestException(
+          `Người phỏng vấn "${targetUser.name || targetUser.email}" không thuộc công ty đang tuyển dụng.`,
+        );
+      }
+    }
+  }
+
   private async syncInterviewerParticipants(
     roundId: string,
     existingParticipants: InterviewParticipant[] | undefined,
     nextInterviewerIds: string[],
+    manager?: EntityManager,
   ): Promise<void> {
     const uniqueIds = Array.from(new Set(nextInterviewerIds.filter(Boolean)));
     if (uniqueIds.length === 0) return;
+
+    const participantRepoTx = manager
+      ? manager.getRepository(InterviewParticipant)
+      : this.participantRepo;
 
     const existingInterviewers = (existingParticipants || []).filter(
       (p) => p.role === ParticipantRole.INTERVIEWER,
@@ -1044,22 +1370,22 @@ export class InterviewsService {
       const shouldKeep = uniqueIds.includes(existing.userId);
       if (shouldKeep && existing.isDeleted) {
         existing.isDeleted = false;
-        await this.participantRepo.save(existing);
+        await participantRepoTx.save(existing);
       } else if (!shouldKeep && !existing.isDeleted) {
         existing.isDeleted = true;
-        await this.participantRepo.save(existing);
+        await participantRepoTx.save(existing);
       }
     }
 
     const existingUserIds = new Set(existingInterviewers.map((p) => p.userId));
     for (const userId of uniqueIds) {
       if (!existingUserIds.has(userId)) {
-        const participant = this.participantRepo.create({
+        const participant = participantRepoTx.create({
           roundId,
           userId,
           role: ParticipantRole.INTERVIEWER,
         });
-        await this.participantRepo.save(participant);
+        await participantRepoTx.save(participant);
       }
     }
   }
@@ -1092,17 +1418,29 @@ export class InterviewsService {
     options?: {
       excludeRoundId?: string;
       applicationId?: string;
+      candidateUserId?: string;
       interviewerIds?: string[];
+      checkPastStartTime?: boolean;
     },
+    manager?: EntityManager,
   ): Promise<number> {
     if (isNaN(start.getTime()) || isNaN(end.getTime())) {
       throw new BadRequestException('Thời gian phỏng vấn không hợp lệ.');
     }
 
     const now = new Date();
-    if (start.getTime() < now.getTime() - 5 * 60 * 1000) {
+    if (
+      options?.checkPastStartTime !== false &&
+      start.getTime() < now.getTime() - 5 * 60 * 1000
+    ) {
       throw new BadRequestException(
         'Thời gian bắt đầu phỏng vấn không được nằm trong quá khứ.',
+      );
+    }
+
+    if (start.getTime() > now.getTime() + MAX_ADVANCE_SCHEDULE_MS) {
+      throw new BadRequestException(
+        'Không thể đặt lịch phỏng vấn quá 365 ngày kể từ hiện tại.',
       );
     }
 
@@ -1113,69 +1451,105 @@ export class InterviewsService {
     }
 
     const durationMs = end.getTime() - start.getTime();
-    const minMs = 60 * 60 * 1000;
-    if (durationMs < minMs) {
+    if (durationMs < MIN_INTERVIEW_DURATION_MS) {
       throw new BadRequestException(
         'Thời lượng buổi phỏng vấn tối thiểu là 1 giờ (60 phút).',
       );
     }
 
-    const qb = this.roundRepo
+    if (durationMs > MAX_INTERVIEW_DURATION_MS) {
+      throw new BadRequestException(
+        'Thời lượng buổi phỏng vấn tối đa là 8 giờ (480 phút).',
+      );
+    }
+
+    const roundRepoTx = manager
+      ? manager.getRepository(InterviewRound)
+      : this.roundRepo;
+
+    const qb = roundRepoTx
       .createQueryBuilder('round')
-      .where('round.companyId = :companyId', { companyId })
-      .andWhere('round.isDeleted = false')
-      .andWhere('round.status IN (:...activeStatuses)', {
-        activeStatuses: [
-          InterviewRoundStatus.PENDING_CONFIRMATION,
-          InterviewRoundStatus.CONFIRMED,
-          InterviewRoundStatus.IN_PROGRESS,
-          InterviewRoundStatus.RESCHEDULED,
-        ],
-      })
+      .leftJoinAndSelect('round.application', 'conflictApp')
+      .where('round.isDeleted = false')
       .andWhere('round.scheduledAt < :end', { end })
       .andWhere('round.scheduledEndAt > :start', { start });
 
     const applicationId = options?.applicationId;
+    const candidateUserId = options?.candidateUserId;
     const interviewerIds = Array.from(
       new Set((options?.interviewerIds || []).filter(Boolean)),
     );
 
-    if (applicationId || interviewerIds.length > 0) {
-      qb.andWhere(
-        `(
-          ${applicationId ? 'round.applicationId = :applicationId' : 'FALSE'}
-          OR ${
-            interviewerIds.length > 0
-              ? `(EXISTS (
-                  SELECT 1 FROM interview_participants ip
-                  WHERE ip."roundId" = round._id
-                    AND ip."isDeleted" = false
-                    AND ip.role IN (:...interviewerRoles)
-                    AND ip."userId" IN (:...interviewerIds)
-                ) OR (
-                  NOT EXISTS (
-                    SELECT 1 FROM interview_participants ip2
-                    WHERE ip2."roundId" = round._id
-                      AND ip2."isDeleted" = false
-                      AND ip2.role IN (:...interviewerRoles)
-                  ) AND round."createdBy"->>'_id' IN (:...interviewerIds)
-                ))`
-              : 'FALSE'
-          }
-        )`,
-        {
-          ...(applicationId ? { applicationId } : {}),
-          ...(interviewerIds.length > 0
-            ? {
-                interviewerIds,
-                interviewerRoles: [
-                  ParticipantRole.INTERVIEWER,
-                  ParticipantRole.OBSERVER,
-                ],
-              }
-            : {}),
-        },
-      );
+    const sameCompanyTargets: string[] = [];
+    if (applicationId) {
+      sameCompanyTargets.push('round.applicationId = :applicationId');
+    }
+    if (candidateUserId) {
+      sameCompanyTargets.push('conflictApp.userId = :candidateUserId');
+    }
+    if (interviewerIds.length > 0) {
+      sameCompanyTargets.push(`(EXISTS (
+        SELECT 1 FROM interview_participants ip
+        WHERE ip."roundId" = round._id
+          AND ip."isDeleted" = false
+          AND ip.role IN (:...interviewerRoles)
+          AND ip."userId" IN (:...interviewerIds)
+      ) OR (
+        NOT EXISTS (
+          SELECT 1 FROM interview_participants ip2
+          WHERE ip2."roundId" = round._id
+            AND ip2."isDeleted" = false
+            AND ip2.role IN (:...interviewerRoles)
+        ) AND round."createdBy"->>'_id' IN (:...interviewerIds)
+      ))`);
+    }
+
+    const sameCompanyClause = `(
+      round.companyId = :companyId
+      AND round.status IN (:...activeStatuses)${
+        sameCompanyTargets.length > 0
+          ? ` AND (${sameCompanyTargets.join(' OR ')})`
+          : ''
+      }
+    )`;
+
+    if (candidateUserId) {
+      const crossCompanyClause = `(
+        round.companyId != :companyId
+        AND round.status IN (:...crossCompanyStatuses)
+        AND conflictApp.userId = :candidateUserId
+      )`;
+      qb.andWhere(`(${sameCompanyClause} OR ${crossCompanyClause})`, {
+        companyId,
+        activeStatuses: ACTIVE_INTERVIEW_SLOT_STATUSES,
+        crossCompanyStatuses: CROSS_COMPANY_CANDIDATE_BUSY_STATUSES,
+        candidateUserId,
+        ...(applicationId ? { applicationId } : {}),
+        ...(interviewerIds.length > 0
+          ? {
+              interviewerIds,
+              interviewerRoles: [
+                ParticipantRole.INTERVIEWER,
+                ParticipantRole.OBSERVER,
+              ],
+            }
+          : {}),
+      });
+    } else {
+      qb.andWhere(sameCompanyClause, {
+        companyId,
+        activeStatuses: ACTIVE_INTERVIEW_SLOT_STATUSES,
+        ...(applicationId ? { applicationId } : {}),
+        ...(interviewerIds.length > 0
+          ? {
+              interviewerIds,
+              interviewerRoles: [
+                ParticipantRole.INTERVIEWER,
+                ParticipantRole.OBSERVER,
+              ],
+            }
+          : {}),
+      });
     }
 
     if (options?.excludeRoundId) {
@@ -1184,13 +1558,24 @@ export class InterviewsService {
       });
     }
 
+    qb.orderBy('round.scheduledAt', 'ASC');
+
     const overlapping = await qb.getOne();
     if (overlapping) {
       const windowLabel = formatVietnamWindowLabel(
         overlapping.scheduledAt,
         overlapping.scheduledEndAt,
       );
-      if (applicationId && overlapping.applicationId === applicationId) {
+      if (overlapping.companyId && overlapping.companyId !== companyId) {
+        throw new BadRequestException(
+          `Ứng viên đã có lịch phỏng vấn đã xác nhận với nhà tuyển dụng khác trong khung giờ ${windowLabel}. Vui lòng chọn khung giờ khác.`,
+        );
+      }
+      if (
+        (applicationId && overlapping.applicationId === applicationId) ||
+        (candidateUserId &&
+          overlapping.application?.userId === candidateUserId)
+      ) {
         throw new BadRequestException(
           `Ứng viên này đã có lịch phỏng vấn "${overlapping.title}" trong khung giờ ${windowLabel}.`,
         );
@@ -1260,13 +1645,13 @@ export class InterviewsService {
       .andWhere('round.isDeleted = false');
 
     if (startDate) {
-      qb.andWhere('round.scheduledAt >= :startDate', {
+      qb.andWhere('round.scheduledEndAt >= :startDate', {
         startDate: new Date(startDate),
       });
     }
 
     if (endDate) {
-      qb.andWhere('round.scheduledEndAt <= :endDate', {
+      qb.andWhere('round.scheduledAt <= :endDate', {
         endDate: new Date(endDate),
       });
     }

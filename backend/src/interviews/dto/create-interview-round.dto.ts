@@ -20,8 +20,12 @@ export class CreateInterviewRoundDto {
   @IsUUID('4', { message: 'applicationId phải là UUID hợp lệ' })
   applicationId: string;
 
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsNotEmpty({ message: 'Tiêu đề vòng phỏng vấn không được để trống' })
   @IsString({ message: 'Tiêu đề phải là chuỗi' })
+  @MaxLength(255, { message: 'Tiêu đề vòng phỏng vấn tối đa 255 ký tự' })
   title: string;
 
   @IsOptional()

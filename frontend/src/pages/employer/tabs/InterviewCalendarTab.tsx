@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import {
   Award,
   Calendar as CalendarIcon,
@@ -35,14 +35,18 @@ import {
   DEFAULT_ONLINE_EXTERNAL_LABEL,
   DEFAULT_ONLINE_INTERNAL_LABEL,
   findBusyInterviewersInWindow,
+  findCandidateConflictInWindow,
   formatInterviewerSummary,
   formatVietnamShortDateTime,
   getMondayOfWeek,
+  getRoundCandidateUserId,
   getRoundInterviewerIds,
   isDefaultOnlineLocationText,
   isExternalMeetingUrl,
+  mergeRoundsById,
   toLocalDateInputValue,
   toLocalTimeInputValue,
+  validateScheduleWindowClient,
 } from '../../../lib/interviewScheduleHelpers';
 import {
   DurationQuickBar,
@@ -97,6 +101,7 @@ export function InterviewCalendarTab({
   );
 
   const [rounds, setRounds] = useState<InterviewRoundItem[]>([]);
+  const [modalDateRounds, setModalDateRounds] = useState<InterviewRoundItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'PENDING' | 'COMPLETED'>('ALL');
   const [modeFilter, setModeFilter] = useState<'ALL' | 'ONLINE' | 'OFFLINE'>('ALL');
@@ -115,6 +120,7 @@ export function InterviewCalendarTab({
   } | null>(null);
   const [hasTouchedCreateInterviewers, setHasTouchedCreateInterviewers] =
     useState(false);
+  const hasTouchedCreateInterviewersRef = useRef(false);
   const [isSendingInvite, setIsSendingInvite] = useState(false);
   const [isJoiningRoom, setIsJoiningRoom] = useState(false);
   const [isUpdatingRound, setIsUpdatingRound] = useState(false);
@@ -314,25 +320,132 @@ export function InterviewCalendarTab({
     void fetchCompanyHrs();
   }, [fetchCompanyHrs]);
 
-  // Busy interviewer maps for active time windows in Create & Reschedule modals
+  const conflictCheckRounds = useMemo(
+    () => mergeRoundsById(rounds, modalDateRounds),
+    [rounds, modalDateRounds],
+  );
+
+  // Fetch rounds for off-week target date when Create or Reschedule modal picks a different week
+  useEffect(() => {
+    if (!accessToken || !hasCompany) return;
+    const targetDateStr = rescheduleTarget
+      ? rescheduleDate
+      : isScheduleModalOpen
+        ? scheduleDate
+        : null;
+    if (!targetDateStr) {
+      setModalDateRounds((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+
+    const inLoadedWeek = weekDays.some(
+      (d) => toLocalDateInputValue(d) === targetDateStr,
+    );
+    if (inLoadedWeek) {
+      setModalDateRounds((prev) => (prev.length === 0 ? prev : []));
+      return;
+    }
+
+    const dayStart = new Date(`${targetDateStr}T00:00:00`);
+    const dayEnd = new Date(`${targetDateStr}T23:59:59.999`);
+    if (Number.isNaN(dayStart.getTime()) || Number.isNaN(dayEnd.getTime())) {
+      return;
+    }
+
+    let cancelled = false;
+    void employerApi
+      .getCalendarInterviews(
+        { startDate: dayStart.toISOString(), endDate: dayEnd.toISOString() },
+        accessToken,
+      )
+      .then((data) => {
+        if (!cancelled) {
+          setModalDateRounds(data || []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setModalDateRounds([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    accessToken,
+    hasCompany,
+    isScheduleModalOpen,
+    rescheduleTarget,
+    scheduleDate,
+    rescheduleDate,
+    weekDays,
+  ]);
+
+  // Busy interviewer & candidate conflict maps for active time windows in Create & Reschedule modals
   const createBusyReasonByHrId = useMemo(() => {
     const start = new Date(`${scheduleDate}T${startTime}:00`);
     const end = new Date(`${scheduleDate}T${endTime}:00`);
-    return findBusyInterviewersInWindow(rounds, start, end);
-  }, [rounds, scheduleDate, startTime, endTime]);
+    return findBusyInterviewersInWindow(conflictCheckRounds, start, end);
+  }, [conflictCheckRounds, scheduleDate, startTime, endTime]);
+
+  const createCandidateConflict = useMemo(() => {
+    if (!selectedAppId) return null;
+    const matchedApp = candidatesList.find((c) => c._id === selectedAppId);
+    const start = new Date(`${scheduleDate}T${startTime}:00`);
+    const end = new Date(`${scheduleDate}T${endTime}:00`);
+    return findCandidateConflictInWindow(
+      conflictCheckRounds,
+      {
+        applicationId: selectedAppId,
+        candidateUserId: matchedApp?.userId?._id,
+      },
+      start,
+      end,
+    );
+  }, [
+    conflictCheckRounds,
+    selectedAppId,
+    candidatesList,
+    scheduleDate,
+    startTime,
+    endTime,
+  ]);
 
   const rescheduleBusyReasonByHrId = useMemo(() => {
     if (!rescheduleTarget) return {};
     const start = new Date(`${rescheduleDate}T${rescheduleStartTime}:00`);
     const end = new Date(`${rescheduleDate}T${rescheduleEndTime}:00`);
     return findBusyInterviewersInWindow(
-      rounds,
+      conflictCheckRounds,
       start,
       end,
       rescheduleTarget._id,
     );
   }, [
-    rounds,
+    conflictCheckRounds,
+    rescheduleTarget,
+    rescheduleDate,
+    rescheduleStartTime,
+    rescheduleEndTime,
+  ]);
+
+  const rescheduleCandidateConflict = useMemo(() => {
+    if (!rescheduleTarget) return null;
+    const start = new Date(`${rescheduleDate}T${rescheduleStartTime}:00`);
+    const end = new Date(`${rescheduleDate}T${rescheduleEndTime}:00`);
+    return findCandidateConflictInWindow(
+      conflictCheckRounds,
+      {
+        applicationId: rescheduleTarget.applicationId,
+        candidateUserId: getRoundCandidateUserId(rescheduleTarget) || undefined,
+      },
+      start,
+      end,
+      rescheduleTarget._id,
+    );
+  }, [
+    conflictCheckRounds,
     rescheduleTarget,
     rescheduleDate,
     rescheduleStartTime,
@@ -353,21 +466,26 @@ export function InterviewCalendarTab({
 
   // Keep default free interviewer in sync until user manually edits interviewer checkboxes
   useEffect(() => {
-    if (!isScheduleModalOpen || hasTouchedCreateInterviewers) return;
+    if (
+      !isScheduleModalOpen ||
+      hasTouchedCreateInterviewers ||
+      hasTouchedCreateInterviewersRef.current
+    ) {
+      return;
+    }
+    let nextDefaultId: string | null = null;
     if (companyHrs.length === 0) {
-      if (user?._id) setSelectedInterviewerIds([user._id]);
-      return;
+      nextDefaultId = user?._id || null;
+    } else if (user?._id && !createBusyReasonByHrId[user._id]) {
+      nextDefaultId = user._id;
+    } else {
+      const freeHr = companyHrs.find((hr) => !createBusyReasonByHrId[hr._id]);
+      nextDefaultId = freeHr?._id || user?._id || null;
     }
-    if (user?._id && !createBusyReasonByHrId[user._id]) {
-      setSelectedInterviewerIds([user._id]);
-      return;
-    }
-    const freeHr = companyHrs.find((hr) => !createBusyReasonByHrId[hr._id]);
-    if (freeHr) {
-      setSelectedInterviewerIds([freeHr._id]);
-    } else if (user?._id) {
-      setSelectedInterviewerIds([user._id]);
-    }
+    if (!nextDefaultId) return;
+    setSelectedInterviewerIds((prev) =>
+      prev.length === 1 && prev[0] === nextDefaultId ? prev : [nextDefaultId],
+    );
   }, [
     isScheduleModalOpen,
     hasTouchedCreateInterviewers,
@@ -418,8 +536,11 @@ export function InterviewCalendarTab({
         accessToken,
       );
       const apps = res?.result || [];
-      // Candidates suitable for interview (PENDING, REVIEWING, CONSIDERING, INTERVIEWING)
-      const valid = apps.filter((a: ApplicationItem) => a.status !== 'WITHDRAWN' && a.status !== 'REJECTED');
+      // Candidates suitable for interview (exclude terminal statuses per ApplicationStateMachine)
+      const valid = apps.filter(
+        (a: ApplicationItem) =>
+          !['WITHDRAWN', 'REJECTED', 'SUITABLE', 'APPROVED'].includes(a.status),
+      );
       setCandidatesList(valid);
     } catch (err) {
       console.error('Lỗi khi tải danh sách ứng viên', err);
@@ -466,6 +587,7 @@ export function InterviewCalendarTab({
         new Date(`${targetDate}T${targetStart}:00`),
         new Date(`${targetDate}T${targetEnd}:00`),
       );
+      hasTouchedCreateInterviewersRef.current = false;
       setHasTouchedCreateInterviewers(false);
       if (user?._id && busyInSlot[user._id] && companyHrs.length > 0) {
         const freeHr = companyHrs.find((hr) => !busyInSlot[hr._id]);
@@ -627,6 +749,7 @@ export function InterviewCalendarTab({
   };
 
   const handleToggleCreateInterviewer = (hrId: string) => {
+    hasTouchedCreateInterviewersRef.current = true;
     setHasTouchedCreateInterviewers(true);
     setSelectedInterviewerIds((prev) => {
       if (prev.includes(hrId)) {
@@ -655,18 +778,14 @@ export function InterviewCalendarTab({
     const start = new Date(`${scheduleDate}T${startTime}:00`);
     const end = new Date(`${scheduleDate}T${endTime}:00`);
 
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-      info('Thời gian phỏng vấn không hợp lệ');
+    const timeError = validateScheduleWindowClient(start, end);
+    if (timeError) {
+      error(timeError);
       return;
     }
 
-    const durationMs = end.getTime() - start.getTime();
-    if (start.getTime() < Date.now() - 5 * 60 * 1000) {
-      error('Thời gian bắt đầu phỏng vấn không được nằm trong quá khứ');
-      return;
-    }
-    if (durationMs < 60 * 60 * 1000) {
-      error('Thời lượng mỗi buổi phỏng vấn tối thiểu là 1 giờ (60 phút)');
+    if (createCandidateConflict) {
+      error(createCandidateConflict.reason);
       return;
     }
 
@@ -905,18 +1024,14 @@ export function InterviewCalendarTab({
     const start = new Date(`${rescheduleDate}T${rescheduleStartTime}:00`);
     const end = new Date(`${rescheduleDate}T${rescheduleEndTime}:00`);
 
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      error('Thời gian đổi lịch không hợp lệ');
+    const timeError = validateScheduleWindowClient(start, end);
+    if (timeError) {
+      error(timeError);
       return;
     }
 
-    if (start.getTime() < Date.now() - 5 * 60 * 1000) {
-      error('Thời gian phỏng vấn mới không được nằm trong quá khứ');
-      return;
-    }
-
-    if (end.getTime() - start.getTime() < 60 * 60 * 1000) {
-      error('Thời lượng mỗi buổi phỏng vấn tối thiểu là 1 giờ (60 phút)');
+    if (rescheduleCandidateConflict) {
+      error(rescheduleCandidateConflict.reason);
       return;
     }
 
@@ -2219,6 +2334,15 @@ export function InterviewCalendarTab({
                     setEndTime(addMinutesToTimeString(startTime, mins))
                   }
                 />
+                {createCandidateConflict && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                    <span>{createCandidateConflict.reason}</span>
+                  </div>
+                )}
               </div>
 
               {/* Online / Offline Switch & Link/Location */}
@@ -2408,6 +2532,15 @@ export function InterviewCalendarTab({
                     )
                   }
                 />
+                {rescheduleCandidateConflict && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 px-3 py-2 text-[11px] font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                  >
+                    <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
+                    <span>{rescheduleCandidateConflict.reason}</span>
+                  </div>
+                )}
               </div>
 
               <InterviewModeFields

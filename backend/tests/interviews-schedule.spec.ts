@@ -9,6 +9,7 @@ import {
   InterviewResult,
   InterviewRoundStatus,
 } from 'src/interviews/entities/interview-round.entity';
+import { ParticipantRole } from 'src/interviews/entities/interview-participant.entity';
 import { ApplicationStatus } from 'src/applications/entities/application.entity';
 import { Role } from 'src/decorator/customize';
 
@@ -28,7 +29,10 @@ describe('Interview Schedule, Room Time-Gating & Reschedule Flow', () => {
     role: Role.USER,
   };
 
-  function createServiceHarness(initialRounds: any[] = []) {
+  function createServiceHarness(
+    initialRounds: any[] = [],
+    options?: { userRepo?: any; dataSource?: any },
+  ) {
     const rounds = initialRounds.map((r) => ({ ...r }));
     const savedNotifications: any[] = [];
     const emittedSocketEvents: Array<{
@@ -163,6 +167,9 @@ describe('Interview Schedule, Room Time-Gating & Reschedule Flow', () => {
       }),
     };
 
+    const userRepo: any = options?.userRepo;
+    const dataSource: any = options?.dataSource;
+
     const service = new InterviewsService(
       roundRepo,
       participantRepo,
@@ -172,6 +179,10 @@ describe('Interview Schedule, Room Time-Gating & Reschedule Flow', () => {
       usersService,
       mailQueue,
       notificationsGateway,
+      undefined,
+      undefined,
+      userRepo,
+      dataSource,
     );
 
     return {
@@ -846,6 +857,378 @@ describe('Interview Schedule, Room Time-Gating & Reschedule Flow', () => {
         'Nắm vững kiến trúc microservices.',
       );
       expect(updated.status).toBe(InterviewRoundStatus.COMPLETED);
+    });
+
+    it('blocks overlapping schedule for same candidate userId across different job applications in same company and across companies without leaking details', async () => {
+      const start = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const end = new Date(start.getTime() + 60 * 60 * 1000);
+      const { service, applicationRepo, mockQb, recordedClauses } =
+        createServiceHarness();
+
+      applicationRepo.findOne.mockImplementation(async ({ where }: any) => ({
+        _id: where._id,
+        companyId: where._id === 'app-other-comp' ? 'comp-2' : 'comp-1',
+        userId: candUser._id,
+        jobId: 'job-2',
+        status: ApplicationStatus.REVIEWING,
+        job: { _id: 'job-2', name: 'Fullstack Engineer' },
+        company: {
+          _id: where._id === 'app-other-comp' ? 'comp-2' : 'comp-1',
+          name: 'Other Corp',
+        },
+        user: candUser,
+      }));
+
+      // Same company, different applicationId -> must pass candidateUserId & detect candidate overlap
+      mockQb.getOne = jest.fn(async () => ({
+        _id: 'round-app1',
+        applicationId: 'app-1',
+        companyId: 'comp-1',
+        title: 'Backend Vòng 1',
+        scheduledAt: start,
+        scheduledEndAt: end,
+        application: { userId: candUser._id },
+      }));
+
+      const hr2: any = { ...hrUser, _id: 'hr-2', email: 'hr2@talentpulse.vn' };
+      await expect(
+        service.create(
+          {
+            applicationId: 'app-2',
+            title: 'Fullstack Vòng 1',
+            scheduledAt: start.toISOString(),
+            scheduledEndAt: end.toISOString(),
+            interviewerIds: ['hr-2'],
+          },
+          hr2,
+        ),
+      ).rejects.toThrow('Ứng viên này đã có lịch phỏng vấn "Backend Vòng 1"');
+
+      expect(
+        recordedClauses.some((c) => c.params?.candidateUserId === candUser._id),
+      ).toBe(true);
+
+      // Cross-company confirmed round -> privacy-preserving message without revealing other company title
+      mockQb.getOne = jest.fn(async () => ({
+        _id: 'round-secret',
+        applicationId: 'app-1',
+        companyId: 'comp-1',
+        title: 'Secret Internal Round',
+        scheduledAt: start,
+        scheduledEndAt: end,
+        application: { userId: candUser._id },
+      }));
+
+      const otherCompanyHr: any = {
+        _id: 'hr-other-comp',
+        email: 'hr@other.vn',
+        role: Role.HR,
+        company: { _id: 'comp-2', name: 'Other Corp' },
+      };
+
+      let caughtMsg = '';
+      try {
+        await service.create(
+          {
+            applicationId: 'app-other-comp',
+            title: 'Other Corp Screening',
+            scheduledAt: start.toISOString(),
+            scheduledEndAt: end.toISOString(),
+            interviewerIds: ['hr-other-comp'],
+          },
+          otherCompanyHr,
+        );
+      } catch (err: any) {
+        caughtMsg = err.message;
+      }
+      expect(caughtMsg).toContain('nhà tuyển dụng khác');
+      expect(caughtMsg).not.toContain('Secret Internal Round');
+    });
+
+    it('blocks candidate from confirming overlapping or expired interview rounds', async () => {
+      const futureStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const futureEnd = new Date(futureStart.getTime() + 60 * 60 * 1000);
+      const pastStart = new Date(Date.now() - 2 * 60 * 60 * 1000);
+      const pastEnd = new Date(Date.now() - 60 * 60 * 1000);
+
+      const { service, mockQb } = createServiceHarness([
+        {
+          _id: 'round-pending-overlap',
+          applicationId: 'app-2',
+          companyId: 'comp-2',
+          title: 'Second Company Interview',
+          status: InterviewRoundStatus.PENDING_CONFIRMATION,
+          scheduledAt: futureStart,
+          scheduledEndAt: futureEnd,
+          isOnline: true,
+          isDeleted: false,
+          application: { userId: candUser._id },
+          company: { name: 'Comp 2' },
+        },
+        {
+          _id: 'round-expired',
+          applicationId: 'app-3',
+          companyId: 'comp-1',
+          title: 'Expired Interview',
+          status: InterviewRoundStatus.PENDING_CONFIRMATION,
+          scheduledAt: pastStart,
+          scheduledEndAt: pastEnd,
+          isOnline: true,
+          isDeleted: false,
+          application: { userId: candUser._id },
+          company: { name: 'Comp 1' },
+        },
+      ]);
+
+      await expect(
+        service.confirm('round-expired', { action: 'CONFIRM' }, candUser),
+      ).rejects.toThrow('Khung giờ phỏng vấn này đã qua');
+
+      mockQb.getOne = jest.fn(async () => ({
+        _id: 'round-already-confirmed',
+        title: 'First Company Interview',
+        scheduledAt: futureStart,
+        scheduledEndAt: futureEnd,
+      }));
+
+      await expect(
+        service.confirm(
+          'round-pending-overlap',
+          { action: 'CONFIRM' },
+          candUser,
+        ),
+      ).rejects.toThrow('Bạn đã xác nhận lịch phỏng vấn');
+    });
+
+    it('checks interviewer conflict when updating interviewerIds via PATCH without time changes and allows adding free HR to live round', async () => {
+      const liveStart = new Date(Date.now() - 15 * 60 * 1000);
+      const liveEnd = new Date(Date.now() + 45 * 60 * 1000);
+      const { service, mockQb, savedParticipants } = createServiceHarness([
+        {
+          _id: 'round-live-edit',
+          applicationId: 'app-1',
+          companyId: 'comp-1',
+          title: 'Live Technical',
+          status: InterviewRoundStatus.IN_PROGRESS,
+          scheduledAt: liveStart,
+          scheduledEndAt: liveEnd,
+          isOnline: true,
+          result: InterviewResult.PENDING,
+          version: 1,
+          isDeleted: false,
+          application: { userId: candUser._id },
+          participants: [
+            {
+              _id: 'p-1',
+              roundId: 'round-live-edit',
+              userId: 'hr-1',
+              role: ParticipantRole.INTERVIEWER,
+              isDeleted: false,
+            },
+          ],
+        },
+      ]);
+
+      // Empty interviewerIds rejected
+      await expect(
+        service.update('round-live-edit', { interviewerIds: [] }, hrUser),
+      ).rejects.toThrow('Cần chọn ít nhất 1 người phỏng vấn');
+
+      // Busy hr-2 rejected even though scheduledAt/scheduledEndAt were not sent
+      mockQb.getOne = jest.fn(async () => ({
+        _id: 'round-other-hr2',
+        applicationId: 'app-9',
+        companyId: 'comp-1',
+        title: 'HR-2 Busy Round',
+        scheduledAt: liveStart,
+        scheduledEndAt: liveEnd,
+        application: { userId: 'cand-9' },
+      }));
+
+      await expect(
+        service.update(
+          'round-live-edit',
+          { interviewerIds: ['hr-1', 'hr-2'] },
+          hrUser,
+        ),
+      ).rejects.toThrow('Người phỏng vấn được chọn đang bận lịch');
+
+      // Free hr-2 allowed even though liveStart is 15 mins in the past (checkPastStartTime=false)
+      mockQb.getOne = jest.fn(async () => null);
+      await service.update(
+        'round-live-edit',
+        { interviewerIds: ['hr-1', 'hr-2'] },
+        hrUser,
+      );
+      expect(
+        savedParticipants.some(
+          (p) =>
+            p.roundId === 'round-live-edit' &&
+            p.userId === 'hr-2' &&
+            p.role === ParticipantRole.INTERVIEWER,
+        ),
+      ).toBe(true);
+    });
+
+    it('rejects terminal applications, invalid interviewers, >8h durations, and >365d horizon; acquires sorted advisory locks', async () => {
+      const futureStart = new Date(Date.now() + 24 * 60 * 60 * 1000);
+      const validEnd = new Date(futureStart.getTime() + 60 * 60 * 1000);
+
+      const lockQueries: Array<{ sql: string; params: any[] }> = [];
+      const userRepoMock: any = {
+        find: jest.fn(async () => [
+          {
+            _id: 'hr-z',
+            email: 'hrz@tp.vn',
+            name: 'HR Z',
+            role: Role.HR,
+            company: { _id: 'comp-1' },
+            isLocked: false,
+          },
+          {
+            _id: 'hr-a',
+            email: 'hra@tp.vn',
+            name: 'HR A',
+            role: Role.HR,
+            company: { _id: 'comp-1' },
+            isLocked: false,
+          },
+        ]),
+      };
+
+      const { service, applicationRepo } = createServiceHarness([], {
+        userRepo: userRepoMock,
+        dataSource: {
+          transaction: async (cb: (manager: any) => Promise<any>) => {
+            const manager = {
+              query: jest.fn(async (sql: string, params: any[]) => {
+                lockQueries.push({ sql, params });
+                return [];
+              }),
+              getRepository: (entity: any) => {
+                const name = entity?.name;
+                if (name === 'User') return userRepoMock;
+                if (name === 'InterviewRound') return (service as any).roundRepo;
+                if (name === 'InterviewParticipant')
+                  return (service as any).participantRepo;
+                return (service as any).applicationRepo;
+              },
+            };
+            return cb(manager);
+          },
+        },
+      });
+
+      // Terminal application statuses rejected
+      for (const terminalStatus of [
+        ApplicationStatus.WITHDRAWN,
+        ApplicationStatus.REJECTED,
+        ApplicationStatus.SUITABLE,
+      ]) {
+        applicationRepo.findOne.mockResolvedValueOnce({
+          _id: `app-${terminalStatus}`,
+          companyId: 'comp-1',
+          userId: candUser._id,
+          status: terminalStatus,
+        });
+        await expect(
+          service.create(
+            {
+              applicationId: `app-${terminalStatus}`,
+              title: 'Blocked Terminal',
+              scheduledAt: futureStart.toISOString(),
+              scheduledEndAt: validEnd.toISOString(),
+            },
+            hrUser,
+          ),
+        ).rejects.toThrow(BadRequestException);
+      }
+
+      // Active application with >8h duration rejected
+      applicationRepo.findOne.mockResolvedValue({
+        _id: 'app-ok',
+        companyId: 'comp-1',
+        userId: candUser._id,
+        jobId: 'job-1',
+        status: ApplicationStatus.REVIEWING,
+        job: { _id: 'job-1', name: 'Engineer' },
+        company: { _id: 'comp-1', name: 'TalentPulse' },
+        user: candUser,
+      });
+
+      const tooLongEnd = new Date(futureStart.getTime() + 9 * 60 * 60 * 1000);
+      await expect(
+        service.create(
+          {
+            applicationId: 'app-ok',
+            title: 'Too Long',
+            scheduledAt: futureStart.toISOString(),
+            scheduledEndAt: tooLongEnd.toISOString(),
+            interviewerIds: ['hr-a'],
+          },
+          hrUser,
+        ),
+      ).rejects.toThrow('tối đa là 8 giờ');
+
+      // >365 days in future rejected
+      const tooFarStart = new Date(Date.now() + 400 * 24 * 60 * 60 * 1000);
+      const tooFarEnd = new Date(tooFarStart.getTime() + 60 * 60 * 1000);
+      await expect(
+        service.create(
+          {
+            applicationId: 'app-ok',
+            title: 'Too Far',
+            scheduledAt: tooFarStart.toISOString(),
+            scheduledEndAt: tooFarEnd.toISOString(),
+            interviewerIds: ['hr-a'],
+          },
+          hrUser,
+        ),
+      ).rejects.toThrow('quá 365 ngày');
+
+      // Cross-company or non-HR interviewer rejected
+      userRepoMock.find.mockResolvedValueOnce([
+        {
+          _id: 'hr-foreign',
+          email: 'foreign@other.vn',
+          name: 'Foreign HR',
+          role: Role.HR,
+          company: { _id: 'comp-99' },
+          isLocked: false,
+        },
+      ]);
+      await expect(
+        service.create(
+          {
+            applicationId: 'app-ok',
+            title: 'Foreign HR Test',
+            scheduledAt: futureStart.toISOString(),
+            scheduledEndAt: validEnd.toISOString(),
+            interviewerIds: ['hr-foreign'],
+          },
+          hrUser,
+        ),
+      ).rejects.toThrow('không thuộc công ty');
+
+      // Valid creation acquires sorted advisory locks
+      lockQueries.length = 0;
+      await service.create(
+        {
+          applicationId: 'app-ok',
+          title: 'Sorted Lock Test',
+          scheduledAt: futureStart.toISOString(),
+          scheduledEndAt: validEnd.toISOString(),
+          interviewerIds: ['hr-z', 'hr-a'],
+        },
+        hrUser,
+      );
+      const lockArgs = lockQueries.map((q) => q.params[0]);
+      expect(lockArgs).toEqual([
+        'interview_app:app-ok',
+        `interview_cand:${candUser._id}`,
+        'interview_hr:hr-a',
+        'interview_hr:hr-z',
+      ]);
     });
   });
 

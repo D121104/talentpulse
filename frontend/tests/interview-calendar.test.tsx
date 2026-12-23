@@ -7,8 +7,10 @@ import { employerApi, InterviewRoundItem } from '../src/lib/employerApi';
 import { applicationsApi } from '../src/lib/applicationsApi';
 import {
   evaluateClientRoomJoinReadiness,
+  findCandidateConflictInWindow,
   getMondayOfWeek,
   toLocalDateInputValue,
+  validateScheduleWindowClient,
 } from '../src/lib/interviewScheduleHelpers';
 
 const mockNavigate = vi.fn();
@@ -813,5 +815,161 @@ describe('Interview Scheduling Calendar, Time Gates & Reschedule Flow', () => {
     // Reset filter to ALL -> cards return
     fireEvent.change(hrFilterSelect, { target: { value: 'ALL' } });
     expect(screen.getByTestId('interview-card-p-2')).toBeTruthy();
+  });
+
+  it('validates schedule time bounds, filters terminal candidates, flags candidate overlap across jobs, and checks off-week dates', async () => {
+    const now = new Date('2026-12-24T09:00:00');
+    // Overnight / end <= start rejected
+    expect(
+      validateScheduleWindowClient(
+        new Date('2026-12-25T23:30:00'),
+        new Date('2026-12-25T00:30:00'),
+        now,
+      ),
+    ).toContain('sau thời gian bắt đầu');
+    // Over 8h rejected
+    expect(
+      validateScheduleWindowClient(
+        new Date('2026-12-25T08:00:00'),
+        new Date('2026-12-25T17:00:00'),
+        now,
+      ),
+    ).toContain('tối đa là 8 giờ');
+    // Valid 2h slot accepted
+    expect(
+      validateScheduleWindowClient(
+        new Date('2026-12-25T09:00:00'),
+        new Date('2026-12-25T11:00:00'),
+        now,
+      ),
+    ).toBeNull();
+
+    // Candidate conflict helper detects same userId on different job when overlapping, allows touching boundary
+    const existingApp1Round: InterviewRoundItem = {
+      _id: 'r-cand-busy',
+      applicationId: 'app-1',
+      companyId: 'comp-1',
+      roundNumber: 1,
+      title: 'Phỏng vấn Backend V1',
+      roundType: 'TECHNICAL',
+      status: 'CONFIRMED',
+      scheduledAt: '2026-12-26T09:00:00',
+      scheduledEndAt: '2026-12-26T10:00:00',
+      durationMinutes: 60,
+      roomId: 'room-cb-1',
+      isOnline: true,
+      result: 'PENDING',
+      version: 1,
+      application: {
+        _id: 'app-1',
+        status: 'INTERVIEWING',
+        job: { _id: 'job-1', name: 'Backend Dev' },
+        user: { _id: 'cand-1', name: 'Nguyễn Văn A', email: 'a@tp.vn' },
+      },
+    };
+    expect(
+      findCandidateConflictInWindow(
+        [existingApp1Round],
+        { applicationId: 'app-2', candidateUserId: 'cand-1' },
+        new Date('2026-12-26T09:30:00'),
+        new Date('2026-12-26T10:30:00'),
+      )?.reason,
+    ).toContain('Phỏng vấn Backend V1');
+    expect(
+      findCandidateConflictInWindow(
+        [existingApp1Round],
+        { applicationId: 'app-2', candidateUserId: 'cand-1' },
+        new Date('2026-12-26T10:00:00'),
+        new Date('2026-12-26T11:00:00'),
+      ),
+    ).toBeNull();
+
+    // UI flow: off-week date fetch + terminal candidate exclusion + inline candidate conflict alert blocks submit
+    const nextWeekDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+    nextWeekDate.setHours(10, 0, 0, 0);
+    const nextWeekEnd = new Date(nextWeekDate.getTime() + 60 * 60 * 1000);
+    const nextWeekStr = toLocalDateInputValue(nextWeekDate);
+
+    const offWeekConflictRound: InterviewRoundItem = {
+      ...existingApp1Round,
+      _id: 'r-offweek',
+      scheduledAt: nextWeekDate.toISOString(),
+      scheduledEndAt: nextWeekEnd.toISOString(),
+      participants: [
+        {
+          _id: 'part-off-1',
+          roundId: 'r-offweek',
+          userId: 'hr-1',
+          role: 'INTERVIEWER',
+          user: { _id: 'hr-1', name: 'Minh HR', email: 'hr@talentpulse.vn' },
+        },
+      ],
+    };
+
+    vi.spyOn(employerApi, 'getCalendarInterviews').mockImplementation(
+      async (params) => {
+        if (
+          params.startDate &&
+          toLocalDateInputValue(params.startDate) === nextWeekStr
+        ) {
+          return [offWeekConflictRound];
+        }
+        return [];
+      },
+    );
+    vi.spyOn(employerApi, 'getCompanyHrs').mockResolvedValue([
+      { _id: 'hr-1', name: 'Minh HR', email: 'hr@talentpulse.vn', role: 'HR', createdAt: '' },
+      { _id: 'hr-2', name: 'Lan HR', email: 'lan@talentpulse.vn', role: 'HR', createdAt: '' },
+    ]);
+    vi.spyOn(employerApi, 'getApplicationsByCompany').mockResolvedValue({
+      result: [
+        {
+          _id: 'app-2',
+          status: 'REVIEWING',
+          userId: { _id: 'cand-1', name: 'Nguyễn Văn A', email: 'a@tp.vn' },
+          jobId: { _id: 'job-2', name: 'Fullstack Dev' },
+        },
+        {
+          _id: 'app-suitable',
+          status: 'SUITABLE',
+          userId: { _id: 'cand-2', name: 'Trần Văn B', email: 'b@tp.vn' },
+          jobId: { _id: 'job-2', name: 'Fullstack Dev' },
+        },
+      ],
+    } as any);
+    const createSpy = vi.spyOn(employerApi, 'createInterviewRound');
+
+    render(
+      <MemoryRouter>
+        <InterviewCalendarTab
+          company={{ _id: 'comp-1', name: 'TalentPulse Corp' }}
+          hasCompany={true}
+          accessToken="token-123"
+        />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Lên lịch phỏng vấn mới/i }));
+
+    const candidateSelect = await screen.findByLabelText('Chọn ứng viên');
+    await waitFor(() => {
+      expect(candidateSelect.querySelector('option[value="app-2"]')).toBeTruthy();
+      expect(candidateSelect.querySelector('option[value="app-suitable"]')).toBeNull();
+    });
+
+    fireEvent.change(candidateSelect, { target: { value: 'app-2' } });
+    const dateInput = document.querySelector('input[type="date"]') as HTMLInputElement;
+    fireEvent.change(dateInput, { target: { value: nextWeekStr } });
+    const timeInputs = document.querySelectorAll('input[type="time"]');
+    fireEvent.change(timeInputs[0], { target: { value: '10:00' } });
+    fireEvent.change(timeInputs[1], { target: { value: '11:00' } });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('Phỏng vấn Backend V1');
+      expect(screen.getByText('Đang bận giờ này')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Xác nhận tạo lịch/i }));
+    expect(createSpy).not.toHaveBeenCalled();
   });
 });

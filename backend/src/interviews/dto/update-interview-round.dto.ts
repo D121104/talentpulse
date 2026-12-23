@@ -22,7 +22,12 @@ import {
 
 export class UpdateInterviewRoundDto {
   @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString({ message: 'Tiêu đề phải là chuỗi' })
+  @ValidateIf((_, value) => value !== undefined)
+  @MaxLength(255, { message: 'Tiêu đề vòng phỏng vấn tối đa 255 ký tự' })
   title?: string;
 
   @IsOptional()
